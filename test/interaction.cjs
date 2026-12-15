@@ -167,6 +167,7 @@ async function verify(host, guest) {
       assert.deepEqual(await events(), [])
     } else {
       await v.click('#sendText')
+      await v.waitForSelector('#typing', {state:'hidden'})
       const payloads = (await events()).filter(e => e.type === 'text')
       assert.deepEqual(payloads.map(e => e.units), [n])
     }

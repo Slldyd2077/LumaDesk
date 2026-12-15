@@ -16,6 +16,7 @@ sealed class Packet {
     [DataMember(EmitDefaultValue = false)] public double? dx, dy;
     [DataMember(EmitDefaultValue = false)] public string text;
     [DataMember(EmitDefaultValue = false)] public int? units;
+    [DataMember(EmitDefaultValue = false)] public long? receipt;
     [DataMember(EmitDefaultValue = false)] public bool? drag;
 }
 
@@ -49,6 +50,55 @@ static class Input {
     static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")]
     static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Rect { public int left, top, right, bottom; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct ThreadInfo {
+        public int size, flags;
+        public IntPtr active, focus, capture, menu, move, caret;
+        public Rect caretRect;
+    }
+    [DllImport("user32.dll")]
+    static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    static extern bool GetGUIThreadInfo(uint id, ref ThreadInfo info);
+    [DllImport("user32.dll")]
+    static extern bool GetWindowRect(IntPtr handle, out Rect rect);
+
+    static int selectedX, selectedY, selectedWidth, selectedHeight, clickX, clickY;
+    static IntPtr anchor;
+    static bool clicked;
+
+    static bool Inside(Rect rect) {
+        int x = rect.left + (rect.right - rect.left) / 2;
+        int y = rect.top + (rect.bottom - rect.top) / 2;
+        return rect.right > rect.left && rect.bottom > rect.top &&
+            x >= selectedX && x < selectedX + selectedWidth && y >= selectedY && y < selectedY + selectedHeight;
+    }
+    static bool HasFocus() {
+        if (dryRun) return selectedWidth == 0; // Nonempty simulated bounds exercise unknown focus.
+        int displays = GetSystemMetrics(80); // SM_CMONITORS
+        if (displays <= 1) return displays == 1;
+        if (!clicked) return false;
+        IntPtr hwnd = GetForegroundWindow();
+        ThreadInfo info = new ThreadInfo { size = Marshal.SizeOf(typeof(ThreadInfo)) };
+        Rect active, focus;
+        if (hwnd == IntPtr.Zero || !GetGUIThreadInfo(0, ref info) ||
+            info.active != hwnd || info.focus == IntPtr.Zero ||
+            !GetWindowRect(hwnd, out active) || !Inside(active) ||
+            !GetWindowRect(info.focus, out focus) || !Inside(focus)) return false;
+        if (anchor == IntPtr.Zero) {
+            if (clickX < active.left || clickX >= active.right || clickY < active.top || clickY >= active.bottom)
+                return false;
+            anchor = hwnd;
+        }
+        return anchor == hwnd && hwnd == GetForegroundWindow();
+    }
+    static void Report(string kind, long? receipt) {
+        Console.WriteLine("{\"type\":\"" + kind + "\"" +
+            (receipt.HasValue ? ",\"receipt\":" + receipt.Value : "") + "}");
+    }
 
     const uint Move = 0x0001, Wheel = 0x0800, Horizontal = 0x1000, VirtualDesktop = 0x4000, Absolute = 0x8000;
     const uint Extended = 0x0001, KeyUp = 0x0002, Unicode = 0x0004, ScanCode = 0x0008;
@@ -168,6 +218,13 @@ static class Input {
     }
 
     static void Accept(Packet p) {
+        if ((p.type == "text" || (p.type == "key" && p.down == true)) && !HasFocus()) {
+            clicked = false;
+            anchor = IntPtr.Zero;
+            if (!Release()) throw new InvalidOperationException();
+            Report("focus-blocked", p.receipt);
+            return;
+        }
         switch (p.type) {
             case "release":
                 if (!Release()) throw new InvalidOperationException();
@@ -180,6 +237,7 @@ static class Input {
                 return;
             case "text":
                 Text(p.text);
+                if (p.receipt.HasValue) Report("posted", p.receipt);
                 return;
             case "move": case "button": case "wheel":
                 cursorX = p.x.Value;
@@ -193,6 +251,12 @@ static class Input {
                     int number = p.button.Value, count = p.clicks.Value;
                     if (number < 0 || number > 2 || count < 1 || count > 3) throw new InvalidDataException();
                     Button(number, p.down.Value, count, true);
+                    if (number == 0 && p.down.Value) {
+                        clicked = true;
+                        clickX = cursorX;
+                        clickY = cursorY;
+                        anchor = IntPtr.Zero;
+                    }
                 } else Scroll(p.dx.Value, p.dy.Value);
                 return;
             default: throw new InvalidDataException();
@@ -200,7 +264,11 @@ static class Input {
     }
 
     static int Main(string[] args) {
-        if (args.Length != 1 || (args[0] != "--dry-run" && args[0] != "--session")) return 64;
+        if (args.Length != 1 && args.Length != 5) return 64;
+        if (args[0] != "--dry-run" && (args[0] != "--session" || args.Length != 5)) return 64;
+        if (args.Length == 5 && (!int.TryParse(args[1], out selectedX) ||
+            !int.TryParse(args[2], out selectedY) || !int.TryParse(args[3], out selectedWidth) ||
+            !int.TryParse(args[4], out selectedHeight) || selectedWidth < 1 || selectedHeight < 1)) return 64;
         dryRun = args[0] == "--dry-run";
         bool ok = true;
         try {

@@ -111,8 +111,11 @@ async function approve({ control, lang, selection, requestId }) {
   if (!rehearsal && !globalShortcut.register(stopKey, () => stop())) throw Error('Shortcut')
   active = s
   try {
-    s.route = routeInputs({ grants, control, open: display => createInput({
+    s.route = routeInputs({ grants, control, open: (display, slot, epoch) => createInput({
       display, dryRun: rehearsal, onError: () => { if (active === s) stop() },
+      onStatus: ({type, receipt}) => {
+        if (active === s) win.webContents.send('input-status', { type, receipt, slot, generation:epoch })
+      },
       onTrace: event => {
         if (rehearsal && globalThis.lumaTraces.length < 4096) globalThis.lumaTraces.push({ ...event, display: display.id })
       }

@@ -32,6 +32,7 @@
   }
   function detach(s) {
     if (!s || s.host) return
+    s.pendingText?.finish('unconfirmed')
     s.controls?.dispose()
     s.controls = null
     clearTimeout(s.pictureTimer)
@@ -417,7 +418,10 @@
       const event = JSON.parse(data)
       if (!s.host) {
         if (!lossy && s.multi && event.type === 'selected') return Surfaces.ack(s, event)
-        if (!lossy && event.type === 'focus-blocked') {
+        if (!lossy && s.multi && ['focus-blocked','posted'].includes(event.type)) {
+          if (event.generation !== s.generation || event.slot !== s.selected?.slot) return
+          if (s.pendingText && s.pendingText.seq === event.receipt) s.pendingText.finish(event.type)
+          if (event.type === 'posted') return
           if (session === s && event.generation === s.generation) ui.notice(translate(
             'Click an app on this display before typing.', '请先点击这块屏幕上的目标应用，再输入文字。'))
           return
@@ -482,6 +486,26 @@
       return false
     }
   }
+  function sendText(text) {
+    const s = session
+    if (!s?.controls || s.pendingText) return false
+    if (!s.controls.send({ type:'text', text })) return false
+    if (!s.multi) return true
+    return new Promise(resolve => {
+      const timeout = setTimeout(() => finish('unconfirmed'), 5000)
+      function finish(status) {
+        clearTimeout(timeout)
+        s.pendingText = null
+        resolve(status)
+      }
+      s.pendingText = { seq:s.seq, finish }
+    })
+  }
+  api.on('input-status', event => {
+    const s = session
+    if (!s?.host || !s.multi || !Surfaces.describesSelection(s,event) || s.ordered?.readyState !== 'open') return
+    s.ordered.send(JSON.stringify(event))
+  })
   api.on('toolbar', () => ui.releaseFocus())
   api.on('key', event => session?.controls?.key(event))
   api.on('end', () => endAll())
@@ -501,7 +525,7 @@
     mode: value => {
       if (session?.ordered?.readyState === 'open') session.ordered.send(JSON.stringify({ type: 'mode', value }))
     },
-    text: text => session?.controls?.send({ type: 'text', text }) === true,
+    text: sendText,
     map: enabled => { session?.controls?.release(); if (session) session.map = enabled },
     shortcut: name => session?.controls?.shortcut(name),
     local,

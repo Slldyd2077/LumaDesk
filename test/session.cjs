@@ -128,6 +128,7 @@ async function pair(host, guest, button, interrupted = false) {
     await v.click('#type')
     await v.fill('#text', '中文🙂')
     await v.click('#sendText')
+    await v.waitForSelector('#typing', {state:'hidden'})
     await v.waitForFunction(() => /fps|P2P|H264|VP[89]/.test(document.querySelector('#stats').textContent))
     await v.click('#focusAgent')
     assert.deepEqual(await v.locator('#video').boundingBox(), box)

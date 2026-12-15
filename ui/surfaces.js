@@ -22,7 +22,9 @@ const Surfaces = (() => {
   }
   function live(surface) {
     const track = surface?.sender?.track
-    return track?.readyState === 'live' && track.enabled && !track.muted
+    if (track?.readyState !== 'live' || !track.enabled || track.muted) return false
+    const encodings = surface.sender.getParameters().encodings
+    return !!encodings?.some(encoding => encoding.active !== false)
   }
   function settings(s, item) {
     return item === s.selected ? s.mode : 'preview'

@@ -62,15 +62,16 @@ function translate(event, bounds, platform = process.platform) {
 
 // One helper per approved host session. The caller revokes access on any
 // error, sends release on viewer blur, and closes on disconnect/display change.
-function createInput({ display, dryRun = false, onError = () => {}, onTrace = () => {} }) {
+function createInput({ display, dryRun = false, onError = () => {}, onTrace = () => {}, onStatus = () => {} }) {
   if (!['darwin', 'win32'].includes(process.platform)) throw new Error('Unsupported input platform')
   if (typeof dryRun !== 'boolean') throw new TypeError('dryRun must be a boolean')
   const bounds = inputBounds(display)
   if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isSafeInteger) ||
     bounds.width < 1 || bounds.height < 1) throw new Error('Invalid host display')
   const filename = process.platform === 'win32' ? 'input.exe' : 'input'
-  const child = spawn(join(__dirname, 'bin', filename), [dryRun ? '--dry-run' : '--session'], {
-    stdio: ['pipe', dryRun ? 'pipe' : 'ignore', 'pipe'], windowsHide: true
+  const args = dryRun ? ['--dry-run'] : ['--session', ...[bounds.x,bounds.y,bounds.width,bounds.height].map(String)]
+  const child = spawn(join(__dirname, 'bin', filename), args, {
+    stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true
   })
   let closed = false
   let failed = false
@@ -92,11 +93,13 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
   child.once('error', fail)
   child.stdin.on('error', fail)
   child.stderr.on('data', chunk => { diagnostic = (diagnostic + chunk).slice(-256) })
-  if (dryRun) {
-    createInterface({ input: child.stdout }).on('line', line => {
-      try { onTrace(JSON.parse(line)) } catch (error) { fail(error) }
-    })
-  }
+  createInterface({ input: child.stdout }).on('line', line => {
+    try {
+      const record = JSON.parse(line)
+      if (['focus-blocked','posted'].includes(record.type)) onStatus(record)
+      else if (dryRun) onTrace(record)
+    } catch (error) { fail(error) }
+  })
   child.on('close', code => {
     if (!closed || code !== 0) fail(new Error(diagnostic.trim() || 'Input helper stopped'))
   })
@@ -105,6 +108,7 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
     if (closed) return false
     const packet = translate(event, bounds)
     if (!packet) return false
+    if (packet.type === 'text' && Number.isSafeInteger(event.seq)) packet.receipt = event.seq
     if (child.stdin.writableLength > 16384) {
       fail(new Error('Host input queue stalled'))
       return false

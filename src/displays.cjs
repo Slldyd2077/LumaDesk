@@ -61,7 +61,7 @@ function routeInputs({ grants, control, open }) {
       try {
         await reset()
         if (closed) throw Error('Session ended')
-        if (grant && control) current = { slot, helper: open(grant.display) }
+        if (grant && control) current = { slot, helper: open(grant.display,slot,next) }
         return { slot, generation }
       } finally { switching = false }
     },

@@ -136,6 +136,8 @@
     resume: ['Resume', '继续'],
     badText: ['Shorten the text to 4,096 UTF-16 units or fewer. Nothing was sent.', '文字超过 4096 个 UTF-16 单元，请分段发送。原文已保留。'],
     invalidText: ['Text contains an unsupported character. Nothing was sent.', '文字含不支持的字符，尚未发送。'],
+    textBlocked: ['Check the remote text. Click the intended window on this display before continuing.', '请先核对远端文字。继续前，点击这块屏幕上的目标窗口。'],
+    unconfirmed: ['No input receipt. Check the remote field before retrying.', '没有收到输入回执。重试前请先检查远端文本框。'],
     textPaused: ['Wait for the remote picture before sending.', '请等远程画面恢复后再发送。'],
     textLocal: ['Input is paused. Resume this session to send your draft.', '输入已暂停。要发送这份草稿，请先继续当前会话。'],
     turnCredentials: ['Enter both a temporary username and password for TURN.', '请填写 TURN 临时用户名和口令。'],
@@ -362,6 +364,8 @@
     if (!['waiting', 'connecting', 'viewing'].includes(next) && $('incoming').open) $('incoming').close()
     if ($('settings').open) $('settings').close()
     for (const id of ['taskDialog','addDialog']) if ($(id).open) $(id).close()
+    draft = undefined
+    attempt++
     const wasHome = state === 'home'
     state = document.body.dataset.state = next
     info = data
@@ -555,6 +559,7 @@
       $('shortcuts').focus()
     }
   }, true)
+  let sending = false, draft, attempt = 0
   function validateText() {
     const value = $('text').value
     const error = value.length > 4096 ? 'badText' :
@@ -564,21 +569,36 @@
     $('textCount').textContent = value.length + ' / 4096'
     $('textError').textContent = error ? t(error) : ''
     $('text').setAttribute('aria-invalid', String(['badText','invalidText'].includes(error)))
-    $('sendText').disabled = !value || !!error
+    $('sendText').disabled = sending || !value || !!error
     return !$('sendText').disabled
   }
   $('text').oninput = validateText
-  $('type').onclick = () => { validateText(); $('typing').showModal() }
-  $('typing').querySelector('form').onsubmit = event => {
+  $('type').onclick = () => {
+    $('text').value = draft || ''
+    validateText()
+    $('typing').showModal()
+  }
+  $('typing').querySelector('form').onsubmit = async event => {
     event.preventDefault()
     if (!validateText()) return
-    if (actions.text($('text').value) === false) {
-      $('textError').textContent = t('textPaused')
+    const id = ++attempt
+    const value = $('text').value
+    sending = $('text').readOnly = $('sendText').disabled = true
+    const status = await actions.text(value)
+    if (id !== attempt || !$('typing').open) return
+    sending = $('text').readOnly = false
+    validateText()
+    if (status === false || status === 'focus-blocked' || status === 'unconfirmed') {
+      draft = value
+      $('textError').textContent = t(status === false ? 'textPaused' : status === 'focus-blocked' ? 'textBlocked' : 'unconfirmed')
       return
     }
+    draft = undefined
     $('typing').close()
   }
   $('typing').onclose = () => {
+    attempt++
+    sending = $('text').readOnly = false
     $('text').value = ''
     if (state === 'viewing') video.focus()
   }

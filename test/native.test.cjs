@@ -134,3 +134,17 @@ test('work area changes do not redirect or interrupt approved screen input', () 
     assert.ok(!sameSource(source,{...source,...change}))
   }
 })
+
+test('unknown window focus blocks keys and text and never echoes input content', { skip: !supported }, () => {
+  buildIfMissing()
+  const packets = [
+    {type:'key',down:true,code:37},
+    {type:'text',text:'private string',receipt:4}
+  ].map(packet => JSON.stringify(packet)+'\n').join('')
+  const child = spawnSync(helper, ['--dry-run','0','0','640','480'], {encoding:'utf8',input:packets})
+  assert.equal(child.status,0)
+  assert.equal(child.stdout.includes('private string'),false)
+  assert.deepEqual(child.stdout.trim().split(/\r?\n/).map(JSON.parse),[
+    {type:'focus-blocked'}, {type:'focus-blocked',receipt:4}
+  ])
+})

@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import Foundation
 
@@ -8,12 +9,18 @@ struct Packet: Decodable {
     let button, clicks, code: Int?
     let down: Bool?
     let text: String?
+    let receipt: Int?
 }
 
-enum InputFailure: Error { case invalidPacket, eventCreation, permission }
+enum InputFailure: Error { case invalidPacket, eventCreation, permission, focus }
 
-let dryRun = CommandLine.arguments.dropFirst() == ["--dry-run"]
-guard dryRun || CommandLine.arguments.dropFirst() == ["--session"] else { exit(64) }
+let args = Array(CommandLine.arguments.dropFirst())
+let dryRun = args.first == "--dry-run"
+guard (dryRun && args.count == 1) || (args.count == 5 && (dryRun || args.first == "--session")) else { exit(64) }
+let coordinates = args.dropFirst().compactMap(Int.init)
+guard args.count == 1 || (coordinates.count == 4 && coordinates[2] > 0 && coordinates[3] > 0) else { exit(64) }
+let selected = coordinates.isEmpty ? CGRect.zero :
+    CGRect(x: coordinates[0], y: coordinates[1], width: coordinates[2], height: coordinates[3])
 guard dryRun || CGPreflightPostEventAccess() else {
     fputs("Accessibility permission is required for remote input.\n", stderr)
     exit(77)
@@ -32,7 +39,62 @@ let pressed: [CGEventType] = [.leftMouseDown, .otherMouseDown, .rightMouseDown]
 let released: [CGEventType] = [.leftMouseUp, .otherMouseUp, .rightMouseUp]
 let dragged: [CGEventType] = [.leftMouseDragged, .otherMouseDragged, .rightMouseDragged]
 
+// Quartz keyboard input follows the system focus. On multi-display
+// machines require a local click in the selected screen's active window,
+// rechecking the window before posting any keyboard or text input.
+func attribute(_ item: AXUIElement, _ name: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(item, name as CFString, &value) == .success else { return nil }
+    return value
+}
+
+func focusedWindow() -> (AXUIElement, CGRect)? {
+    let system = AXUIElementCreateSystemWide()
+    AXUIElementSetMessagingTimeout(system, 0.12)
+    guard let app = attribute(system, kAXFocusedApplicationAttribute), CFGetTypeID(app) == AXUIElementGetTypeID(),
+          let window = attribute(app as! AXUIElement, kAXFocusedWindowAttribute),
+          CFGetTypeID(window) == AXUIElementGetTypeID() else { return nil }
+    let item = window as! AXUIElement
+    guard let pos = attribute(item, kAXPositionAttribute), let dim = attribute(item, kAXSizeAttribute),
+          CFGetTypeID(pos) == AXValueGetTypeID(), CFGetTypeID(dim) == AXValueGetTypeID() else { return nil }
+    var point = CGPoint.zero
+    var size = CGSize.zero
+    guard AXValueGetValue(pos as! AXValue, .cgPoint, &point),
+          AXValueGetValue(dim as! AXValue, .cgSize, &size), size.width > 0, size.height > 0 else { return nil }
+    return (item, CGRect(origin: point, size: size))
+}
+
+func report(_ type: String, _ id: Int?) {
+    var status: [String:Any] = ["type": type]
+    if let id { status["receipt"] = id }
+    if let data = try? JSONSerialization.data(withJSONObject: status) {
+        print(String(decoding: data, as: UTF8.self))
+        fflush(stdout)
+    }
+}
+
 final class Input {
+    var lastClick: CGPoint?
+    var anchor: AXUIElement?
+
+    func requireFocus() throws {
+        if dryRun {
+            if !selected.isEmpty { throw InputFailure.focus } // Simulated unknown focus.
+            return
+        }
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success && count > 0 else { throw InputFailure.focus }
+        if count == 1 { return }
+        guard let click = lastClick, let (window, rect) = focusedWindow(),
+              selected.contains(CGPoint(x: rect.midX, y: rect.midY)) else { throw InputFailure.focus }
+        if let existing = anchor {
+            guard CFEqual(existing, window) else { throw InputFailure.focus }
+        } else {
+            guard rect.contains(click) else { throw InputFailure.focus }
+            anchor = window
+        }
+    }
+
     var keys: [Int] = []
     var buttons: [Int] = []
     var clicks = [1, 1, 1]
@@ -78,6 +140,7 @@ final class Input {
         var chunk: [UInt16] = []
         func flush() throws {
             if chunk.isEmpty { return }
+            try requireFocus()
             for down in [true, false] {
                 guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
                     else { throw InputFailure.eventCreation }
@@ -151,17 +214,22 @@ final class Input {
         case "release": try release()
         case "key":
             guard let code = p.code, (0...126).contains(code), let down = p.down else { throw InputFailure.invalidPacket }
+            if down { try requireFocus() }
             try key(code, down)
         case "text":
             guard let text = p.text, (1...4096).contains(text.utf16.count) else { throw InputFailure.invalidPacket }
             try self.text(text)
+            if let id = p.receipt { report("posted", id) }
         case "move", "button", "wheel":
             guard let x = p.x, let y = p.y else { throw InputFailure.invalidPacket }
             cursor = CGPoint(x: x, y: y)
             if p.type == "button" {
                 guard let button = p.button, (0...2).contains(button), let down = p.down,
                       let count = p.clicks, (1...3).contains(count) else { throw InputFailure.invalidPacket }
-                if down { clicks[button] = count }
+                if down {
+                    clicks[button] = count
+                    if button == 0 { lastClick = cursor; anchor = nil }
+                }
                 try pointer(button: button, down: down)
             } else if p.type == "wheel" {
                 guard let dx = p.dx, let dy = p.dy, abs(dx) <= 8192, abs(dy) <= 8192 else { throw InputFailure.invalidPacket }
@@ -179,7 +247,14 @@ func run() throws {
     while let line = readLine() {
         try autoreleasepool {
             guard line.utf8.count <= 32768 else { throw InputFailure.invalidPacket }
-            try input.accept(decoder.decode(Packet.self, from: Data(line.utf8)))
+            let packet = try decoder.decode(Packet.self, from: Data(line.utf8))
+            do { try input.accept(packet) }
+            catch InputFailure.focus {
+                input.anchor = nil
+                input.lastClick = nil
+                try input.release()
+                report("focus-blocked", packet.receipt)
+            }
         }
     }
     try input.release()
