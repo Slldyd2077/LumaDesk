@@ -1,6 +1,9 @@
 # Release history · 更新记录
 
-## 0.7.1 · Uninterrupted file transfers · 长时间文件传输
+## 0.7.1 · Long transfers and local pause · 长时间传输与本机暂停
+
+- Keep the viewer paused after F6, including when a legacy agent requests another display or refocuses a parked session.
+- 按 F6 暂停后，旧版智能体切屏或再次请求聚焦后台设备都不能恢复输入。
 
 - Actual reads and writes in an approved file stream now refresh the host’s inactivity timer. A paused job, a stalled request, folder browsing and heartbeats leave it unchanged. Four hours remains the maximum session length.
 - 在授权目录内实际读写新的文件块时，会刷新被控端的空闲计时。暂停、卡住、浏览目录或发送心跳都不会延长会话。单次会话上限仍为四小时。

@@ -165,8 +165,12 @@
     s.selected = null
     await Surfaces.request(s, null)
   }
-  function local(enabled) {
+  function local(enabled,navigation=false) {
     if (!session || session.host || session.recovering) return
+    // Opening the device picker is a temporary local navigation step.
+    // Never let that step overwrite an earlier explicit owner pause.
+    if(!enabled || !navigation)session.navigationPause=false
+    else if(!session.localOnly)session.navigationPause=!session.exclusive
     if(enabled && session.exchange)exchange.suspend(session)
     session.localOnly = enabled
     session.controls?.local(enabled)
@@ -195,8 +199,10 @@
       if (turn === switchId) endAll('interrupted')
     }
   }
-  async function select(item, paused = false, notice) {
+  async function select(item,paused=false,notice,fromAgent=false) {
     const next = item.owner
+    const pausedByOwner=()=>next.localOnly || next.toolsSuspended
+    if(fromAgent && (pausedByOwner() || session?.localOnly || session?.toolsSuspended))return
     if (switching || next.closed || next.recovering || session?.recovering || !next.online || !item.stream) return
     session?.controls?.release()
     const turn = ++switchId
@@ -214,7 +220,11 @@
       session = next
       const s = session
       s.selected = item
-      s.localOnly = paused
+      // F6 or a new invitation may arrive while the previous route drains.
+      // A tool command is never an explicit local resume gesture.
+      s.localOnly=!!(paused || (fromAgent && (pausedByOwner() || prev?.localOnly || prev?.toolsSuspended)) ||
+        (prev && prev!==next && next.trusted?.origin==='agent' && !next.navigationPause && pausedByOwner()))
+      s.navigationPause=false
       s.mode = item.mode || 'detail'
       s.agent = item.agent || false
       s.map = item.map ?? s.cross
@@ -239,7 +249,7 @@
           if (!s.stopWatching) s.stopWatching = VideoStats.watch(video,s.metrics,active)
           switching = false
           viewport.layout()
-          s.pendingSelection?.(true)
+          s.pendingSelection?.(!s.localOnly)
           if(s.exchange && !s.exchange.visible){
             s.exchange.visible=true
             exchange.show(s)
@@ -531,6 +541,7 @@
           s.controls?.local(true)
           s.controls?.sourceState(false)
           s.localOnly=true
+          s.navigationPause=false
           ui.feed('waiting')
           ui.notice(translate('Connection interrupted. Input paused while verifying the session.','连接中断。输入已暂停，正在重新核对会话。'))
           viewport.hide()
@@ -876,6 +887,7 @@
   api.on('link', invite => {
     if (session && !session.host) {
       session.localOnly = true
+      session.navigationPause=false
       session.controls?.local(true)
       ui.pendingLink(invite)
     } else if(!session && devices)devices.prefill(invite)
@@ -913,6 +925,8 @@
     send:sendSignal,
     connected:()=>calls.size,
     launch:ticket=>{
+      if(ticket.origin==='agent'&&!ticket.host&&(session?.localOnly||session?.recovering||session?.toolsSuspended))
+        return devices.release(ticket.id,'paused')
       if(!ticket.host && session)return add(null,'',ticket)
       if(session || switching || calls.size>=4 || (ticket.host && calls.size))return devices.release(ticket.id,'busy')
       const conf=ui.network()
