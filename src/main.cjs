@@ -455,10 +455,18 @@ function boot() {
     if (action === 'stop' && active?.bar?.webContents === event.sender) return emergency()
     if (!trust(event)) return
     if (action === 'scene') {
+      const previous=scene
       scene=data?.state
       language=data?.lang==='zh'?'zh':'en'
+      // The final save receipt can arrive while the approval UI still
+      // reports busy. Publish the actual idle transition without waiting
+      // for the next heartbeat, keeping the existing lease and checks.
+      if(previous!==scene && scene==='home')devices.directory.bus?.announce()
     }
-    if (action === 'owner-panel') ownerPanel=data===true
+    if (action === 'owner-panel' && ownerPanel!==(data===true)){
+      ownerPanel=data===true
+      if(scene==='home')devices.directory.bus?.announce()
+    }
     if (action === 'remote-active') liveViewer=data===true
     if (action === 'disarm') stop(false, data?.prior)
     if (action === 'paired' && active) { localServer?.close(); localServer = null }
