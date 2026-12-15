@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.performance_only && '["windows-2025"]' || '["windows-2025","macos-15"]') }}
+        os: ${{ fromJSON(inputs.performance_only && '["windows-2025"]' || '["windows-2025","macos-26"]') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -54,7 +54,7 @@ jobs:
         if: inputs.performance_only != true
       - run: npm run test:paired-rtc
         if: inputs.performance_only != true
-      - name: Compare fixed encoding budgets on a generated 1600p desktop
+      - name: Check adaptive settings on generated 1080p and 1600p desktops
         if: runner.os == 'Windows'
         run: node test/encoding-probes.cjs
       - uses: actions/upload-artifact@v4

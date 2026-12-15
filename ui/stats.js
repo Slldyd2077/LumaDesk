@@ -18,7 +18,7 @@ const VideoStats = (() => {
     const names = ['VideoToolbox','MediaFoundation','libvpx','OpenH264','libaom','dav1d','FFmpeg','External','Internal']
     return names.find(name => value.toLowerCase().includes(name.toLowerCase())) || 'other'
   }
-  const reasonNames = ['none','cpu','bandwidth','other','loss','queue','encode','recover','startup','user','activity','preview','steady']
+  const reasonNames = ['none','cpu','bandwidth','other','loss','queue','encode','recover','startup','user','activity','preview','steady','still','motion-budget']
   const fields = ['sourceWidth','sourceHeight','sourceFps','sourceTargetFps','encodedFps','sentFps','encodedWidth','encodedHeight',
     'encodeMs','sendQueueMs','sendMbps','targetMbps','availableMbps','captureGap','retransmits','level','fpsCap','rateCapMbps',
     'scale','encodedTotal','changes','receiveFps','decodedFps','receivedWidth','receivedHeight','receiveMbps','networkRttMs',

@@ -84,7 +84,13 @@ function createDeck(ui, actions) {
     if (active && multiple) nodes.get(active)?.tile.scrollIntoView({ block:'nearest', inline:'nearest' })
     if (active) {
       const description = [active.owner.label, tr('Display ','屏幕 ') + active.slot, active.label, active.task].filter(Boolean).join(' · ')
-      ui.target(description)
+      // The title remains readable while remote input stays active. Old
+      // peers omit their build; never infer it from feature support.
+      const {version,hostVersion,remote}=active.owner
+      const peer=remote==='win32'?'Windows':remote==='darwin'?'Mac':tr('Host','被控端')
+      const versions=version ? tr('Viewer ','主控 ')+version+' → '+peer+' '+
+        (hostVersion||tr('version unavailable','未提供版本')) : ''
+      ui.target(description,versions)
     }
   }
   function pause() {

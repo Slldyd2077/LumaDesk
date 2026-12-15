@@ -54,8 +54,36 @@ const Quality = (() => {
     const { width, height } = track.getSettings?.() || {}
     return Math.max(width || 0, height || 0)
   }
-  function initial(track, preview) {
-    return limits(preview ? 'preview' : 'detail',0,sourceEdge(track))
+  function compactWindows(track, environment = globalThis) {
+    const cpus = environment.navigator?.hardwareConcurrency
+    return environment.desk?.platform === 'win32' && Number.isInteger(cpus) &&
+      cpus>0 && cpus<=4 && sourceEdge(track)>=1600
+  }
+  function budget(mode,level,edge,state) {
+    const target=limits(mode,level,edge,state.profile)
+    if (mode==='preview' || !state.compact || state.accelerated || state.profile?.fps ||
+        (mode==='detail' && state.resting)) return target
+    // Mirrored VP8 tests on four logical processors sustained more than
+    // 30 presented frames at 1280x800. Preserve both aspect and user caps.
+    target.maxFramerate=Math.min(48,target.maxFramerate)
+    target.scaleResolutionDownBy=Math.max(target.scaleResolutionDownBy,edge/1280)
+    return target
+  }
+  function rest(state,metrics,mode) {
+    // A paused encoder with a busy capture source is not a still picture.
+    if (mode!=='detail') {
+      state.still=0
+      state.resting=false
+    } else if (metrics && Number.isFinite(metrics.encodedFrames)) {
+      const idle=metrics.encodedFrames>=0 && metrics.encodedFrames<=4 &&
+        (metrics.sourceFps<3 || (metrics.sourceFps==null && metrics.encodedFrames===0))
+      state.still=idle ? (state.still || 0)+1 : 0
+      state.resting=state.still>=2
+    }
+    if (typeof metrics?.powerEfficient==='boolean') state.accelerated=metrics.powerEfficient
+  }
+  function initial(track, preview, environment = globalThis) {
+    return budget(preview ? 'preview' : 'detail',0,sourceEdge(track),{compact:compactWindows(track,environment)})
   }
 
   async function prefer(transceiver, track, mode = 'detail', environment = globalThis) {
@@ -65,6 +93,7 @@ const Quality = (() => {
       if (!codecs?.length || !transceiver.setCodecPreferences) return null
       const { width = 1920, height = 1080, frameRate } = track.getSettings?.() || {}
       const [bitrate, fps] = profiles[mode][0]
+      const compact=compactWindows(track,environment)
       const types = ['video/h264', 'video/vp8', 'video/vp9', 'video/av1', 'video/h265']
       const names = new Set(codecs.map(c => c.mimeType.toLowerCase()))
       const candidates = types.filter(name => names.has(name))
@@ -94,8 +123,9 @@ const Quality = (() => {
       const windows = environment.desk?.platform === 'win32'
       const rank = name => {
         const info = probes.get(name)
-        if (!info) return 2
+        if (!info) return compact && name==='video/vp8'?4:2
         if (!info.supported) return 0
+        if (compact && name==='video/vp8') return 5
         if (info.smooth === false) return 1
         // On Windows prefer accelerated AVC. At large sizes avoid selecting
         // software VP9 over VP8 solely on the basis of a smoothness hint.
@@ -204,8 +234,9 @@ const Quality = (() => {
     // resolution cut inside Chromium. Use one application-owned scale.
     track.contentHint = 'detail'
     const edge = sourceEdge(track)
-    const current = limits(mode, state.level || 0, edge, state.profile)
-    if (mode === 'preview' && state.key === ['preview',0,edge].join('/')) return
+    state.compact ??= compactWindows(track)
+    const current = budget(mode, state.level || 0, edge, state)
+    if (mode === 'preview' && state.key?.startsWith('preview/0/'+edge+'/')) return
     if (state.key?.startsWith('preview/') || mode === 'preview') {
       state.previous = null
       state.bad = state.good = 0
@@ -227,8 +258,12 @@ const Quality = (() => {
       adapt(state, metrics, current.maxFramerate)
     }
     const level = mode === 'preview' ? 0 : state.level || 0
-    const requested = limits(mode, level, edge, state.profile)
-    const key = [mode, level, edge].join('/')
+    rest(state,metrics,mode)
+    const requested = budget(mode,level,edge,state)
+    if (state.compact && !state.accelerated && !state.profile?.fps && !level && mode!=='preview') {
+      state.adjustment=state.resting?'still':'motion-budget'
+    }
+    const key = [mode,level,edge,requested.maxFramerate,requested.maxBitrate,requested.scaleResolutionDownBy].join('/')
     if (key === state.key) return
     if (state.key && Object.keys(requested).every(k => requested[k] === state.applied?.[k])) {
       state.key = key
@@ -272,7 +307,7 @@ const Quality = (() => {
     return state.busy
   }
 
-  return { prefer, tune, adapt, sample, limits, initial, configurePlayout, negotiatedPlayout, receivePlayout }
+  return { prefer, tune, adapt, sample, limits, initial, compactWindows, budget, rest, configurePlayout, negotiatedPlayout, receivePlayout }
 })()
 
 if (typeof module !== 'undefined') module.exports = Quality

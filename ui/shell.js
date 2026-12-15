@@ -327,10 +327,11 @@
     if (!live && $('keys').matches(':popover-open')) $('keys').hidePopover()
     validateText()
   }
-  function target(name) {
+  function target(name,versions='') {
     $('target').textContent = name
-    $('editTask').title = name + ' · ' + t('editTask')
-    document.title = name + ' · LumaDesk'
+    $('editTask').title = [name,versions,t('editTask')].filter(Boolean).join(' · ')
+    $('editTask').setAttribute('aria-description',versions)
+    document.title = [name,'LumaDesk',versions].filter(Boolean).join(' · ')
     video.setAttribute('aria-label', name)
   }
   const chosen = () => Array.from($('displayChoices').querySelectorAll('input:checked'), input => Number(input.value))

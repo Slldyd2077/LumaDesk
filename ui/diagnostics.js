@@ -12,6 +12,7 @@ function createDiagnostics(ui, api, actions) {
       cpu:['CPU','CPU'],bandwidth:['Bandwidth','带宽'],other:['Other','其他'],none:['None','无'],
       loss:['Packet loss','丢包'],queue:['Send queue','发送排队'],encode:['Encoding','编码'],
       recover:['Recovering','逐步恢复'],startup:['Start','初始值'],user:['Custom','自定义'],
+      still:['Still desktop','静止桌面'], 'motion-budget':['Limited CPU · motion','低配置动态画面'],
       activity:['Active input','动态操作'],preview:['Preview','预览'],steady:['Stable','保持']
     }
     return values[r] ? t(...values[r]) : '—'

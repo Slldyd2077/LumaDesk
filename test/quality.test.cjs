@@ -259,3 +259,32 @@ test('severe measured encode pressure can skip rungs, static or cold sources can
   for(let i=0;i<6;i++) assert.equal(adapt(state,{encodedFps:38,sourceFps:40,encodeMs:15,loss:0},40),3)
   assert.equal(adapt(state,{encodedFps:39,sourceFps:40,encodeMs:8,loss:0},40),2)
 })
+
+test('compact Windows default stays within the measured envelope and restores static detail',()=>{
+  const {initial,budget,rest,compactWindows}=require('../ui/quality.js')
+  const win={navigator:{hardwareConcurrency:4},desk:{platform:'win32'}}
+  const surface={getSettings:()=>({width:2560,height:1600,frameRate:60})}
+  assert.equal(compactWindows(surface,win),true)
+  assert.equal(compactWindows(surface,{...win,desk:{platform:'darwin'}}),false)
+  assert.equal(compactWindows(surface,{...win,navigator:{hardwareConcurrency:8}}),false)
+  assert.equal(compactWindows({getSettings:()=>({width:1366,height:768})},win),false)
+  assert.deepEqual(initial(surface,false,win),{maxFramerate:48,maxBitrate:16000000,scaleResolutionDownBy:2})
+  assert.equal(initial(surface,true,win).maxFramerate,2)
+  const state={compact:true}
+  const target=()=>budget('detail',0,2560,state)
+  for(let n=0;n<3;n++) rest(state,{encodedFrames:0,sourceFps:45},'detail')
+  assert.equal(target().scaleResolutionDownBy,2)
+  rest(state,{sourceFps:1,encodedFrames:1},'detail')
+  assert.equal(target().scaleResolutionDownBy,2)
+  rest(state,{sourceFps:0,encodedFrames:0},'detail')
+  assert.equal(target().scaleResolutionDownBy,1)
+  rest(state,{},'interactive')
+  assert.equal(target().scaleResolutionDownBy,2)
+  rest(state,{powerEfficient:true},'interactive')
+  assert.equal(target().scaleResolutionDownBy,1)
+  assert.equal(target().maxFramerate,60)
+  state.accelerated=false
+  state.profile={fps:30,mbps:8}
+  assert.deepEqual(target(),{maxFramerate:30,maxBitrate:8000000,scaleResolutionDownBy:1})
+  assert.equal(budget('preview',3,2560,state).scaleResolutionDownBy,2560/480)
+})

@@ -94,6 +94,10 @@ async function run(browser,legacyHost) {
     assert.deepEqual(await h.evaluate(()=>simulatedInputs.filter(e=>e.type==='key').map(e=>e.code)),
       ['ControlLeft','KeyA','KeyA','ControlLeft'])
     if (legacyHost) {
+      const status=await v.getAttribute('#editTask','aria-description')
+      assert.match(status,/Windows (version unavailable|未提供版本)/)
+      assert.ok((await v.title()).includes(status))
+      assert.equal(await v.getAttribute('#viewer','data-feed'),'live')
       await v.click('#focusAgent')
       assert.ok(await v.isVisible('#map'))
       await h.evaluate(()=>{window.simulatedInputs=[]})
