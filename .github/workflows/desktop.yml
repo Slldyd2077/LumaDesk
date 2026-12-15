@@ -5,6 +5,14 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      cross_only:
+        description: Check paired calls across two isolated runners using public PeerJS
+        type: boolean
+        default: false
+      devices_only:
+        description: Verify persistent device grants and availability on disposable profiles
+        type: boolean
+        default: false
       design_only:
         description: Validate desktop UI and performance on synthetic content only
         type: boolean
@@ -26,10 +34,130 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ github.ref }}-${{ inputs.cross_only && 'cross' || inputs.devices_only && 'devices' || 'build' }}
   cancel-in-progress: true
 
 jobs:
+  cross:
+    name: Two isolated networks · ${{ matrix.os }}
+    if: inputs.cross_only == true
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 42
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            side: win
+            peer: mac
+          - os: macos-15
+            side: mac
+            peer: win
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:native
+      - run: node test/device-cross.cjs init
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cross-public-${{ github.run_attempt }}-${{ matrix.side }}
+          path: dist/cross/public.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Wait for the other runner's public test key
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PEER: cross-public-${{ github.run_attempt }}-${{ matrix.peer }}
+        run: |
+          set -eu
+          for step in {1..160}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name' | grep -Fxq "$PEER"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: cross-public-${{ github.run_attempt }}-${{ matrix.peer }}
+          path: dist/cross/peer
+      - name: Run two-direction WebRTC on generated desktops
+        run: node test/device-cross.cjs trial
+        env:
+          LUMA_TEST_PUBLIC_DEVICES: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cross-outcome-${{ github.run_attempt }}-${{ matrix.side }}
+          path: dist/cross/summary.json
+          retention-days: 14
+
+  devices:
+    name: Trusted devices · ${{ matrix.os }}
+    if: inputs.devices_only == true
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:native
+      - name: Export the previous interface
+        shell: bash
+        run: |
+          mkdir -p dist/checks dist/ui-before
+          git archive fe1f038 ui src native signaling package.json | tar -x -C dist/ui-before
+      - run: npm test
+      - run: npx --no-install playwright install --only-shell chromium
+      - run: npm run test:ui
+        env:
+          LUMA_ASSERTIONS: dist/checks/controls.json
+          LUMA_TOOLBAR: dist/checks/toolbar.json
+      - run: npm run test:native-scale
+        env:
+          LUMA_SCALE_RESULTS: dist/checks/native.json
+      - run: node test/device-desktop.cjs
+      - name: Check the OS encrypted envelope on disposable accounts
+        run: node test/device-desktop.cjs
+        env:
+          LUMA_TEST_OS_VAULT: '1'
+      - run: npm run test:multi
+      - run: npm run test:agent-files
+      - run: node test/compat.cjs
+      - run: npm run test:ui-performance
+        env:
+          LUMA_BEFORE: dist/ui-before
+          LUMA_MEASURE: dist/checks/renderer.json
+      - run: npm run test:ui-video
+        env:
+          LUMA_VIDEO_RESULTS: dist/checks/video.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devices-metrics-${{ matrix.os }}-${{ github.run_attempt }}
+          path: dist/checks/*.json
+          retention-days: 14
+
   design:
     name: Interface review · ${{ matrix.os }}
     if: inputs.design_only == true
@@ -178,7 +306,7 @@ jobs:
           retention-days: 14
 
   windows:
-    if: inputs.review_only != true && inputs.performance_only != true && inputs.design_only != true
+    if: inputs.review_only != true && inputs.performance_only != true && inputs.design_only != true && inputs.devices_only != true && inputs.cross_only != true
     name: Windows x64 · install and exercise
     runs-on: windows-2025
     timeout-minutes: 24

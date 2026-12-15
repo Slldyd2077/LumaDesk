@@ -11,7 +11,9 @@ const assert=require('node:assert/strict')
 
 async function setup(page,root) {
   await page.route('**/client.js',r=>r.fulfill({contentType:'text/javascript',body:''}))
-  const version=path.resolve(root)===process.cwd()?require('../package.json').version:'0.3.3'
+  let version='0.3.3'
+  try{version=JSON.parse(await fs.readFile(path.resolve(root,'package.json'),'utf8')).version}
+  catch(e){if(e.code!=='ENOENT')throw e}
   await page.addInitScript(({version})=>{
     window.uiBuild=version
     window.desk={platform:navigator.platform.startsWith('Win')?'win32':'darwin',on(){},post(){},

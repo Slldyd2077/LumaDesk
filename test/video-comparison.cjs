@@ -18,7 +18,7 @@ for(const key of 'ABBA'){
       LUMA_MODE:'detail',LUMA_CODEC:'auto',LUMA_SAMPLES:'120',LUMA_EXPECT_DELAY:'low'}})
   if(run.status!==0)throw Error('Video sample failed: '+run.stderr.slice(-600))
   const x=JSON.parse(run.stdout.trim().split(/\r?\n/).at(-1))
-  assert.equal(x.version,key==='A'?'0.3.3':require('../package.json').version)
+  assert.equal(x.version,key==='A'?require('../dist/ui-before/package.json').version:require('../package.json').version)
   const data={key}
   for(const field of ['version','viewerVersion','platform','codec','sourceWidth','sourceHeight','minWidth','maxWidth',
     'width','height','presentedFps','callbacksFps','dropped','meanEncodeMs','meanDecodeMs','pointerToHostMs',
