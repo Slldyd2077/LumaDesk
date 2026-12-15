@@ -1,14 +1,21 @@
 'use strict'
-// Disposable hosted runners only. Never use on a developer's workstation.
+// Windows requires a disposable runner. Mac always uses a fresh temporary home.
 const fs=require('node:fs')
 const path=require('node:path')
 const assert=require('node:assert/strict')
 const {spawnSync,execFileSync}=require('node:child_process')
 const {download}=require('./release.cjs')
-assert.equal(process.env.GITHUB_ACTIONS,'true')
-assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted')
 const win=process.platform==='win32'
 assert(win ? process.arch==='x64' : process.platform==='darwin' && process.arch==='arm64')
+if(win || process.argv[2]!=='--isolated-mac'){
+  assert.equal(process.env.GITHUB_ACTIONS,'true')
+  assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted')
+}
+const sandbox=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'luma-accept-'))
+if(!win)process.env.HOME=sandbox
+const helper=win?'scripts/install.ps1':'scripts/install.sh'
+fs.mkdirSync(path.join(sandbox,'scripts'))
+fs.copyFileSync(helper,path.join(sandbox,helper))
 const key=win?'windows_x64':'macos_arm64'
 const old=require('../install.json')
 const current=require('../dist/install.json')
@@ -18,11 +25,11 @@ const exe=path.join(root,win?'LumaDesk.exe':'Contents/MacOS/LumaDesk')
 assert(!fs.existsSync(root))
 if(!win)assert(!fs.existsSync('/Applications/LumaDesk.app'))
 const file=path.resolve('dist',current.platforms[key].file)
-const oldFile=path.join(process.env.RUNNER_TEMP,old.platforms[key].file)
+const oldFile=path.join(sandbox,old.platforms[key].file)
 function check(m,expected,...args) {
-  fs.writeFileSync('install.json',JSON.stringify(m,null,2)+'\n')
+  fs.writeFileSync(path.join(sandbox,'install.json'),JSON.stringify(m,null,2)+'\n')
   const cmd=win?['powershell.exe','-NoProfile','-File','scripts/install.ps1']:['bash','scripts/install.sh']
-  const run=spawnSync(cmd[0],[...cmd.slice(1),...args.map(a=>win?a:({'-VerifyOnly':'--verify-only','-Update':'--update','-Status':'--status','-Package':'--package'}[a]||a))],{encoding:'utf8',timeout:180000})
+  const run=spawnSync(cmd[0],[...cmd.slice(1),...args.map(a=>win?a:({'-VerifyOnly':'--verify-only','-Update':'--update','-Status':'--status','-Package':'--package'}[a]||a))],{cwd:sandbox,encoding:'utf8',timeout:180000})
   if(run.error)throw run.error
   const receipt=JSON.parse(run.stdout.trim().split(/\r?\n/).at(-1))
   console.log(m.version,receipt)
@@ -43,7 +50,7 @@ function launch(){
   execFileSync(process.execPath,['test/package-health.cjs',exe],{stdio:'inherit'})
 }
 check(current,'not_installed','-Status')
-check(current,'size_mismatch','-Package','LICENSE')
+check(current,'size_mismatch','-Package',path.resolve('LICENSE'))
 const corrupt=structuredClone(current)
 corrupt.platforms[key].sha256='0'.repeat(64)
 check(corrupt,'digest_mismatch','-Package',file)
@@ -66,3 +73,4 @@ if(old.version!==current.version){
   remove()
   check(current,'not_installed','-Status')
 }
+fs.rmSync(sandbox,{recursive:true,force:true})

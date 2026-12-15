@@ -78,7 +78,14 @@ if [ "$operation" != verify ]; then
     [ "$app" = "$app_dir/LumaDesk.app" ] || fail system_install
     [[ "$previous" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail invalid_existing_install
     /usr/bin/awk -v o="$previous" -v n="$version" 'BEGIN { split(o,a,"[.]"); split(n,b,"[.]"); for (i=1;i<=3;i++) if (+a[i]!=+b[i]) exit !(+a[i]<+b[i]); exit 1 }' || fail downgrade
-    if /usr/bin/pgrep -x LumaDesk >/dev/null; then fail close_app; fi
+    # A separate copy may be running under another installation path.
+    # Never replace an active executable, including aliases or hard links.
+    pids=$(/usr/bin/pgrep -x LumaDesk) || { [ "$?" -eq 1 ] || fail close_app; }
+    for pid in $pids; do
+      running=$(/bin/ps -ww -p "$pid" -o comm=) || fail close_app
+      [[ "$running" = /* && -f "$running" ]] || fail close_app
+      if [[ "$running" -ef "$app/Contents/MacOS/LumaDesk" ]]; then fail close_app; fi
+    done
   elif [ "$operation" = status ]; then fail not_installed
   fi
 fi
