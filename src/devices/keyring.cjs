@@ -1,12 +1,11 @@
 'use strict'
 
 const {spawn}=require('node:child_process')
-const {join}=require('node:path')
 const C=require('./crypto.cjs')
 
 // Access only the current login's LumaDesk namespace. Stdin and stdout are
 // private pipes. Waiting for an OS prompt never blocks the Electron main loop.
-const binary=join(__dirname,'../../native/bin',process.platform==='win32'?'trust.exe':'trust')
+const binary=require('../../native/location.cjs').binary('trust')
 async function run(commands){
   if(!commands.length)return []
   for(const [op,id] of commands)C.check(C.token(id) && ['get','put','erase'].includes(op),'vault')

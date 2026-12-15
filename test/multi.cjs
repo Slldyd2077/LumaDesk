@@ -15,7 +15,7 @@ async function launch(name, colors) {
   const args = ['--user-data-dir=' + join(root,name), '--disable-renderer-backgrounding']
   const hosted = process.env.GITHUB_ACTIONS==='true' && process.env.RUNNER_ENVIRONMENT==='github-hosted'
   if (hosted) args.push('--disable-background-timer-throttling','--disable-backgrounding-occluded-windows')
-  if (!process.env.LUMA_EXECUTABLE) args.push(join(__dirname,'..'))
+  if (!process.env.LUMA_EXECUTABLE) args.push(process.env.LUMA_ARCHIVE||join(__dirname,'..'))
   const app = await _electron.launch({ executablePath:process.env.LUMA_EXECUTABLE || require('electron'),
     args, env:{...process.env, LUMA_DRY_RUN:'1'} })
   const page = await app.firstWindow()

@@ -18,6 +18,18 @@ function Write-LumaReceipt([string]$State) {
     [ordered]@{status=$State;version=$version;platform='windows_x64';launched=$false} | ConvertTo-Json -Compress
 }
 function Get-LumaVersion {
+    $archive = Join-Path $target 'resources\app.asar'
+    if (Test-Path -LiteralPath $archive -PathType Leaf) {
+        foreach ($part in @($exe, (Join-Path $target 'resources\app.asar.unpacked\native\bin\input.exe'),
+            (Join-Path $target 'resources\app.asar.unpacked\native\bin\trust.exe'))) {
+            if (!(Test-Path -LiteralPath $part -PathType Leaf)) { Stop-LumaInstall invalid_existing_install }
+        }
+        $metadata = (Get-Item -LiteralPath $exe).VersionInfo
+        if ($metadata.ProductName -cne 'LumaDesk' -or $metadata.ProductVersion -notmatch '^(\d+\.\d+\.\d+)(?:\.0)?$') {
+            Stop-LumaInstall invalid_existing_install
+        }
+        return $Matches[1]
+    }
     $meta = Join-Path $target 'resources\app\package.json'
     $helper = Join-Path $target 'resources\app\native\bin\input.exe'
     if (!(Test-Path -LiteralPath $exe -PathType Leaf) -or !(Test-Path -LiteralPath $helper -PathType Leaf) -or

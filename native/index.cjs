@@ -1,7 +1,7 @@
 'use strict'
 
 const { spawn } = require('node:child_process')
-const { join } = require('node:path')
+const {binary}=require('./location.cjs')
 const { createInterface } = require('node:readline')
 const { keyNumber } = require('./keys.cjs')
 
@@ -69,9 +69,8 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
   const bounds = inputBounds(display)
   if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isSafeInteger) ||
     bounds.width < 1 || bounds.height < 1) throw new Error('Invalid host display')
-  const filename = process.platform === 'win32' ? 'input.exe' : 'input'
   const args = dryRun ? ['--dry-run'] : ['--session', ...[bounds.x,bounds.y,bounds.width,bounds.height].map(String)]
-  const child = spawn(join(__dirname, 'bin', filename), args, {
+  const child = spawn(binary('input'), args, {
     stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true
   })
   let closed = false

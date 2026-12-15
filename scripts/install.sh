@@ -57,7 +57,10 @@ app_version() {
 }
 valid() {
   [ ! -L "$1" ] && [ -x "$1/Contents/MacOS/LumaDesk" ] &&
-  [ -x "$1/Contents/Resources/app/native/bin/input" ] &&
+  { [ -x "$1/Contents/Resources/app/native/bin/input" ] ||
+    { [ -f "$1/Contents/Resources/app.asar" ] &&
+      [ -x "$1/Contents/Resources/app.asar.unpacked/native/bin/input" ] &&
+      [ -x "$1/Contents/Resources/app.asar.unpacked/native/bin/trust" ]; }; } &&
   [ "$(/usr/bin/plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist")" = io.github.slldyd2077.lumadesk ] &&
   /usr/bin/codesign --verify --deep --strict "$1"
 }

@@ -44,7 +44,7 @@ async function launch(role) {
   if (ciWindow) args.push('--disable-background-timer-throttling','--disable-backgrounding-occluded-windows')
   const binary = process.env['LUMA_'+role.toUpperCase()+'_EXECUTABLE'] || process.env.LUMA_EXECUTABLE
   const executablePath = binary || require('electron')
-  if (!binary) args.push(process.env.LUMA_BASELINE_CLIENT==='1'?join(__dirname,'../dist/ui-before'):join(__dirname,'..'))
+  if (!binary) args.push(process.env.LUMA_BASELINE_CLIENT==='1'?join(__dirname,'../dist/ui-before'):process.env.LUMA_ARCHIVE||join(__dirname,'..'))
   const app = await _electron.launch({ executablePath, args, env: { ...process.env, LUMA_DRY_RUN: '1' } })
   apps.push(app)
   const page = await app.firstWindow({ timeout: 20000 })

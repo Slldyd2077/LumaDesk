@@ -20,12 +20,19 @@ try {
   if ($actual -ne $expected -and $actual -ne "$expected.0") { throw "Incorrect version $actual" }
   $command = (Get-Item $protocol).GetValue('')
   if ($command -ne ('"' + $exe + '" -- "%1"')) { throw 'Protocol registration mismatch' }
-  if (!(Test-Path (Join-Path $target 'resources\app\native\bin\input.exe'))) { throw 'Missing helper' }
-  $records = & (Join-Path $target 'resources\app\native\bin\input.exe') --displays
+  if (!(Test-Path (Join-Path $target 'resources\app.asar.unpacked\native\bin\input.exe'))) { throw 'Missing helper' }
+  $records = & (Join-Path $target 'resources\app.asar.unpacked\native\bin\input.exe') --displays
   if ($LASTEXITCODE -ne 0 -or !($records -match '^\d+,-?\d+,-?\d+,\d+,\d+$')) { throw 'No Windows monitor geometry found' }
   Write-Host 'Windows display discovery returned a valid monitor'
   Write-Host "Verified installed client $actual and invitation handler."
-  $env:LUMA_EXECUTABLE = $exe
+  node test/package-health.cjs "$exe"
+  if ($LASTEXITCODE -ne 0) { throw 'Installed application failed release startup checks' }
+  # The shipped binary has no inspector. Playwright now drives its exact
+  # installed ASAR and native executables in the matching test runtime.
+  $env:LUMA_ARCHIVE = Join-Path $target 'resources\app.asar'
+  $env:LUMA_TEST_SOURCE = $env:LUMA_ARCHIVE
+  node test/device-desktop.cjs
+  if ($LASTEXITCODE -ne 0) { throw 'Installed device library failed the paired call test' }
   node test/session.cjs
   if ($LASTEXITCODE -ne 0) { throw 'Installed application failed the WebRTC test' }
   node test/multi.cjs

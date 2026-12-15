@@ -14,7 +14,7 @@ const interaction = require('./interaction.cjs')
 async function launch(name) {
   const args = ['--user-data-dir=' + join(profiles, name), '--disable-renderer-backgrounding']
   const executablePath = process.env.LUMA_EXECUTABLE || require('electron')
-  if (!process.env.LUMA_EXECUTABLE) args.push(join(__dirname, '..'))
+  if (!process.env.LUMA_EXECUTABLE) args.push(process.env.LUMA_ARCHIVE||join(__dirname, '..'))
   const instance = await _electron.launch({ executablePath, args, env: { ...process.env, LUMA_DRY_RUN: '1' } })
   apps.push(instance)
   const page = await instance.firstWindow({ timeout: 15000 })

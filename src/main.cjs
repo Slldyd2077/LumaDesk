@@ -31,6 +31,12 @@ if (fastPlayout) {
 }
 const rehearsal = process.env.LUMA_DRY_RUN === '1'
 const mac = process.platform === 'darwin'
+if(app.isPackaged){
+  for(const name of ['remote-debugging-port','remote-debugging-pipe','remote-debugging-address','inspect','inspect-brk'])
+    app.commandLine.removeSwitch(name)
+}
+const selfCheck=app.isPackaged && rehearsal && app.commandLine.hasSwitch('lumadesk-window-check') &&
+  /^lumadesk-package-[A-Za-z0-9]+$/.test(require('node:path').basename(app.getPath('userData')))
 if (!mac) app.setAppUserModelId('io.github.slldyd2077.lumadesk')
 const preferences = {
   sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -209,7 +215,7 @@ async function readDisplays() {
   let monitors = []
   if (process.platform === 'win32' && !rehearsal) {
     const {execFile} = require('node:child_process')
-    monitors = await new Promise(resolve => execFile(join(__dirname,'../native/bin/input.exe'), ['--displays'],
+    monitors = await new Promise(resolve => execFile(require('../native/location.cjs').binary('input'), ['--displays'],
       {windowsHide:true,timeout:1800,maxBuffer:16384}, (err,stdout)=>resolve(err ? [] : monitorRecords(stdout))))
   }
   return inventory(displays,monitors)
@@ -487,7 +493,18 @@ function boot() {
   wc.on('unresponsive', () => { if (active) { stop(false); win.destroy() } })
   wc.on('render-process-gone', () => { stop(false); app.quit() })
   wc.on('did-start-navigation', () => stop(false))
-  wc.on('did-finish-load', () => {
+  wc.on('did-finish-load', async () => {
+    if(selfCheck) {
+      try {
+        const verified=await wc.executeJavaScript(`Boolean(window.shell && window.desk && window.LumaDeskAgent &&
+          document.getElementById('join') && document.getElementById('newDevice') &&
+          document.querySelector('svg.icon') && getComputedStyle(document.body).getPropertyValue('--blue').trim())`)
+        if(!verified)throw Error('UI unavailable')
+        await fs.writeFile(join(app.getPath('userData'),'window-check.txt'),app.getVersion(),{flag:'wx',mode:0o600})
+        app.quit()
+      }catch{app.exit(1)}
+      return
+    }
     if (pending) { wc.send('link', pending); pending = null }
     if (!rehearsal) win.show()
   })

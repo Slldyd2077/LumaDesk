@@ -226,6 +226,7 @@ jobs:
           }
       - name: Build a disposable local package for the UI checks
         run: npm run package
+      - run: node test/package-health.cjs
       - name: Verify the staged UI and native windows without installing
         run: npm run test:native-scale -- --packaged
         env:
@@ -311,7 +312,7 @@ jobs:
     if: inputs.review_only != true && inputs.performance_only != true && inputs.design_only != true && inputs.devices_only != true && inputs.cross_only != true
     name: Windows x64 · install and exercise
     runs-on: windows-2025
-    timeout-minutes: 24
+    timeout-minutes: 36
     steps:
       - uses: actions/checkout@v5
         with:

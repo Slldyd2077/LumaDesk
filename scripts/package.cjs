@@ -4,6 +4,8 @@ const fs = require('node:fs')
 const { execFileSync } = require('node:child_process')
 const { join, dirname } = require('node:path')
 const sharp = require('sharp')
+const {flipFuses,FuseVersion,FuseV1Options:F}=require('@electron/fuses')
+const {extractFile}=require('@electron/asar')
 const { packager } = require('@electron/packager')
 const pkg = require('../package.json')
 
@@ -18,7 +20,7 @@ const run = (program, args) => execFileSync(program, args, { cwd: root, stdio: '
 // Build the runtime from a positive list. Never point packager at a developer's checkout.
 function stage(dir) {
   const files = [
-    'package.json', 'LICENSE', 'native/index.cjs', 'native/keys.cjs', helper, vaultHelper, 'signaling/server.cjs',
+    'package.json', 'LICENSE', 'native/index.cjs', 'native/keys.cjs','native/location.cjs', helper, vaultHelper, 'signaling/server.cjs',
     'src/devices/crypto.cjs', 'src/devices/keyring.cjs', 'src/devices/store.cjs', 'src/devices/grant.cjs', 'src/devices/transport.cjs',
     'src/devices/presence.cjs', 'src/devices/handshake.cjs', 'src/devices/directory.cjs',
     'src/devices/policy.cjs', 'src/devices/runtime.cjs', 'signaling/presence.cjs',
@@ -110,20 +112,33 @@ async function main() {
       name, dir, out: dist, arch: process.arch, platform: process.platform, icon,
       electronVersion: pkg.devDependencies.electron, appVersion: pkg.version,
       appBundleId: 'io.github.slldyd2077.lumadesk', appCategoryType: 'public.app-category.productivity',
-      asar: false, prune: false, overwrite: true,
+      asar: {unpackDir:'native/bin'}, prune: false, overwrite: true,
       protocols: [{ name: 'LumaDesk invitation', schemes: ['lumadesk'] }],
       extendInfo: {
-        NSLocalNetworkUsageDescription: 'Connect to a computer on your local network using a one-time invitation.',
+        NSLocalNetworkUsageDescription: 'Connect with an invitation or check availability of computers you have explicitly paired.',
         NSAccessibilityUsageDescription: 'Apply keyboard and pointer input during remote control sessions you approve.',
-        NSScreenCaptureUsageDescription: 'Show your screen to a connected guest only after you approve sharing.'
+        NSScreenCaptureUsageDescription: 'Share approved displays during an authorized remote session.'
       },
       win32metadata: { CompanyName: pkg.author, FileDescription: pkg.description }
     })
     const app = join(folder, name + '.app')
-    const runtime = windows ? join(folder, 'resources', 'app') : join(app, 'Contents', 'Resources', 'app')
+    const archive = windows ? join(folder, 'resources', 'app.asar') : join(app, 'Contents', 'Resources', 'app.asar')
+    const runtime=archive+'.unpacked'
     for (const file of files) {
-      if (!fs.statSync(join(runtime, file)).isFile()) throw new Error('Missing runtime file: ' + file)
+      const candidate=extractFile(archive,file)
+      if (!candidate.equals(fs.readFileSync(join(root,file)))) throw new Error('Mismatched runtime file: ' + file)
     }
+    for(const binary of [helper,vaultHelper]){
+      if(!fs.statSync(join(runtime,binary)).isFile())throw Error('Missing helper '+binary)
+    }
+    await flipFuses(windows?join(folder,name+'.exe'):app,{
+      version:FuseVersion.V1,
+      [F.RunAsNode]:false,
+      [F.EnableNodeOptionsEnvironmentVariable]:false,
+      [F.EnableNodeCliInspectArguments]:false,
+      [F.EnableEmbeddedAsarIntegrityValidation]:true,
+      [F.OnlyLoadAppFromAsar]:true
+    })
     if (windows) {
       makeInstaller(folder, icon)
     } else {

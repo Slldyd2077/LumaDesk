@@ -9,14 +9,15 @@ const fs=require('node:fs/promises')
 const assert=require('node:assert/strict')
 const output=process.env.LUMA_SCALE_OUTPUT
 const data=[]
-const binary=process.argv.includes('--packaged')
+const archive=process.argv.includes('--packaged')
   ? resolve('dist','LumaDesk-'+process.platform+'-'+process.arch,
-    process.platform==='win32'?'LumaDesk.exe':'LumaDesk.app/Contents/MacOS/LumaDesk')
-  : process.env.LUMA_EXECUTABLE
+    process.platform==='win32'?'resources/app.asar':'LumaDesk.app/Contents/Resources/app.asar')
+  : process.env.LUMA_ARCHIVE
+const binary=process.env.LUMA_EXECUTABLE
 async function verify(dpr,theme,lang) {
   const root=await fs.mkdtemp(join(tmpdir(),'luma-scale-'))
   const args=['--user-data-dir='+root,'--force-device-scale-factor='+dpr,'--disable-renderer-backgrounding']
-  if (!binary) args.push(resolve('.'))
+  if (!binary) args.push(archive||resolve('.'))
   const app=await _electron.launch({executablePath:binary||require('electron'),args,
     env:{...process.env,LUMA_DRY_RUN:'1'}})
   try {
@@ -99,7 +100,7 @@ async function verify(dpr,theme,lang) {
       await badge.close()
     }
     assert.deepEqual(errors,[])
-    const result={...trusted,...info,requestedDpr:dpr,theme,packaged:!!binary}
+    const result={...trusted,...info,requestedDpr:dpr,theme,packaged:!!binary,archive:!!archive}
     data.push(result)
     console.log('Native scale review',JSON.stringify(result))
   } finally {
