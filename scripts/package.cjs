@@ -112,7 +112,7 @@ async function main() {
       name, dir, out: dist, arch: process.arch, platform: process.platform, icon,
       electronVersion: pkg.devDependencies.electron, appVersion: pkg.version,
       appBundleId: 'io.github.slldyd2077.lumadesk', appCategoryType: 'public.app-category.productivity',
-      asar: {unpackDir:'native/bin'}, prune: false, overwrite: true,
+      asar: {unpackDir:join('native','bin')}, prune: false, overwrite: true,
       protocols: [{ name: 'LumaDesk invitation', schemes: ['lumadesk'] }],
       extendInfo: {
         NSLocalNetworkUsageDescription: 'Connect with an invitation or check availability of computers you have explicitly paired.',
@@ -125,7 +125,7 @@ async function main() {
     const archive = windows ? join(folder, 'resources', 'app.asar') : join(app, 'Contents', 'Resources', 'app.asar')
     const runtime=archive+'.unpacked'
     for (const file of files) {
-      const candidate=extractFile(archive,file)
+      const candidate=extractFile(archive,join(file))
       if(file==='package.json'){
         // Packager omits development-only fields from the archive manifest.
         const {scripts,devDependencies,private:privatePackage,...runtimeManifest}=pkg

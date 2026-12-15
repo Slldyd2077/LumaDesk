@@ -25,7 +25,7 @@ async function main(){
   assert.ok(paths.every(p=>!/^\/(?:review|test|dist|\.git)\b/.test(p)))
   for(const path of paths.filter(p=>/^\/(?:ui|src|signaling|native)\/.*\.(css|js|cjs|svg|html)$/.test(p))) {
     const file=path.slice(1)
-    assert.ok(extractFile(archive,file).equals(fs.readFileSync(file)),file)
+    assert.ok(extractFile(archive,join(file)).equals(fs.readFileSync(file)),file)
   }
   for(const file of ['input','trust']){
     const p=join(archive+'.unpacked','native','bin',file+(windows?'.exe':''))
