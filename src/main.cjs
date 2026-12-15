@@ -6,7 +6,9 @@ const { networkInterfaces } = require('node:os')
 const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { listen } = require('../signaling/server.cjs')
-const { createInput, sameSource } = require('../native/index.cjs')
+const { createInput } = require('../native/index.cjs')
+const { inventory, describe, unchanged, authorize, matchSource, routeInputs } = require('./displays.cjs')
+const { randomUUID } = require('node:crypto')
 const protocol = require('../ui/protocol.js')
 const html = join(__dirname, '../ui/index.html')
 const stopKey = 'CommandOrControl+Alt+Shift+D'
@@ -17,9 +19,16 @@ const preferences = {
   sandbox: true, contextIsolation: true, nodeIntegration: false,
   webSecurity: true, backgroundThrottling: false, devTools: !app.isPackaged
 }
-let win, localServer, active, keyboard, pending
+let win, localServer, active, keyboard, pending, offeredDisplays
 let generation = 0, viewing = false, agentFocus = false
-if (rehearsal) globalThis.lumaTraces = []
+const displays = {
+  getPrimaryDisplay: () => screen.getPrimaryDisplay(),
+  getAllDisplays: () => screen.getAllDisplays()
+}
+if (rehearsal) {
+  globalThis.lumaTraces = []
+  globalThis.lumaDisplays = displays
+}
 
 function links(args) {
   const raw = args.find(v => v.startsWith('lumadesk://'))
@@ -51,11 +60,11 @@ function stop(notify = true) {
   localServer?.close()
   localServer = null
   const old = active
-  active = null
+  active = offeredDisplays = null
   if (old) {
     clearInterval(old.watchdog)
     globalShortcut.unregister(stopKey)
-    old.input?.close()
+    old.route?.close()
     if (old.bar && !old.bar.isDestroyed()) old.bar.destroy()
   }
   if (win && !win.isDestroyed()) {
@@ -65,7 +74,7 @@ function stop(notify = true) {
   }
 }
 function pin(s, lang) {
-  const { x, y, width } = s.display.workArea
+  const { x, y, width } = s.grants[0].display.workArea
   const bar = new BrowserWindow({
     width: 340, height: 40, x: Math.round(x + width / 2 - 170), y: y + 6,
     show: false, alwaysOnTop: true, frame: false, resizable: false,
@@ -81,24 +90,33 @@ function pin(s, lang) {
   bar.once('closed', () => { if (active === s) stop() })
   bar.webContents.once('render-process-gone', () => { if (active === s) stop() })
   return bar.loadFile(join(__dirname, '../ui/stop.html'), {
-    query: { lang: lang === 'zh' ? 'zh' : 'en', control: s.input ? '1' : '0' }
+    query: { lang: lang === 'zh' ? 'zh' : 'en', control: s.control ? '1' : '0', screens: s.grants.map(g => g.slot).join(',') }
   }).then(() => { if (active === s) bar.showInactive() })
 }
 function canControl() {
   return rehearsal || !mac || systemPreferences.isTrustedAccessibilityClient(false)
 }
-async function approve(control, lang) {
-  if (active || (control && !canControl())) throw Error('Permission')
-  const s = { display: screen.getPrimaryDisplay(), started: Date.now(), last: Date.now(), beat: Date.now() }
+function displayOptions() {
+  if (active || viewing) throw Error('Busy')
+  const snapshot = inventory(displays)
+  offeredDisplays = { id: randomUUID(), snapshot }
+  return { id: offeredDisplays.id, screens: snapshot.map(describe), canControl: canControl() }
+}
+async function approve({ control, lang, selection, requestId }) {
+  if (active || viewing || !offeredDisplays || requestId !== offeredDisplays.id ||
+      typeof control !== 'boolean' || (control && !canControl())) throw Error('Permission')
+  const grants = authorize(offeredDisplays.snapshot, selection, displays)
+  offeredDisplays = null
+  const s = { grants, control, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
   if (!rehearsal && !globalShortcut.register(stopKey, () => stop())) throw Error('Shortcut')
   active = s
   try {
-    if (control) {
-      s.input = createInput({
-        display: s.display, dryRun: rehearsal, onError: () => { if (active === s) stop() },
-        onTrace: event => { if (rehearsal && globalThis.lumaTraces.length < 500) globalThis.lumaTraces.push(event) }
-      })
-    }
+    s.route = routeInputs({ grants, control, open: display => createInput({
+      display, dryRun: rehearsal, onError: () => { if (active === s) stop() },
+      onTrace: event => {
+        if (rehearsal && globalThis.lumaTraces.length < 4096) globalThis.lumaTraces.push({ ...event, display: display.id })
+      }
+    }) })
     s.watchdog = setInterval(() => {
       const now = Date.now()
       if (now - s.beat > 30000) {
@@ -106,14 +124,14 @@ async function approve(control, lang) {
         if (!win.isDestroyed()) win.destroy()
         return
       }
-      if (now - s.started > 4 * 3600000 || (s.input && now - s.last > 1800000)) stop()
+      if (now - s.started > 4 * 3600000 || (s.control && now - s.last > 1800000)) stop()
     }, 2000)
     if (!rehearsal) await pin(s, lang)
     if (active !== s) throw Error('Ended')
-    s.capture = true
+    s.capture = [...grants]
     // Disclose a single private route only to the approved guest, inside
     // authenticated signaling. Local DNS discovery may be unavailable.
-    return privateAddress()
+    return { id: s.id, address: privateAddress(), screens: grants.map(describe) }
   } catch (error) {
     if (active === s) stop(false)
     throw error
@@ -124,19 +142,19 @@ function protectCapture() {
   // Never grant general media access or persist a permission across requests.
   session.defaultSession.setPermissionCheckHandler(() => false)
   session.defaultSession.setPermissionRequestHandler((sender, permission, callback, details) => {
-    callback(sender === win.webContents && permission === 'display-capture' && !!active?.capture &&
+    callback(sender === win.webContents && permission === 'display-capture' && !!active?.capture?.length &&
       details.isMainFrame && details.requestingUrl === pathToFileURL(html).href)
   })
   session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
     const s = active
-    if (!s?.capture || request.frame !== win.webContents.mainFrame || request.audioRequested) return callback({})
-    s.capture = false
+    if (!s?.capture?.length || request.frame !== win.webContents.mainFrame ||
+        request.audioRequested || !request.videoRequested) return callback({})
+    const { display } = s.capture.shift()
     // Rehearsals can capture only the synthetic local test page itself.
     if (rehearsal) return callback({ video: request.frame })
     try {
       const list = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
-      const source = list.find(item => item.display_id === String(s.display.id)) ||
-        (list.length === 1 && screen.getAllDisplays().length === 1 ? list[0] : null)
+      const source = matchSource(display, list, displays)
       callback(source && active === s ? { video: source } : {})
     } catch { callback({}) }
   })
@@ -195,8 +213,17 @@ function boot() {
     if (!trust(event)) throw Error('Sender')
     switch (action) {
       case 'lan': return lan(data)
-      case 'permission': return canControl()
-      case 'approve': return approve(data.control === true, data.lang)
+      case 'displays': return displayOptions()
+      case 'approve': return approve(data)
+      case 'select': {
+        const s = active
+        if (!s || s.id !== data.id || (!rehearsal && s.capture.length) ||
+            !unchanged(s.grants, displays)) throw Error('Invalid session')
+        const route = await s.route.select(data.slot, data.generation)
+        if (active !== s) throw Error('Session ended')
+        if (s.bar) s.bar.webContents.send('display', {slot: data.slot, control: s.control})
+        return route
+      }
       case 'fullscreen': return win.setFullScreen(!win.isFullScreen())
       case 'copy':
         protocol.parse(data)
@@ -215,15 +242,15 @@ function boot() {
     if (action === 'keyboard') keyboard = data === true
     if (action === 'heartbeat' && active) active.beat = Date.now()
     if (action === 'online' && !rehearsal && active?.bar) win.minimize()
-    if (action === 'input' && active?.input && active.input.send(data)) active.last = Date.now()
+    if (action === 'release' && active?.id === data && active) active.route.release()
+    if (action === 'input' && active && active.id === data.id &&
+        active.route.send(data.event) && active && data.event.type !== 'release') active.last = Date.now()
   })
   for (const name of ['display-removed', 'display-metrics-changed', 'display-added']) {
     screen.on(name, (_event, changed) => {
       if (!active) return
-      const chosen = active.display
-      if ((name === 'display-removed' && changed?.id === chosen.id) ||
-          !sameSource(chosen, screen.getPrimaryDisplay()) ||
-          !sameSource(chosen, screen.getAllDisplays().find(d => d.id === chosen.id))) stop()
+      if ((name === 'display-removed' && active.grants.some(g => g.display.id === changed?.id)) ||
+          !unchanged(active.grants, displays)) stop()
     })
   }
   for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => stop())

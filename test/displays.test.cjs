@@ -1,0 +1,95 @@
+'use strict'
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const {inventory, describe, authorize, unchanged, matchSource, routeInputs} = require('../src/displays.cjs')
+const surfaces = require('../ui/surfaces.js')
+const makeScreen = () => {
+  const list = [8,15,23].map((id,i) => ({id,scaleFactor:2,rotation:0,bounds:{x:i*100,y:0,width:100,height:80},workArea:{}}))
+  return { list, getAllDisplays:()=>list, getPrimaryDisplay:()=>list[1] }
+}
+
+test('only selected display slots survive approval and only those sources can be captured', () => {
+  const screen = makeScreen()
+  const snapshot = inventory(screen)
+  assert.deepEqual(describe(snapshot[1]),{slot:2,primary:true,width:200,height:160})
+  for (const selection of [null, [], [1,1], [4], ['1'], [1,2,3,4,5]]) {
+    assert.throws(() => authorize(snapshot,selection,screen))
+  }
+  const chosen = authorize(snapshot,[3,1],screen)
+  assert.deepEqual(chosen.map(i => i.display.id),[8,23])
+  const one = chosen[0].display
+  assert.equal(matchSource(one,[{display_id:'15'}],screen),null)
+  assert.equal(matchSource(one,[{display_id:''}],screen),null)
+  assert.equal(matchSource(one,[{display_id:'8'},{display_id:'8'}],screen),null)
+  const correct = {display_id:'8'}
+  assert.equal(matchSource(one,[{display_id:'15'},correct],screen),correct)
+  screen.list[1].bounds.x += 42
+  assert.ok(unchanged(chosen,screen))
+  screen.list[0].bounds.x += 2
+  assert.ok(!unchanged(chosen,screen))
+  assert.throws(() => authorize(snapshot,[1],screen))
+  assert.equal(matchSource(one,[correct],screen),null)
+})
+
+test('no input while the old helper is closing, no old generation after reselecting the same screen', async () => {
+  let finish
+  const delivered = []
+  const grants = inventory(makeScreen()).slice(0,2)
+  const route = routeInputs({ grants,control:true,open:display => ({
+    send(event) { delivered.push([display.id,event.type]); return true },
+    close() { return new Promise(resolve => { finish = resolve }) }
+  }) })
+  const key = {type:'key', slot:1, generation:1}
+  assert.ok(!route.send(key))
+  await route.select(1,1)
+  assert.ok(route.send(key))
+  assert.ok(!route.send({...key,slot:2}))
+  const parked = route.select(null,2)
+  assert.ok(!route.send(key))
+  await assert.rejects(route.select(1,3))
+  finish()
+  await parked
+  await assert.rejects(route.select(3,3))
+  await route.select(1,3)
+  assert.ok(!route.send(key))
+  assert.ok(route.send({...key,generation:3}))
+  const closing = route.close()
+  assert.ok(!route.send({...key,generation:3}))
+  finish()
+  await closing
+  assert.deepEqual(delivered,[[8,'key'],[8,'key']])
+  await assert.rejects(route.select(1,4))
+})
+
+test('view only never launches a helper, including on display changes', async () => {
+  const route = routeInputs({ grants:inventory(makeScreen()),control:false,open:()=>assert.fail() })
+  await route.select(1,1)
+  await route.select(null,2)
+  await route.select(2,3)
+  assert.ok(!route.send({type:'text',slot:2,generation:3}))
+  await route.close()
+})
+
+test('negotiated sources require distinct MIDs, valid dimensions and a matching generation', () => {
+  const screen = { slot:1, mid:'0',width:1920,height:1080,primary:true }
+  assert.deepEqual(surfaces.parse([screen]),[screen])
+  for (const invalid of [[], [screen,screen], [screen,{...screen,slot:2}], [{...screen,mid:'?'}], [{...screen,width:0}]]) {
+    assert.throws(()=>surfaces.parse(invalid))
+  }
+  const s = {selected:screen,generation:7,multi:true}
+  assert.equal(surfaces.describesSelection(s,{slot:1,generation:7}),true)
+  assert.equal(surfaces.describesSelection(s,{slot:2,generation:7}),false)
+  assert.equal(surfaces.describesSelection(s,{slot:1,generation:6}),false)
+  assert.equal(surfaces.describesSelection({...s,routing:true},{slot:1,generation:7}),false)
+})
+
+test('a late acknowledgement cannot unlock a later target', async () => {
+  const s = {multi:true,generation:0,online:true,ordered:{send(){}}}
+  const request = surfaces.request(s,{slot:2})
+  surfaces.ack(s,{slot:2,generation:0})
+  surfaces.ack(s,{slot:1,generation:1})
+  assert.ok(s.transition)
+  surfaces.ack(s,{slot:2,generation:1})
+  await request
+  assert.equal(s.transition,null)
+})

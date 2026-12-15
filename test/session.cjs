@@ -91,7 +91,7 @@ async function pair(host, guest, button, interrupted = false) {
     await v.waitForSelector('#incoming', {state:'hidden'})
     await v.keyboard.press('Enter')
     assert.equal(await v.getAttribute('#viewer','data-feed'), 'local')
-    assert.deepEqual(await v.evaluate(() => eventsSent.filter(e => e.type !== 'release')), [])
+    assert.deepEqual(await v.evaluate(() => eventsSent.filter(e => !['release','select'].includes(e.type))), [])
     await v.click('#resume')
     await v.waitForFunction(() => document.getElementById('viewer').dataset.feed === 'live')
     await v.click('#stop')
@@ -188,7 +188,9 @@ async function run() {
       } catch { return 0 }
     }
     const before = await attempt()
-    await desk.request('approve', { control: false, lang: 'en' })
+    const list = await desk.request('displays')
+    const selection = [list.screens.find(display => display.primary).slot]
+    await desk.request('approve', { control:false, lang:'en', requestId:list.id, selection })
     const approved = await attempt()
     const again = await attempt()
     desk.post('disarm')

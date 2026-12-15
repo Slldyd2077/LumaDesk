@@ -74,6 +74,16 @@
         <strong id="code" dir="ltr"></strong>
         <p id="permission" hidden data-t="permission"></p>
       </div>
+      <div id="approval" hidden>
+        <label for="shareName" data-t="shareName"></label>
+        <input id="shareName" autocomplete="off" spellcheck="false" aria-describedby="shareNameHelp">
+        <p id="shareNameHelp" data-t="shareNameHelp"></p>
+        <fieldset id="displayScope" aria-describedby="displayHelp">
+          <legend data-t="displayScope"></legend>
+          <div id="displayChoices"></div>
+          <p id="displayHelp" role="status"></p>
+        </fieldset>
+      </div>
       <p id="hotkey" hidden></p>
       <div class="choices">
         <button id="cancel"></button>
@@ -86,10 +96,14 @@
   <section id="viewer" hidden>
     <div class="bar" role="group" aria-keyshortcuts="F6">
       <span id="access" role="status"><span aria-hidden="true"></span><span id="accessText"></span></span>
-      <span id="target" dir="auto" hidden></span>
+      <button id="editTask" class="quiet" hidden><span id="target" dir="auto"></span></button>
       <span id="stats" dir="auto"></span>
       <button id="resume" hidden data-t="resume"></button>
       <div class="tools">
+        <button id="addDevice" class="quiet" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h14v9H3zM10 14v4m-4 0h7m3 0h6m-3-3v6"/></svg>
+          <span class="wide" data-t="add"></span>
+        </button>
         <button id="focusAgent" class="quiet" aria-pressed="false">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v12a3 3 0 0 0 3 3h13L4 5Zm13-3q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5Z"/></svg>
           <span class="wide" data-t="agent"></span>
@@ -111,6 +125,9 @@
         <button id="fullscreen" class="quiet">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
         </button>
+        <button id="endAll" class="quiet" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 2h2v10h-2zM7 5a9 9 0 1 0 10 0"/></svg>
+        </button>
         <button id="stop" class="danger">
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></svg>
           <span class="wide" data-t="stop"></span>
@@ -121,6 +138,7 @@
       <video id="video" playsinline autoplay muted disablepictureinpicture disableremoteplayback tabindex="0" aria-describedby="escapeHint"></video>
       <span id="escapeHint" class="sr"></span>
     </div>
+    <nav id="screens" hidden></nav>
     <div id="keys" popover="manual">
       <button data-key="copy" data-t="remoteCopy"></button>
       <button data-key="paste" data-t="remotePaste"></button>
@@ -174,12 +192,40 @@
     </form>
   </dialog>
 
+  <dialog id="addDialog" aria-labelledby="addTitle">
+    <form id="joinExtra" autocomplete="off">
+      <h2 id="addTitle" data-t="addDevice"></h2>
+      <label for="extraInvite" data-t="invite"></label>
+      <input id="extraInvite" dir="ltr" spellcheck="false" required aria-describedby="extraHelp" autofocus>
+      <p id="extraHelp" role="status"></p>
+      <label for="extraTask" data-t="taskName"></label>
+      <input id="extraTask" aria-describedby="extraTaskHelp">
+      <p id="extraTaskHelp" data-t="taskHelp"></p>
+      <div class="choices">
+        <button type="button" data-close data-t="cancel"></button>
+        <button type="submit" id="extraConnect" class="primary" data-t="join" disabled></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="taskDialog" aria-labelledby="taskTitle">
+    <form id="editTaskForm" autocomplete="off">
+      <h2 id="taskTitle" data-t="editTask"></h2>
+      <label for="taskName" data-t="taskName"></label>
+      <input id="taskName" aria-describedby="taskHelp" autofocus>
+      <p id="taskHelp" data-t="taskHelp"></p>
+      <div class="choices">
+        <button type="button" data-close data-t="cancel"></button>
+        <button type="submit" class="primary" data-t="apply"></button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="incoming" aria-labelledby="incomingTitle">
     <h2 id="incomingTitle" data-t="incoming"></h2>
     <p data-t="switchTip"></p>
     <div class="choices">
       <button id="stay" autofocus data-t="stay"></button>
       <button id="review" data-t="review"></button>
+      <button id="addIncoming" data-t="addDevice" hidden></button>
     </div>
   </dialog>
   <dialog id="typing" aria-labelledby="typeHeading">
@@ -201,6 +247,8 @@
   <script src="pair.js"></script>
   <script src="quality.js"></script>
   <script src="controls.js"></script>
+  <script src="surfaces.js"></script>
+  <script src="deck.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

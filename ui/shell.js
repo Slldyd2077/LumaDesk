@@ -66,7 +66,22 @@
     copyFailed: ['Copy failed. Select and copy the link manually.', '复制失败，请选中邀请链接手动复制。'],
     expires: ['Expires in ', '有效时间还剩 '],
     expired: ['Invitation expired. Go back and create a new one.', '邀请已过期，请返回重新创建。'],
-    approving: ['Share your main screen?', '允许对方查看主屏幕？'],
+    approving: ['Choose what to share', '选择本次共享的屏幕'],
+    shareName: ['Computer name for this session', '本次连接显示的电脑名'],
+    shareNameHelp: ['Visible to your guest after approval. Up to 32 characters.', '批准后对方可见，最多 32 个字符。'],
+    displayScope: ['Shared displays', '允许查看的屏幕'],
+    primary: ['Main', '主屏幕'],
+    screen: ['Display ', '屏幕 '],
+    scopeHelp: ['Share up to four displays. Keyboard input affects the active app on this computer.', '最多选择四块屏幕。键盘输入会作用于这台电脑当前聚焦的应用。'],
+    needDisplay: ['Choose one to four displays.', '请勾选一至四块屏幕。'],
+    upgrade: ['This viewer supports only the primary display.', '对方版本仅支持主屏幕。'],
+    addDevice: ['Connect another computer', '连接另一台电脑'],
+    add: ['Add', '添加'],
+    editTask: ['Name this task', '为当前任务命名'],
+    taskName: ['Task name (optional)', '任务名称（可选）'],
+    taskHelp: ['Local to this display for the current session. Up to 24 characters.', '仅在本次会话的当前屏幕显示，最多 24 个字符。'],
+    endAll: ['Disconnect all computers', '断开全部电脑'],
+    screenList: ['Shared displays. Press F6, then a number or the left and right arrows.', '共享屏幕。按 F6 后用数字键或左右方向键切换。'],
     approvingTip: [
       'Confirm the code with the person you invited. If it differs, decline. A person or an AI agent may operate the computer.',
       '请与受邀人核对下方数字，不一致请拒绝。对方可能由真人或 AI 智能体操作。'
@@ -84,9 +99,9 @@
     cancel: ['Cancel', '取消'],
     connecting: ['Connecting…', '正在连接…'],
     connectingTip: ['Establishing the video connection.', '正在建立视频连接。'],
-    sharing: ['Sharing your main screen', '正在共享主屏幕'],
+    sharing: ['Screen sharing is on', '正在共享屏幕'],
     sharingControl: ['Remote control is active', '对方正在控制这台电脑'],
-    sharingTip: ['The other person can see your main screen but cannot control this computer.', '对方能看到你的主屏幕，无法操作键鼠。'],
+    sharingTip: ['Your guest can see only the displays you selected. Remote input is off.', '对方只能查看你选中的屏幕，无法操作键鼠。'],
     sharingControlTip: ['The other person can see your main screen and use your keyboard and mouse.', '对方能看到你的主屏幕，也能操作键盘和鼠标。'],
     emergency: ['Stop immediately with ', '立即停止共享 '],
     viewing: ['Remote desktop', '远程桌面'],
@@ -212,9 +227,15 @@
     if (!['waiting', 'connecting', 'viewing'].includes(state)) return
     if ($('incoming').open) return
     nextLink = invite
+    $('addIncoming').hidden = state !== 'viewing' || $('addDevice').hidden || $('addDevice').disabled || $('typing').open
     if ($('keys').matches(':popover-open')) $('keys').hidePopover()
     $('incoming').showModal()
     $('stay').focus()
+  }
+  $('addIncoming').onclick = () => {
+    const link = nextLink
+    $('incoming').close()
+    if (link) actions.addLink(link)
   }
   $('stay').onclick = () => $('incoming').close()
   $('incoming').onclose = () => { nextLink = '' }
@@ -242,12 +263,53 @@
     if (!live && $('keys').matches(':popover-open')) $('keys').hidePopover()
     validateText()
   }
+  function target(name) {
+    $('target').textContent = name
+    $('editTask').title = name + ' · ' + t('editTask')
+    document.title = name + ' · LumaDesk'
+    video.setAttribute('aria-label', name)
+  }
+  const chosen = () => Array.from($('displayChoices').querySelectorAll('input:checked'), input => Number(input.value))
+  function validateSelection() {
+    const n = chosen().length
+    const ok = n > 0 && n <= 4 && Array.from($('shareName').value).length <= 32
+    $('approve').disabled = $('viewOnly').disabled = !ok
+    $('displayHelp').textContent = t(n < 1 || n > 4 ? 'needDisplay' : info.single ? 'upgrade' : 'scopeHelp')
+    $('shareName').setAttribute('aria-invalid', String(Array.from($('shareName').value).length > 32))
+    return ok
+  }
+  function describeChoices(displays) {
+    $('displayChoices').replaceChildren()
+    for (const display of displays) {
+      const row = document.createElement('label')
+      const input = document.createElement('input')
+      input.type = 'checkbox'
+      input.value = String(display.slot)
+      input.checked = display.primary
+      input.onchange = validateSelection
+      const text = document.createElement('span')
+      text.textContent = t('screen') + display.slot + (display.primary ? ' · ' + t('primary') : '')
+      const resolution = document.createElement('small')
+      resolution.textContent = display.width + ' × ' + display.height
+      row.append(input, text, resolution)
+      $('displayChoices').appendChild(row)
+    }
+    validateSelection()
+  }
+  $('shareName').oninput = validateSelection
   function translate() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
     document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t) })
     $('language').lang = lang === 'zh' ? 'en' : 'zh-CN'
-    $('invite').placeholder = t('placeholder')
-    for (const id of ['network', 'focusAgent', 'remoteEsc', 'map', 'shortcuts', 'type', 'fullscreen', 'stop']) label(id, t(id))
+    $('invite').placeholder = $('extraInvite').placeholder = t('placeholder')
+    $('screens').setAttribute('aria-label', t('screenList'))
+    if (state === 'approving' && info.screens) {
+      const existing = chosen()
+      describeChoices(info.screens)
+      for (const box of $('displayChoices').querySelectorAll('input')) box.checked = existing.includes(Number(box.value))
+      validateSelection()
+    }
+    for (const id of ['network', 'addDevice', 'editTask', 'endAll', 'focusAgent', 'remoteEsc', 'map', 'shortcuts', 'type', 'fullscreen', 'stop']) label(id, t(id))
     // Avoid a native tooltip covering remote pixels when a pointer rests on the video.
     video.setAttribute('aria-label', t('viewing'))
     const hint = t('toolbar') + 'F6' + (navigator.platform.startsWith('Mac') ? t('macKeys') : '')
@@ -274,7 +336,7 @@
     if (state === 'viewing') {
       $('accessText').textContent = t(info.control ? 'control' : 'readOnly')
       $('target').textContent = info.target || ''
-      $('target').hidden = !info.target
+      $('editTask').hidden = !info.target
       if (info.target) {
         document.title = [info.target, t('primaryDisplay'), 'LumaDesk'].join(' · ')
         $('target').title = document.title
@@ -299,6 +361,7 @@
     if ($('typing').open) $('typing').close()
     if (!['waiting', 'connecting', 'viewing'].includes(next) && $('incoming').open) $('incoming').close()
     if ($('settings').open) $('settings').close()
+    for (const id of ['taskDialog','addDialog']) if ($(id).open) $(id).close()
     const wasHome = state === 'home'
     state = document.body.dataset.state = next
     info = data
@@ -317,6 +380,12 @@
     $('verify').hidden = !approving && next !== 'waiting'
     $('code').textContent = data.code || ''
     $('permission').hidden = !approving || data.canControl
+    $('approval').hidden = !approving || !data.screens
+    $('viewOnly').disabled = $('approve').disabled = false
+    if (approving && data.screens) {
+      $('shareName').value = data.defaultName
+      describeChoices(data.screens)
+    }
     $('approve').hidden = !approving || !data.canControl
     $('viewOnly').hidden = !approving
     $('hotkey').hidden = next !== 'sharing'
@@ -332,10 +401,11 @@
     if (next === 'inviting') expiryTimer = setInterval(tick, 1000)
     if (viewing) {
       $('invite').value = ''
-      mode = 'detail'
+      mode = data.mode || 'detail'
       updateMode()
       for (const id of ['map', 'shortcuts', 'type']) $(id).hidden = !data.control
       $('map').setAttribute('aria-pressed', String(Boolean(data.cross)))
+      if (data.agent) focusAgent(true)
       feed(data.pending ? 'waiting' : 'live')
       if (!data.pending) video.focus()
       if (data.control && !data.pending) notice($('escapeHint').textContent)
@@ -367,8 +437,11 @@
       notice(t('copyFailed'))
     }
   }
-  $('viewOnly').onclick = () => actions.approve(false)
-  $('approve').onclick = () => actions.approve(true)
+  function approve(control) {
+    if (!info.screens || validateSelection()) actions.approve(control, chosen(), $('shareName').value.trim())
+  }
+  $('viewOnly').onclick = () => approve(false)
+  $('approve').onclick = () => approve(true)
   $('cancel').onclick = $('stop').onclick = () => actions.cancel()
   $('language').onclick = () => {
     lang = lang === 'en' ? 'zh' : 'en'
@@ -514,7 +587,7 @@
   window.shell = {
     video, stage: $('stage'), get lang() { return lang },
     bind(handlers) { actions = handlers },
-    set, notice, prefill, releaseFocus, feed, pendingLink,
+    set, notice, prefill, releaseFocus, feed, pendingLink, target,
     stats(text) { $('stats').textContent = $('stats').title = text }
   }
 })()

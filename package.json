@@ -19,7 +19,8 @@
     "package": "node scripts/package.cjs",
     "e2e": "node test/session.cjs",
     "test:latency": "node test/latency.cjs",
-    "test:layout": "node test/layout.cjs"
+    "test:layout": "node test/layout.cjs",
+    "test:multi": "node test/multi.cjs"
   },
   "dependencies": {
     "ws": "8.23.2"

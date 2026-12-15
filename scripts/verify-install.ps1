@@ -25,6 +25,8 @@ try {
   $env:LUMA_EXECUTABLE = $exe
   node test/session.cjs
   if ($LASTEXITCODE -ne 0) { throw 'Installed application failed the WebRTC test' }
+  node test/multi.cjs
+  if ($LASTEXITCODE -ne 0) { throw 'Installed application failed the multi-display isolation test' }
 } finally {
   Invoke-Installer (Join-Path $target 'unins000.exe')
 }

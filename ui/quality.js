@@ -8,6 +8,10 @@ const Quality = (() => {
     motion: [[16000000, 60, 1], [9000000, 45, 1.25], [4000000, 30, 1.5], [1800000, 20, 2]]
   }
   function limits(mode, level, width) {
+    if (mode === 'preview') return {
+      maxBitrate: 200000, maxFramerate: 2,
+      scaleResolutionDownBy: Math.max(1, (width || 480) / 480)
+    }
     const [maxBitrate, maxFramerate, scale] = profiles[mode][level]
     // Do not request a downscale below 1280 pixels on ordinary displays.
     const scaleResolutionDownBy = Math.max(1, Math.min(scale, (width || 1280) / 1280))
@@ -124,12 +128,14 @@ const Quality = (() => {
   async function adjust(sender, pc, mode, state) {
     const track = sender?.track
     if (!track || track.readyState === 'ended' || pc.connectionState === 'closed') return
-    track.contentHint = mode
+    track.contentHint = mode === 'motion' ? 'motion' : 'detail'
     const width = track.getSettings?.().width
     const current = limits(mode, state.level || 0, width)
-    try { state.metrics = sample(await pc.getStats(), state) } catch { state.metrics = {} }
+    if (mode === 'preview' && state.key === ['preview',0,width].join('/')) return
+    if (state.key?.startsWith('preview/')) state.previous = null
+    try { state.metrics = sample(await (sender.getStats ? sender.getStats() : pc.getStats()), state) } catch { state.metrics = {} }
     if (track.readyState === 'ended' || pc.connectionState === 'closed') return
-    const level = adapt(state, state.metrics, current.maxFramerate)
+    const level = mode === 'preview' ? 0 : adapt(state, state.metrics, current.maxFramerate)
     const requested = limits(mode, level, width)
     const key = [mode, level, width].join('/')
     if (key === state.key) return
@@ -153,7 +159,7 @@ const Quality = (() => {
   function tune(sender, pc, mode, state) {
     // Serialize mode changes and timer ticks. Coalesce redundant ticks while
     // setParameters is in flight and apply only the newest requested mode.
-    state.next = mode === 'motion' ? 'motion' : 'detail'
+    state.next = ['motion', 'preview'].includes(mode) ? mode : 'detail'
     if (!state.busy) {
       state.busy = (async () => {
         while (state.next) {

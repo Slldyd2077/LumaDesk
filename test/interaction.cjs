@@ -47,7 +47,7 @@ async function beforePicture(page) {
   await page.locator('#video').click()
   await page.mouse.wheel(0, 100)
   await page.evaluate(() => document.getElementById('sendText').click())
-  assert.deepEqual(await page.evaluate(() => eventsSent), [])
+  assert.deepEqual(await page.evaluate(() => eventsSent.filter(e => e.type !== 'select')), [])
   await page.evaluate(() => window.emitFirstFrame())
 }
 

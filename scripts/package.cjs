@@ -18,9 +18,9 @@ const run = (program, args) => execFileSync(program, args, { cwd: root, stdio: '
 function stage(dir) {
   const files = [
     'package.json', 'LICENSE', 'native/index.cjs', 'native/keys.cjs', helper, 'signaling/server.cjs',
-    'src/main.cjs', 'src/preload.cjs', 'src/stop.cjs',
+    'src/main.cjs', 'src/displays.cjs', 'src/preload.cjs', 'src/stop.cjs',
     'ui/index.html', 'ui/style.css', 'ui/mark.svg', 'ui/stop.html', 'ui/stop.css',
-    'ui/protocol.js', 'ui/pair.js', 'ui/quality.js', 'ui/controls.js', 'ui/agent.svg', 'ui/shell.js', 'ui/client.js',
+    'ui/protocol.js', 'ui/surfaces.js', 'ui/deck.js', 'ui/pair.js', 'ui/quality.js', 'ui/controls.js', 'ui/agent.svg', 'ui/shell.js', 'ui/client.js',
     'node_modules/ws/package.json', 'node_modules/ws/LICENSE', 'node_modules/ws/index.js',
     'node_modules/ws/browser.js', 'node_modules/ws/wrapper.mjs'
   ]

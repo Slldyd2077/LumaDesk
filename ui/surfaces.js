@@ -1,0 +1,97 @@
+'use strict'
+
+// Each authorized screen owns one immutable MID in the WebRTC connection.
+// Never swap the capture source behind an existing receiver.
+const Surfaces = (() => {
+  const MAX_DISPLAYS = 4
+  function label(value, max = 32) {
+    if (typeof value !== 'string') return ''
+    return Array.from(value.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim()).slice(0, max).join('')
+  }
+  function parse(items) {
+    if (!Array.isArray(items) || !items.length || items.length > MAX_DISPLAYS) throw Error('Display list')
+    const slots = new Set(), mids = new Set()
+    return items.map(({ slot, mid, width, height, primary }) => {
+      if (!Number.isSafeInteger(slot) || slot < 1 || slot > 128 || slots.has(slot) ||
+          typeof mid !== 'string' || !/^[a-zA-Z0-9_-]{1,32}$/.test(mid) || mids.has(mid) ||
+          ![width, height].every(n => Number.isSafeInteger(n) && n > 0 && n <= 65536)) throw Error('Display identity')
+      slots.add(slot)
+      mids.add(mid)
+      return { slot, mid, width, height, primary: primary === true }
+    })
+  }
+  function live(surface) {
+    const track = surface?.sender?.track
+    return track?.readyState === 'live' && track.enabled && !track.muted
+  }
+  function settings(s, item) {
+    return item === s.selected ? s.mode : 'preview'
+  }
+  async function tune(s) {
+    if (s.closed || !s.pc?.remoteDescription) return
+    await Promise.all(s.surfaces.map(async item => {
+      const mode = settings(s, item)
+      if (item.captureMode !== mode) {
+        item.captureMode = mode
+        const fps = mode === 'preview' ? 2 : mode === 'motion' ? 60 : 30
+        // Limiting the capturer as well as the sender avoids encoding an
+        // unbounded full-size stream just to draw a dormant thumbnail.
+        if (s.surfaces.length > 1 || mode === 'preview' || item.wasPreview) {
+          item.wasPreview = mode === 'preview'
+          try { await item.track.applyConstraints({ frameRate: { ideal: fps, max: fps } }) }
+          catch { /* Some OS capture backends only expose the sender limit. */ }
+        }
+      }
+      if (!s.closed && mode === settings(s, item)) {
+        await Quality.tune(item.sender, s.pc, mode, item.quality)
+      }
+    }))
+  }
+  async function hostSelect(s, command, api) {
+    const { slot, generation } = command
+    if (!Number.isSafeInteger(generation) || generation !== s.generation + 1 || s.routing) throw Error('Stale selection')
+    const target = slot === null ? null : s.surfaces.find(item => item.slot === slot)
+    if (slot !== null && !target) throw Error('Unapproved display')
+    s.routing = true
+    s.generation = generation
+    s.selected = null
+    try {
+      const result = await api.request('select', { id:s.grant, slot, generation })
+      if (s.closed) return
+      if (result.generation !== generation || result.slot !== slot) throw Error('Display changed')
+      s.selected = target
+      s.mode = command.mode === 'motion' ? 'motion' : 'detail'
+      await tune(s)
+      if (!s.closed && s.multi) s.ordered.send(JSON.stringify({ type:'selected', slot, generation }))
+    } finally { s.routing = false }
+  }
+  function request(s, item) {
+    if (!s.multi) return Promise.resolve()
+    if (s.transition || !s.online || s.closed) return Promise.reject(Error('Not ready'))
+    const slot = item?.slot ?? null
+    const generation = ++s.generation
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => finish(false), 6000)
+      function finish(ok) {
+        if (s.transition?.generation !== generation) return
+        clearTimeout(timer)
+        s.transition = null
+        if (ok) resolve()
+        else reject(Error('No display acknowledgement'))
+      }
+      s.transition = { generation, slot, finish }
+      try { s.ordered.send(JSON.stringify({type:'select', slot, generation, mode:s.mode})) }
+      catch { finish(false) }
+    })
+  }
+  function ack(s, msg) {
+    const pending = s.transition
+    if (pending && msg.generation === pending.generation && msg.slot === pending.slot) pending.finish(true)
+  }
+  function describesSelection(s, event) {
+    if (!s.selected || s.routing) return false
+    return !s.multi || (s.generation === event.generation && s.selected.slot === event.slot)
+  }
+  return { parse, label, live, tune, hostSelect, request, ack, describesSelection, MAX_DISPLAYS }
+})()
+if (typeof module !== 'undefined') module.exports = Surfaces
