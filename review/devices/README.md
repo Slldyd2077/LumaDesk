@@ -31,11 +31,17 @@ npm run review:devices
 ```sh
 node --test test/paired-devices.test.cjs
 npm run test:devices
+npx playwright install --only-shell chromium
+npm run test:paired-rtc
 ```
 
 The logic suite checks signatures, one-use challenges, role boundaries, revocation, stale input and a fresh process reading encrypted mock records. The UI test uses a hidden review window and the same local consent controls. The harness can exercise both buttons because both endpoints are synthetic. It must never be reused to approve a real host.
 
 逻辑测试包括双方签名、一次性挑战、权限边界、撤销、迟到消息和新进程读回模拟记录。界面测试操作隐藏的演示窗口，仅在仿真环境里模拟双方确认。禁止把测试脚本用于真实机主授权。
+
+The separate [WebRTC test](../../test/paired-rtc.cjs) uses synthetic frames and local UDP loopback. It checks that the mutual handshake binds an encrypted offer and answer, a test input reaches only the authorized endpoint, and revoking access closes the video and data paths. The review window itself stays offline.
+
+独立的 [WebRTC 测试](../../test/paired-rtc.cjs)只使用合成画面与 UDP 本机回环。测试会将加密的会话描述绑定到本次握手，检查仅授权端收到模拟输入，并验证撤销同时关闭画面与数据通道。演示窗口本身保持离线。
 
 - [Authority](authority.cjs) checks consent, scope, session proofs and revocation. / 校验配对、范围、会话和撤销。
 - [Simulator](simulator.cjs) owns two separate endpoints and explicit agent operations. / 维护两个独立设备和受限的智能体操作。

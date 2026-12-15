@@ -215,17 +215,19 @@ test('single-click after restart, no automatic replay on recovery and distinct U
   await sim.owner(1,{op:'online'})
   assert.equal(sim.state().inSession,false)
   let state=await sim.owner(0,{op:'connect',id})
-  let request={op:'sample',id,key:state.devices[0].session.key,screen:0,value:'test'}
+  let request={op:'sample',id,epoch:state.devices[0].session.epoch,screen:0,value:'test'}
   await assert.rejects(sim.agent(0,request),/agent/)
   await assert.rejects(sim.agent(0,{...request,op:'disconnect'}),/agent/)
   await sim.owner(0,{...request,op:'disconnect'})
   state=await sim.agent(0,{op:'connect',id})
   await assert.rejects(sim.agent(0,request),/expired/)
-  request.key=state.devices[0].session.key
+  request.epoch=state.devices[0].session.epoch
   await sim.agent(0,{...request,op:'select',target:1})
+  await assert.rejects(sim.agent(0,request),/expired/)
+  request.epoch=sim.state().devices[0].session.epoch
   await assert.rejects(sim.agent(0,request),/display/)
   await sim.agent(0,{...request,screen:1})
-  await sim.owner(1,{op:'stop',id,key:request.key})
+  await sim.owner(1,{op:'stop',id,epoch:request.epoch})
   await assert.rejects(sim.agent(0,{op:'connect',id}),/paused/)
   await assert.rejects(sim.agent(1,{op:'resume',id}),/owner/)
   await sim.owner(1,{op:'restart'})
@@ -255,4 +257,31 @@ test('agents cannot approve a pairing or use a grant reserved for people',async(
   await assert.rejects(sim.agent(0,{op:'connect',id}),/agent/)
   assert.ok(!/privateKey|publicKey|proof|ticket|secret|cipher|nonce/.test(JSON.stringify(sim.state())))
   sim.destroy()
+})
+
+test('switching away and back invalidates the first selected target even on the same session',async()=>{
+  const sim=new Simulator()
+  const id=await setup(sim)
+  let state=await sim.owner(0,{op:'connect',id})
+  const first=state.devices[0].session.epoch
+  state=await sim.owner(0,{op:'select',id,epoch:first,screen:0,target:1})
+  state=await sim.owner(0,{op:'select',id,epoch:state.devices[0].session.epoch,screen:1,target:0})
+  assert.notEqual(first,state.devices[0].session.epoch)
+  await assert.rejects(sim.owner(0,{op:'sample',id,epoch:first,screen:0,value:'late'}),/expired/)
+  assert.equal(sim.state().devices[1].session.value,'')
+  sim.destroy()
+})
+
+test('no signaling before a new session, no stale description after a reconnect',async()=>{
+  const {host,viewer,pair}=fixture()
+  const id=pair()
+  const offer={type:'offer',sdp:'a=synthetic'}
+  await assert.rejects(host.sealDescription(offer),/expired/)
+  session(viewer,host,id)
+  const old=await host.sealDescription(offer)
+  await assert.rejects(host.sealDescription(offer),/expired/)
+  host.disconnect();viewer.disconnect()
+  session(viewer,host,id)
+  await assert.rejects(viewer.openDescription(old),/integrity/)
+  assert.equal(viewer.active(),null)
 })
