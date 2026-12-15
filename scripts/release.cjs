@@ -35,10 +35,11 @@ function validate(m) {
 }
 function checkDocs(text,m) {
   const base='https://github.com/'+repo+'/releases/'
-  for(const file of [...Object.values(m.platforms).map(p=>p.file),'probe.html'])
+  for(const file of [...Object.values(m.platforms).map(p=>p.file)])
     assert(text.includes(base+'download/'+m.release+'/'+file+'"'),file)
+  assert(text.includes(base+'download/'+m.release+'/probe.html)'))
   assert(text.includes(base+'tag/'+m.release+'"><strong>'))
-  for(const [,tag] of text.matchAll(/\/releases\/(?:download|tag)\/([^/"\s]+)/g)) assert.equal(tag,m.release)
+  for(const [,tag] of text.matchAll(/\/releases\/(?:download|tag)\/([^/"\s)]+)/g)) assert.equal(tag,m.release)
 }
 function prepare(dir) {
   validate(previous)
