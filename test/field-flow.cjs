@@ -43,6 +43,9 @@ async function fieldFlow(host,viewer) {
   await v.click('#access')
   await v.waitForFunction(() => document.getElementById('perf-0')?.textContent.includes('960') &&
     document.getElementById('perf-13')?.textContent.includes('960'))
+  await v.waitForFunction(()=>/Posted to OS|系统已投递/.test(document.getElementById('perf-29')?.textContent || '') &&
+    /Yes|是/.test(document.getElementById('perf-30')?.textContent || '') &&
+    [26,27,28].every(i=>/[0-9]/.test(document.getElementById('perf-'+i)?.textContent||'')),null,{timeout:7000})
   assert.ok(!(await v.textContent('#diagnostics')).includes('LumaDesk test'))
   assert.equal(await v.isHidden('#diagnosticLimits'),false)
   await v.fill('#limitMbps','8')
