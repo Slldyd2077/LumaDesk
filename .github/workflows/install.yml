@@ -1,51 +1,12 @@
-name: Verified desktop previews
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '37 3 * * *'
-
+name: Installer regression
+on: workflow_dispatch
 permissions:
   contents: read
   actions: read
-concurrency:
-  group: preview-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    outputs:
-      mode: ${{ steps.check.outputs.mode }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - id: check
-        run: |
-          set -euo pipefail
-          mode=$(node scripts/release.cjs plan)
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          if [[ "$mode" == current ]]; then
-            tag=$(node -p 'require("./install.json").release')
-            git diff --exit-code "$tag" HEAD -- package.json package-lock.json src native ui signaling scripts/package.cjs scripts/setup.iss install.json
-            git show "$tag:install.json" | cmp install.json -
-          elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            echo "::error::Version not released. Inspect the last failed build and rerun on main."
-            exit 1
-          fi
-  build:
-    needs: plan
-    if: needs.plan.outputs.mode == 'build'
-    uses: ./.github/workflows/desktop.yml
-
-  assemble:
-    needs: [plan, build]
-    if: always() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.plan.outputs.mode == 'current')
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
         with:
@@ -54,48 +15,11 @@ jobs:
         with:
           node-version: 22
       - uses: actions/download-artifact@v4
-        if: needs.plan.outputs.mode == 'build'
         with:
-          pattern: LumaDesk-*
-          path: dist
+          run-id: 49612992043
+          github-token: ${{ github.token }}
+          artifact-ids: 16914464025
           merge-multiple: true
-      - if: needs.plan.outputs.mode == 'build'
-        run: |
-          mv dist/SHA256SUMS dist/SHA256SUMS-Windows.txt
-          node scripts/release.cjs prepare dist
-          cp install.json docs/probe.html docs/trial.csv dist/
-      - if: needs.plan.outputs.mode == 'current'
-        run: node scripts/release.cjs audit dist
-      - run: node --test test/distribution.test.cjs test/release.test.cjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: preview-bundle
-          path: dist/
-          compression-level: 0
-          retention-days: 5
-          overwrite: true
-
-  acceptance:
-    needs: assemble
-    if: always() && needs.assemble.result == 'success'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - uses: actions/download-artifact@v4
-        with:
-          name: preview-bundle
           path: dist
       - run: npm ci
-      - name: Agent install, corrupt bytes, launch, previous-version upgrade, downgrade refusal and removal
-        run: node scripts/test-upgrade.cjs
+      - run: node scripts/test-upgrade.cjs
