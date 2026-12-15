@@ -43,9 +43,9 @@ The final stdout line is JSON. Exit 0 with `installed` or `already_installed` co
 
 [Agent transfer guide](docs/agent-files.md) · [智能体收发指南](docs/agent-files.zh-CN.md)
 
-0.3.2 candidate · Open **Transfer** or **F6**, then **F**. Verify the active device, direction, exact source path and destination folder. Wait for **Saved and verified** and the SHA-256 receipt. A transfer never authorizes opening, running or installing the file. If permission is missing, stop and ask the host.
+0.3.2 preview · Open **Transfer** or **F6**, then **F**. Verify the active device, direction, exact source path and destination folder. Wait for **Saved and verified** and the SHA-256 receipt. A transfer never authorizes opening, running or installing the file. If permission is missing, stop and ask the host.
 
-0.3.2 候选版 · 点「收发」或先按 F6 再按 F。核对设备、方向、源文件相对路径和目标文件夹。等待「已保存并校验」并核对 SHA-256 回执。传输完成不代表获准打开、运行或安装文件。权限不足时请停下，由被控人决定。
+0.3.2 预览版 · 点「收发」或先按 F6 再按 F。核对设备、方向、源文件相对路径和目标文件夹。等待「已保存并校验」并核对 SHA-256 回执。传输完成不代表获准打开、运行或安装文件。权限不足时请停下，由被控人决定。
 
 ## Development · 开发
 
