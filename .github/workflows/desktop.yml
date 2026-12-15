@@ -110,7 +110,9 @@ jobs:
 
   preview:
     name: Stage a verified Windows preview
-    if: startsWith(github.ref, 'refs/tags/v') && github.event.repository.private
+    # Stage only trusted preview tags. PRs, forks and manual tests cannot publish.
+    if: github.event_name == 'push' && github.repository == 'Slldyd2077/LumaDesk' && startsWith(github.ref, 'refs/tags/v')
+    timeout-minutes: 8
     needs: windows
     runs-on: ubuntu-latest
     permissions:
@@ -124,6 +126,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
           sha256sum --check SHA256SUMS
           mv SHA256SUMS SHA256SUMS-Windows.txt
           gh release create "$GITHUB_REF_NAME" --draft --prerelease --verify-tag \
