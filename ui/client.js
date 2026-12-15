@@ -52,6 +52,8 @@
     version: ['Update both computers to use multiple connections.', '请先更新两端应用，再同时连接多台电脑。'],
     network: ['Cannot reach the other computer. Check the invitation, network and firewall.', '无法连接另一台电脑，请检查邀请、网络和防火墙。'],
     closed: ['The other computer ended the session.', '对方已结束本次会话。'],
+    direct:['No direct route was found. Retry on the same network or configure a TURN relay.','没有找到可用的直连路径。请在同一网络重试，或配置 TURN 中继。'],
+    unreachable:['No route was found with the configured relay. Check TURN access and credentials.','配置中继后仍未找到可用路径。请检查 TURN 连通性和凭据。'],
     interrupted: ['The network connection was lost. Use a new invitation to reconnect.', '网络连接中断。重新连接请使用新邀请。'],
     withdrawn: ['The invitation closed before approval. It may have been declined or canceled.', '邀请未获批准，可能已被拒绝或取消。'],
     picture: ['No video arrived. Check screen sharing on the other computer.', '没有收到远程画面，请检查对方的屏幕共享。'],
@@ -557,14 +559,9 @@
   }
   function peer(s) {
     deadline(s, 25000, 'timeout')
-    const iceServers = []
-    if (s.server.startsWith('wss:')) iceServers.push({ urls: 'stun:stun.cloudflare.com:3478' })
-    if (s.turn) {
-      const { urls, username, credential } = s.turn
-      if (!Luma.validTurn(s.turn)) throw Error('Relay')
-      iceServers.push({ urls, username, credential })
-    }
-    const pc = s.pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' })
+    const options=Luma.iceOptions(s.server,s.turn,s.host?null:ui.network())
+    s.relayConfigured=options.iceServers.some(entry=>entry.urls.startsWith('turn'))
+    const pc = s.pc = new RTCPeerConnection(options)
     pc.onicecandidate = ({ candidate }) => {
       if (!candidate || s.online || session !== s) return
       const forward = value => {
@@ -586,7 +583,8 @@
       if(s.closed)return
       if(pc.connectionState==='disconnected' && s.online && s.recovery)return s.recovery.start()
       if(pc.connectionState==='connected' && s.recovery?.pending)return s.recovery.notify()
-      if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) end(s,'interrupted')
+      if (['failed', 'closed', 'disconnected'].includes(pc.connectionState))
+        end(s,Luma.connectionFailure(pc,s.online,s.relayConfigured))
     }
     pc.ontrack = ({ track, receiver, transceiver }) => {
       if (s.closed || s.host || track.kind !== 'video') return

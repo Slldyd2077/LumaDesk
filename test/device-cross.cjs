@@ -125,7 +125,9 @@ async function trial(){
       const Native=window.RTCPeerConnection
       window.RTCPeerConnection=class extends Native{
         constructor(...args){
-          super(...args)
+          // Trial: warm an ICE socket at PC creation on the two authorized
+          // peers. Before connection, no media, capture or input is reused.
+          super({...args[0],iceCandidatePoolSize:1})
           for(const name of ['connectionState','iceConnectionState','iceGatheringState','signalingState']){
             this.addEventListener(name.toLowerCase()+'change',()=>put(name,this[name]))
           }
@@ -153,6 +155,7 @@ async function trial(){
       new MutationObserver(()=>put('availability',row())).observe(document.getElementById('deviceHome'),{
         subtree:true,attributeFilter:['data-status']})
     })
+    result.icePoolExperiment=1
     p=app.page
     await app.waitOnline()
     check((await app.snap()).rows[0].id===id)

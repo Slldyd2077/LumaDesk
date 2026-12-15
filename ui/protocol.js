@@ -40,6 +40,26 @@ const Luma = (() => {
     }
     return true
   }
+  function iceOptions(server,hostTurn,local,RTC=globalThis.RTCPeerConnection) {
+    const iceServers=[]
+    if(server.startsWith('wss:'))iceServers.push({urls:'stun:stun.cloudflare.com:3478'})
+    const localTurn=local?.turn?{urls:local.turn,username:local.username,credential:local.credential}:null
+    // A locally configured relay can assist a viewer even if the host has
+    // none. The viewer's credentials are never echoed in the answer.
+    const relay=localTurn || hostTurn
+    if(relay){
+      if(!validTurn(relay,RTC))throw Error('Relay')
+      const {urls,username,credential}=relay
+      iceServers.push({urls,username,credential})
+    }
+    return {iceServers,bundlePolicy:'max-bundle'}
+  }
+  function connectionFailure(pc,live,hasRelay) {
+    if(live)return 'interrupted'
+    if(pc.iceConnectionState==='failed' || pc.connectionState==='failed' &&
+       ['checking','disconnected'].includes(pc.iceConnectionState))return hasRelay?'unreachable':'direct'
+    return 'negotiation'
+  }
   function invite(server, secret, expiresAt, pairing=false) {
     return (pairing?'lumadesk://pair/#':'lumadesk://join/#') + encode(utf8.encode(JSON.stringify([endpoint(server), secret, expiresAt])))
   }
@@ -107,7 +127,7 @@ const Luma = (() => {
       return true
     }
   }
-  return { endpoint, validTurn, invite, parse, room, verifyCode, binding, channel, point, gate, encode, decode, random: n => encode(bytes(n)) }
+  return { endpoint, validTurn, iceOptions, connectionFailure, invite, parse, room, verifyCode, binding, channel, point, gate, encode, decode, random: n => encode(bytes(n)) }
 })()
 if (typeof module !== 'undefined') module.exports = Luma
 else window.Luma = Luma

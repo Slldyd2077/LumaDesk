@@ -62,3 +62,17 @@ test('ephemeral LAN room admits only a single guest and closes with either party
   h.close()
   await once(v, 'close')
 })
+
+test('viewer relay remains local and ICE failures do not masquerade as withdrawal or offline status',()=>{
+  const local={turn:'turns:example.org:5349',username:'test',credential:'temporary'}
+  const cfg=L.iceOptions('wss://0.peerjs.com',null,local,null)
+  assert.equal(cfg.iceServers.length,2)
+  assert.equal(cfg.iceServers[1].urls,local.turn)
+  assert.deepEqual(L.iceOptions('ws://127.0.0.1:8000',null,null).iceServers,[])
+  assert.throws(()=>L.iceOptions('wss://0.peerjs.com',null,{...local,credential:''},null))
+  const failed={connectionState:'failed',iceConnectionState:'disconnected'}
+  assert.equal(L.connectionFailure(failed,false,false),'direct')
+  assert.equal(L.connectionFailure(failed,false,true),'unreachable')
+  assert.equal(L.connectionFailure(failed,true,true),'interrupted')
+  assert.equal(L.connectionFailure({connectionState:'failed',iceConnectionState:'connected'},false,false),'negotiation')
+})

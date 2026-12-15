@@ -96,6 +96,8 @@ const DeviceView=(()=>{
     timeout:['Connection timed out. Check the network or configure TURN.','连接超时，请检查网络或配置 TURN 中继。'],
     offline:['The device is offline. Wait for it to reconnect.','设备离线，等待对端恢复。'],
     negotiation:['Video negotiation failed. Check the network and TURN settings.','视频协商失败，请检查网络和 TURN 设置。'],
+    direct:['No direct route was found. Retry on the same network or configure a TURN relay.','没有找到可用的直连路径。请在同一网络重试，或配置 TURN 中继。'],
+    unreachable:['No route was found with the configured relay. Check TURN access and credentials.','配置中继后仍未找到可用路径。请检查 TURN 连通性和凭据。'],
     interrupted:['The connection was interrupted. Select Connect to retry.','连接中断，点击连接重试。'],
     capture:['The host could not capture the authorized screen.','被控端无法采集获准的屏幕。'],
     picture:['The session opened but no picture arrived.','会话已建立，但没有收到画面。'],
