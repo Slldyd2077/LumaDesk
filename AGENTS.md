@@ -1,0 +1,42 @@
+# Install LumaDesk · 智能体安装入口
+
+[简体中文](#中文安装说明) · [Pinned release and SHA-256](install.json) · [User guide](README.md)
+
+## Install for the current user
+
+Use this procedure when the user asks to install the app. Installation ends when the app is present and verified. It does not authorize a remote session. No Node.js, compiler, administrator access or account on LumaDesk is needed.
+
+1. Check the target machine, OS and architecture. Use the target user's ordinary shell. For a private preview, use an authorized checkout of [Slldyd2077/LumaDesk](https://github.com/Slldyd2077/LumaDesk) and an existing GitHub CLI sign-in. Never request a token in chat.
+2. Read [install.json](install.json) and the matching helper. Run **one** command from the repository root. It checks for an existing installation, downloads the pinned binary if needed, verifies byte count and SHA-256, then installs and checks the version.
+3. Report the status, version, platform and any signing limitation. Stop before launching, granting OS permissions, creating an invitation or approving access unless the user separately requests the appropriate next step. The host owner always approves access personally.
+
+| Target | Command | Result location |
+| --- | --- | --- |
+| Windows x64, PowerShell 5.1+ | `powershell.exe -NoProfile -File .\scripts\install.ps1` | `%LOCALAPPDATA%\Programs\LumaDesk\LumaDesk.exe` |
+| Apple silicon, macOS 13+ | `bash scripts/install.sh` | `~/Applications/LumaDesk.app` |
+
+**Offline or GUI-only** · Append `-Package "C:\path\LumaDesk-Setup-x64.exe"` or `--package "/path/to/archive.zip"` to use a file already transferred to this machine. Without a shell, use [the release page](https://github.com/Slldyd2077/LumaDesk/releases), match both filename and version to the manifest, and have the user verify the checksum if the UI cannot. If the device policy blocks the unsigned Windows installer or ad hoc signed, unnotarized Mac app, leave that decision to the owner. Never turn off protection.
+
+| Need | Windows | macOS |
+| --- | --- | --- |
+| Read installed version only | `-Status` | `--status` |
+| Check the package without installing | `-VerifyOnly` | `--verify-only` |
+| Explicitly authorized upgrade after quitting | `-Update` | `--update` |
+
+The final stdout line is JSON. Exit 0 with `installed` or `already_installed` confirms an installation. `verified` only confirms package bytes. On nonzero exit, report the error. For `release_unavailable`, check access or use an offline file. For a size or digest mismatch, discard that copy and stop. Never install a mismatch or downgrade. Do not close a running session, approve remote control, or share an invitation on the user's behalf.
+
+## 中文安装说明
+
+用户要求安装时，在**要安装的那台电脑**上使用当前用户身份。安装完成即停，不需要 Node.js、编译器、管理员权限或 LumaDesk 账号。私有预览版需要已有仓库访问权。请勿在聊天里索要令牌。
+
+1. 核对目标系统与架构，读取 [install.json](install.json) 和对应脚本。在仓库根目录只运行上表中匹配的一条命令。
+2. 脚本会先检查现有安装，再按清单下载、核对字节数和 SHA-256、安装并读回版本。用 UU 等工具传过来的文件也能安装，Windows 追加 `-Package "安装包完整路径"`，Mac 追加 `--package "压缩包完整路径"`。
+3. 只有图形界面时，从[发布页](https://github.com/Slldyd2077/LumaDesk/releases)选择清单指定的版本和文件。无法核对哈希时请机主核对。Windows 包尚未签名，Mac 仅有本地临时签名，未经 Apple 公证。系统拦截时交给机主处理，保留所有安全设置。
+4. 读取最后一行 JSON。退出码为 0 且状态为 `installed` 或 `already_installed` 才算安装成功。`verified` 只代表文件通过校验。下载受限时检查仓库权限或改用离线文件。大小或哈希不符时停止。只有用户要求升级且程序已退出，才使用上表中的升级选项。
+5. 告知用户平台、版本、安装结果和签名限制。不要自行结束会话、启动共享、传递邀请或授予系统权限。连接请求始终由被控电脑的主人亲自批准。
+
+## Development · 开发
+
+For source changes, use the [contribution guide](CONTRIBUTING.md). Installer pins describe the published binaries and can lag the development version. Do not repoint them until release assets have been downloaded and checked.
+
+开发请看[贡献指南](CONTRIBUTING.md)。安装清单对应已发布的二进制文件，版本可以落后于开发分支。只有读回发布附件并完成校验后才能更新清单。

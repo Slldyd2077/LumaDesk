@@ -1,0 +1,86 @@
+#Requires -Version 5.1
+# LumaDesk for the current Windows user. No background service or permission changes.
+[CmdletBinding(DefaultParameterSetName='Install')]
+param(
+    [Parameter(ParameterSetName='Install')][Parameter(ParameterSetName='Verify')][string]$Package,
+    [Parameter(Mandatory, ParameterSetName='Verify')][switch]$VerifyOnly,
+    [Parameter(Mandatory, ParameterSetName='Status')][switch]$Status,
+    [Parameter(ParameterSetName='Install')][switch]$Update
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$work = $null
+function Stop-LumaInstall([string]$Reason) {
+    throw [System.InvalidOperationException]::new("LumaDesk/$Reason")
+}
+function Write-LumaReceipt([string]$State) {
+    [ordered]@{status=$State;version=$version;platform='windows_x64';launched=$false} | ConvertTo-Json -Compress
+}
+function Get-LumaVersion {
+    $meta = Join-Path $target 'resources\app\package.json'
+    $helper = Join-Path $target 'resources\app\native\bin\input.exe'
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf) -or !(Test-Path -LiteralPath $helper -PathType Leaf) -or
+        !(Test-Path -LiteralPath $meta -PathType Leaf)) { Stop-LumaInstall invalid_existing_install }
+    $product = Get-Content -LiteralPath $meta -Raw -Encoding UTF8 | ConvertFrom-Json
+    $actual = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+    if ($product.name -cne 'lumadesk' -or $product.version -notmatch '^\d+\.\d+\.\d+$' -or
+        ($actual -ne $product.version -and $actual -ne "$($product.version).0")) { Stop-LumaInstall invalid_existing_install }
+    return $product.version
+}
+try {
+    if ($env:OS -ne 'Windows_NT' -or ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -and $env:PROCESSOR_ARCHITEW6432 -ne 'AMD64')) {
+        Stop-LumaInstall unsupported_platform
+    }
+    $manifest = Join-Path (Split-Path -Parent $PSScriptRoot) 'install.json'
+    if (!(Test-Path -LiteralPath $manifest -PathType Leaf)) { Stop-LumaInstall missing_manifest }
+    $release = Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
+    $repo = 'Slldyd2077/LumaDesk'
+    $asset = $release.platforms.windows_x64
+    $version = $release.version
+    $tag = $release.release
+    if ($release.repository -cne $repo -or $release.schemaVersion -ne 1 -or $asset.file -cne 'LumaDesk-Setup-x64.exe' -or
+        $version -notmatch '^\d+\.\d+\.\d+$' -or $tag -cnotmatch ('^v' + [regex]::Escape($version) + '-preview\.\d+$') -or
+        $asset.sha256 -cnotmatch '^[0-9a-f]{64}$' -or [long]$asset.size -le 0) { Stop-LumaInstall invalid_manifest }
+    $target = Join-Path $env:LOCALAPPDATA 'Programs\LumaDesk'
+    $exe = Join-Path $target 'LumaDesk.exe'
+    if (!$VerifyOnly) {
+        if (Test-Path -LiteralPath $target) {
+            if ((Get-Item -LiteralPath $target).Attributes -band [IO.FileAttributes]::ReparsePoint) { Stop-LumaInstall invalid_destination }
+            $old = Get-LumaVersion
+            if ($old -eq $version) { Write-LumaReceipt already_installed; return }
+            if (!$Update) { Stop-LumaInstall different_version }
+            if ([version]$old -gt [version]$version) { Stop-LumaInstall downgrade }
+            if (Get-Process -Name LumaDesk -ErrorAction SilentlyContinue) { Stop-LumaInstall close_app }
+        } elseif ($Status) { Stop-LumaInstall not_installed }
+    }
+    $work = Join-Path ([IO.Path]::GetTempPath()) ('lumadesk-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $work | Out-Null
+    $setup = Join-Path $work $asset.file
+    if ($Package) {
+        if (!(Test-Path -LiteralPath $Package -PathType Leaf)) { Stop-LumaInstall missing_package }
+        Copy-Item -LiteralPath $Package -Destination $setup
+    } elseif (Get-Command gh.exe -CommandType Application -ErrorAction SilentlyContinue) {
+        & gh.exe release download $tag --repo $repo --pattern $asset.file --dir $work
+        if ($LASTEXITCODE -ne 0) { Stop-LumaInstall release_unavailable }
+    } else {
+        $uri = "https://github.com/$repo/releases/download/$tag/$($asset.file)"
+        try { Invoke-WebRequest -UseBasicParsing -Uri $uri -OutFile $setup }
+        catch { Stop-LumaInstall release_unavailable }
+    }
+    if ((Get-Item -LiteralPath $setup).Length -ne [long]$asset.size) { Stop-LumaInstall size_mismatch }
+    if ((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -ne $asset.sha256) { Stop-LumaInstall digest_mismatch }
+    if ($VerifyOnly) { Write-LumaReceipt verified; return }
+    $flags = @('/SILENT','/NORESTART','/NOCLOSEAPPLICATIONS','/NORESTARTAPPLICATIONS','/SP-',('/DIR="' + $target + '"'))
+    $process = Start-Process -FilePath $setup -ArgumentList $flags -Wait -PassThru
+    if ($process.ExitCode -ne 0) { Stop-LumaInstall installation_failed }
+    if ((Get-LumaVersion) -ne $version) { Stop-LumaInstall verification_failed }
+    Write-LumaReceipt installed
+} catch {
+    $reason = 'installation_error'
+    if ($_.Exception.Message -match '^LumaDesk/([a-z_]+)$') { $reason = $Matches[1] }
+    [ordered]@{status='error';reason=$reason} | ConvertTo-Json -Compress
+    exit 1
+} finally {
+    if ($work -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
+}

@@ -1,0 +1,27 @@
+name: Agent install
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - install.json
+      - scripts/install.ps1
+      - scripts/test-install.ps1
+      - .github/workflows/install.yml
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check download, corruption, installation, repeat and removal
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/test-install.ps1
