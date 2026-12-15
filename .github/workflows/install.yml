@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: preview-${{ github.ref }}
   cancel-in-progress: false
