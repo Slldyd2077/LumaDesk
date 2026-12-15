@@ -35,6 +35,10 @@ Preview. Windows is unsigned. macOS is ad hoc signed and not notarized. Verify S
 
 [Changes / 改动](https://github.com/$GITHUB_REPOSITORY/compare/$(git show HEAD^:install.json | node -p 'JSON.parse(require("fs").readFileSync(0)).release')...$tag) · [CI](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
 NOTES
+if [[ -f "docs/releases/$tag.md" ]]; then
+  printf '\n' >> "$notes"
+  cat "docs/releases/$tag.md" >> "$notes"
+fi
 (
   cd dist
   gh release create "$tag" --draft --prerelease --verify-tag --title "LumaDesk $tag" --notes-file "$notes" "${files[@]}"
