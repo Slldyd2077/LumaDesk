@@ -2,7 +2,7 @@
 
 const {Authority}=require('./authority.cjs')
 const {MemoryVault}=require('./vault.cjs')
-const {check}=require('./proofs.cjs')
+const {check,nonce}=require('./proofs.cjs')
 
 const virtualDevices=[
   {name:'Orchid',platform:'darwin',screens:[
@@ -75,7 +75,7 @@ class Simulator {
       })
       const session=this.#active && {
         id:this.#active.id,origin:this.#active.origin,screen:this.#active.screen,
-        value:this.#documents[this.#active.host][this.#active.selected],key:this.#active.key
+        value:this.#documents[this.#active.host][this.#active.selected],epoch:this.#active.epoch
       }
       return {name,platform,screens:screens.map(s=>s.name),online:this.#online[i],locked:this.#locked[i],
         grants:exposed,pending:d.pending(),invited:this.#pending?.host===1-i && !d.pending(),session}
@@ -94,7 +94,7 @@ class Simulator {
       const key=viewer.active().session
       check(host.active()?.session===key,'identity')
       const row=host.list().find(r=>r.id===id)
-      this.#active={id,viewer:i,host:1-i,origin,key,screen:0,
+      this.#active={id,viewer:i,host:1-i,origin,epoch:nonce(),screen:0,
         selected:virtualDevices[1-i].screens.findIndex(s=>s.name===row.screens[0].name)}
     } catch(error) {
       this.#end()
@@ -157,11 +157,11 @@ class Simulator {
       if (active?.id===id) this.#end()
       this.#sync()
     } else if(op==='stop') {
-      check(active?.host===i && id===active.id && data.key===active.key,'expired')
+      check(active?.host===i && id===active.id && data.epoch===active.epoch,'expired')
       here.pause(actor,id)
       this.#end()
     } else {
-      check(active && data.key===active.key && active.id===id,'expired')
+      check(active && data.epoch===active.epoch && active.id===id,'expired')
       if (actor==='agent') check(active.origin==='agent' && active.viewer===i,'agent')
       if(op==='disconnect') {
         check(i===active.viewer,'direction')
@@ -173,13 +173,14 @@ class Simulator {
           const row=there.list().find(r=>r.id===id)
           const selected=Number.isInteger(data.target) && row.screens[data.target]
           check(selected,'display')
+          active.epoch=nonce()
           active.screen=data.target
           active.selected=virtualDevices[1-i].screens.findIndex(s=>s.name===selected.name)
         } else if(op==='sample'){
           const screen=active.screen
           const payload=await here.send({op:'sample',screen,value:data.value})
           const result=await there.receive(payload)
-          check(this.#active===active && active.screen===result.screen,'expired')
+          check(this.#active===active && active.epoch===data.epoch && active.screen===result.screen,'expired')
           this.#documents[1-i][active.selected]=result.value
         } else throw Error('scope')
       }

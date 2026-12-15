@@ -57,15 +57,17 @@ class Authority {
   #seen=new Map()
   #now
   #screens
+  #onEnd
   #info
   #online=true
   #locked=false
-  constructor({name,platform,screens,vault,now=Date.now}) {
+  constructor({name,platform,screens,vault,now=Date.now,onEnd=()=>{}}) {
     check(clean(name)&&['darwin','win32'].includes(platform))
     this.#info={name,platform}
     this.#screens=copy(screens)
     this.#vault=vault
     this.#now=now
+    this.#onEnd=onEnd
   }
   #ready(){
     check(this.#online,'offline')
@@ -302,18 +304,55 @@ class Authority {
       this.#handshake?.secret?.fill(0)
       this.#handshake=undefined
     }
-    if(!id || this.#session?.id===id) this.#session=undefined
+    if(this.#session && (!id || this.#session.id===id)) {
+      const current=this.#session.session
+      this.#session=undefined
+      this.#onEnd(current)
+    }
   }
   active(){
     if(this.#session?.until<=this.#now()) this.disconnect()
     const s=this.#session
     return s ? {id:s.id,session:s.session,role:s.role,origin:s.origin} : null
   }
-  #live(role,s){
+  #live(role,s,control=true){
     check(s && s===this.#session && s.role===role,'expired')
     const r=this.#valid(s.id,role,s.origin)
-    check(s===this.#session && r.grant.offer.access==='control','view')
+    check(s===this.#session,'expired')
+    if(control) check(r.grant.offer.access==='control','view')
     return r.grant.offer
+  }
+  // The loopback test binds one offer and one answer to the new handshake.
+  // No secret key or network description is exposed by the UI preload.
+  async sealDescription(description) {
+    const s=this.#session
+    check(s && !s.sent,'expired')
+    this.#live(s.role,s,false)
+    check(s.role==='host' || s.received,'direction')
+    check(description?.type===(s.role==='host'?'offer':'answer') &&
+      typeof description.sdp==='string' && description.sdp.length<=48000,'invalid')
+    s.sent=true
+    const sealed=await (await s.cipher).pack({session:s.session,description})
+    this.#live(s.role,s,false)
+    return sealed
+  }
+  async openDescription(sealed) {
+    const s=this.#session
+    check(s && !s.received,'expired')
+    this.#live(s.role,s,false)
+    check(s.role==='viewer' || s.sent,'direction')
+    s.received=true
+    try {
+      const message=await (await s.cipher).unpack(sealed)
+      this.#live(s.role,s,false)
+      const {description}=message
+      check(message.session===s.session && description?.type===(s.role==='host'?'answer':'offer') &&
+        typeof description.sdp==='string' && description.sdp.length<=48000,'identity')
+      return description
+    } catch {
+      if (this.#session===s) this.disconnect()
+      throw Error('integrity')
+    }
   }
   // Only an inert mock document can consume these actions. Never connect
   // this review path to native input, app launch or file operations.
@@ -322,7 +361,9 @@ class Authority {
     this.#live('viewer',s)
     const cipher=await s.cipher
     this.#live('viewer',s)
-    return cipher.pack({session:s.session,action})
+    const packet=await cipher.pack({session:s.session,action})
+    this.#live('viewer',s)
+    return packet
   }
   async receive(data) {
     const s=this.#session

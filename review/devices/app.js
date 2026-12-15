@@ -155,7 +155,7 @@ function card(i,row,session){
     if(row.agent) actions.append(button('agent',t('Connect as agent','智能体连接'),()=>act(i,'connect',{id},true),'agent'))
   }
   if(session?.id===id){
-    const {origin,key,screen,value}=session
+    const {origin,epoch,screen,value}=session
     const agent=origin==='agent'
     const label=row.screens[screen].name+' · '+(agent?t('Agent','智能体'):t('Manual','普通连接'))
     box.append(make('h3',label),make('div',value||t('Empty test display','模拟屏幕，暂未写入'),'sample'))
@@ -163,7 +163,7 @@ function card(i,row,session){
       if (row.screens.length>1) {
         const switcher=make('div',undefined,'actions')
         row.screens.forEach(({name},target)=>{
-          const option=button('display-'+target,name,()=>act(i,'select',{id,key,screen,target},agent))
+          const option=button('display-'+target,name,()=>act(i,'select',{id,epoch,screen,target},agent))
           option.disabled=screen===target
           switcher.append(option)
         })
@@ -176,10 +176,10 @@ function card(i,row,session){
         area.maxLength=256
         area.value=draft[i].messages?.[screen]||''
         area.oninput=()=>{(draft[i].messages ||= {})[screen]=area.value}
-        box.append(area,button('sample',t('Send test text','发送测试文本'),()=>act(i,'sample',{id,key,screen,value:area.value},agent),'agent'))
+        box.append(area,button('sample',t('Send test text','发送测试文本'),()=>act(i,'sample',{id,epoch,screen,value:area.value},agent),'agent'))
       }
-      actions.append(button('disconnect',t('Disconnect','断开'),()=>act(i,'disconnect',{id,key},agent),'primary'))
-    } else actions.append(button('stop',t('Stop and pause access','停止并暂停授权'),()=>act(i,'stop',{id,key}),'danger'))
+      actions.append(button('disconnect',t('Disconnect','断开'),()=>act(i,'disconnect',{id,epoch},agent),'primary'))
+    } else actions.append(button('stop',t('Stop and pause access','停止并暂停授权'),()=>act(i,'stop',{id,epoch}),'danger'))
   }
   if (!row.paused && (viewer || session?.id!==id)) actions.append(button('pause',t('Pause','暂停'),()=>act(i,'pause',{id})))
   else if(row.paused && !state.inSession && !state.pairing) actions.append(button('resume',t('Resume pairing','恢复配对'),()=>act(i,'resume',{id})))
@@ -225,7 +225,7 @@ function panel(device,i){
   return box
 }
 function render(next){
-  if (state?.devices[0].session?.key!==next.devices[0].session?.key) {
+  if (state?.devices[0].session?.epoch!==next.devices[0].session?.epoch) {
     for (const d of draft) delete d.messages
   }
   state=next

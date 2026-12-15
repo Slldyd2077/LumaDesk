@@ -60,3 +60,20 @@ The host requests up to 60 fps for the foreground display. Previews target 2 fps
 For direct LAN invitations the host requests early presentation through the [WebRTC playout delay extension](https://webrtc.googlesource.com/src/+/refs/heads/main/modules/rtp_rtcp/source/rtp_sender_video.cc) using an experimental setting in Electron 45. The 0–50 ms request excludes input, capture, codec and display costs. [Low-latency scheduling](https://webrtc.googlesource.com/src/+/refs/heads/main/modules/video_coding/timing/timing.cc) can increase judder over uneven Wi-Fi. Choose **Network → Use standard buffering when sharing** on the host before creating a new invitation. Public or custom signaling and configurations with TURN omit the fast playout extension. Retest this feature on every Electron upgrade.
 
 Use `LUMA_HOST_EXECUTABLE` and `LUMA_VIEWER_EXECUTABLE` for mixed builds and `LUMA_BUFFERED=1` for a standard-buffer control. The harness reads a black/white marker in a generated document only. Presented fps counts video frames submitted to the compositor. Wheel-to-video time runs from a synthetic wheel event to the first video callback showing a changed marker. It excludes physical scanout and cannot be compared directly to another product's frame-delay counter.
+
+## 0.3.2 candidate · Wheel to presented marker
+
+[All trials](benchmarks/2026-12-15-foreground.json) · [Windows runner](https://github.com/Slldyd2077/LumaDesk/actions/runs/49539008342)
+
+Two packaged clients on one Apple silicon Mac used separate profiles and a real WebRTC connection. For each resolution, the viewer remained on 0.3.0 while the host changed in A B B A order. A is 0.3.0 and B is 0.3.2. All runs used Detail with automatic codec negotiation (VP8) and default ceilings. Each run generated 120 pointer movements and 20 wheel events. A video callback checked for the resulting marker in the video element. Ranges show extrema across per-run statistics.
+
+| Generated source | Host | Presented fps | Wheel-to-marker P50 | P95 |
+| --- | --- | ---: | ---: | ---: |
+| 2560 × 1440 | A | 39.5–40.5 | 206.1–220.8 ms | 243.0–442.1 ms |
+| 2560 × 1440 | B | 46.8–50.1 | 41.7–55.6 ms | 75.4–126.0 ms |
+| 2560 × 1600 | A | 32.3–38.8 | 197.4–217.4 ms | 239.2–256.3 ms |
+| 2560 × 1600 | B | 47.4–50.4 | 49.8–51.7 ms | 139.2–168.3 ms |
+
+All A and B trials retained the source size. C used 0.3.2 at both ends. D used a 0.3.0 viewer with a 0.3.2 host in Motion and reached a long edge of 1600 pixels. C and D are separate in the data. These are small samples on shared hardware, with background workloads uncontrolled. Real capture, physical input, Skydive and matched two-machine UU comparisons remain untested.
+
+On a Windows VM the 1920 × 1080 source delivered 26.0 presented fps with a median marker delay of 61.2 ms. The 2560 × 1600 source delivered 17.7 fps and ended at 1600 × 1000 with a median of 107.4 ms. Both missed the 30 fps goal. This run used a visible synthetic viewer on the VM. If callback throttling is detected, the harness excludes the presentation latency. Do not compare these results to the earlier hidden-window measurement.

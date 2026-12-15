@@ -45,6 +45,7 @@ jobs:
       - run: npm run test:devices
       - run: npx --no-install playwright install --only-shell chromium
       - run: npm run test:agent-files
+      - run: npm run test:paired-rtc
       - name: Compare fixed encoding budgets on a generated 1600p desktop
         if: runner.os == 'Windows'
         run: node test/encoding-probes.cjs
