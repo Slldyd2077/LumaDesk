@@ -2,7 +2,7 @@
 
 [简体中文](mcp.zh-CN.md) · [Visual agents](agent-devices.md) · [Device access](device-trust.md) · [File receipts](agent-files.md)
 
-**0.8 review build · off by default.** Check both desktop versions first. A **0.7** preview does not ship this adapter. Visual operators can keep using the regular desktop. No browser debugging, account, plugin installation or remote shell is required.
+**0.8 preview · off by default.** Check both desktop versions first. A **0.7** preview does not ship this adapter. Visual operators can keep using the regular desktop. No browser debugging, account, plugin installation or remote shell is required.
 
 ## Owner checklist
 

@@ -2,6 +2,29 @@
 
 [简体中文](latency.zh-CN.md) · [Run records](benchmarks/2026-12-15-mac.json) · [Two-computer test](comparison.md)
 
+## 0.8 preview · Generated scrolling comparison
+
+[All 40 trials](benchmarks/2026-12-16-motion.json) · [Comparison runner](../test/compare-motion.cjs) · [Windows installation check](https://github.com/Slldyd2077/LumaDesk/actions/runs/49638384445)
+
+Two isolated Electron clients ran over WebRTC loopback on one Apple silicon Mac. A used 0.7.1 `f906a3e` and B used 0.8.0 `3e7d52a`. Each configuration ran ABBA and then BAAB with 120 pointer events and 20 wheel markers per run. Each cell gives the median of four per-run values, except minimum width, which reports the lowest observed value. Feedback in milliseconds spans a generated wheel event to the first presented frame carrying the matching marker. One logical core is 100% host CPU. The 30/8 rows use a 30 fps and 8 Mbps cap.
+
+| Source | Build | Presented fps | Min width px | P50 | P95 | P99 | Host CPU % |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1080p | 0.7.1 | 51.2 | 1920 | 43.4 | 93.7 | 162.8 | 94.1 |
+| 1080p | 0.8.0 | 48.8 | 1920 | 48.5 | 115.8 | 163.0 | 101.0 |
+| 1440p | 0.7.1 | 51.3 | 2560 | 64.4 | 128.1 | 136.9 | 128.8 |
+| 1440p | 0.8.0 | 56.7 | 2560 | 46.6 | 69.9 | 72.0 | 179.3 |
+| 1600p | 0.7.1 | 47.7 | 1920 | 54.0 | 107.6 | 160.6 | 135.5 |
+| 1600p | 0.8.0 | 57.0 | 2560 | 53.6 | 72.2 | 77.7 | 201.7 |
+| 2160p | 0.7.1 | 18.6 | 1920 | 63.7 | 851.0 | 1127.6 | 40.8 |
+| 2160p | 0.8.0 | 47.6 | 3840 | 69.6 | 104.2 | 108.0 | 280.1 |
+| 1600p · 30/8 | 0.7.1 | 27.1 | 2560 | 66.5 | 132.7 | 156.4 | 79.0 |
+| 1600p · 30/8 | 0.8.0 | 28.2 | 2560 | 79.2 | 131.1 | 144.6 | 104.9 |
+
+The candidate preserved source width at 1440p, 1600p and 4K, with higher CPU use. At 1080p, median frame rate declined and P95 increased. The capped 30/8 runs fell short of a steady 30 fps. In separate Windows runner tests, 1080p and 1600p sources presented at 38.5 and 39.7 fps after scaling to 1280×720 and 1280×800. These scores cannot establish native-resolution performance.
+
+A preflight timed out with an unbuilt input helper. Both exports were compiled before measurements began. Other workloads were active and scheduling paused once under storage pressure. All 40 measured trials are retained. Generated video and dry-run input leave physical capture, IMEs, monitor scanout, real Skydive and a matched UU comparison unverified.
+
 ## Changes in 0.1.2
 
 A single pointer movement goes directly to the data channel. A burst keeps one pending position. Releasing a mouse button flushes any pending drag first. On Apple silicon, the detail preset prefers smooth VP8 at up to 1920 × 1080. Other codecs remain available. A dock or taskbar resize no longer breaks an approval when the captured display and coordinate mapping stay the same.

@@ -6,7 +6,7 @@
 
 Use **Settings → Permissions** to check which application copy is running. On a Mac, Screen Recording and Accessibility are separate. Only the host needs capture permission. Keyboard and mouse control also need Accessibility. Reopen the same application after a permission change. A private address alone cannot prove that local network discovery works. Windows can explicitly test small screen samples and read the active firewall profile count. No image is stored. A blank sample, secure desktop, UAC prompt or elevated window may prevent verification. The app never changes the firewall.
 
-## In-app review on the 0.8 branch
+## Review updates in the 0.8 preview
 
 1. On the computer being updated, finish remote work, file transfers and playback. Open **Settings → Updates**. Choose **Preview** or **Stable** and click **Check for updates**. The client contacts GitHub only on request. Without a stable manifest, the stable channel returns no release.
 2. Confirm the repository, release, file, size, SHA-256 and signing status. The app compares the repository's pinned manifest with GitHub's [release metadata](https://docs.github.com/en/rest/releases/releases). A match establishes agreement between two records under the same repository account. It cannot establish independent publisher identity.
@@ -18,7 +18,7 @@ The review client handles Windows x64 in the current user's local Programs direc
 
 ## Recovery
 
-The current preview on the 0.7.1 release branch retains the installer scripts. This in-app flow is under separate review. During an update, `pending-update.json` records a new attempt. The running replacement checks its version, the native receipt and the independent backup fingerprint before promoting that attempt to `last-update.json`. Canceling a later attempt leaves the earlier recovery record intact.
+For 0.7.1 or earlier, use the installer scripts to upgrade. In-app updates start with 0.8. During an update, `pending-update.json` records a new attempt. The running replacement checks its version, the native receipt and the independent backup fingerprint before promoting that attempt to `last-update.json`. Canceling a later attempt leaves the earlier recovery record intact.
 
 The previous application remains in the hidden transaction directory adjacent to the installed copy. **Review rollback** verifies the recorded application tree and requires a new local confirmation. Device records, OS credentials and user preferences remain in place. Rollback is restricted to the supported data format. It does not restore an old pairing database or undo a revocation.
 

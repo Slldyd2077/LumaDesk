@@ -131,7 +131,7 @@ Check the host for **3 AEI** and an exact match. To measure Skydive’s success 
 
 **[Connect as an agent](docs/agent-devices.md)** · Use the device’s **Manage** control and select **Connect as agent**. The host must have explicitly allowed independent agents. A human owner handles approval and permission changes.
 
-[Structured tools and local MCP](docs/mcp.md) · The 0.8 review branch adds 22 tools. Access starts off. The owner confirms the client, device and allowed operations locally.
+[Structured tools and local MCP](docs/mcp.md) · The 0.8 preview includes 22 tools. MCP is off by default. The owner confirms the client, device and allowed operations locally.
 
 ### Find and transfer files
 

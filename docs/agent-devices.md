@@ -14,7 +14,7 @@ If no suitable device is listed or the grant is paused, locked, missing a displa
 
 ## Structured client integration
 
-The desktop window exposes a limited, asynchronous `window.LumaDeskAgent` interface to trusted local integrations. It runs in LumaDesk’s isolated desktop window. It runs without a network listener. The [optional local MCP adapter](mcp.md) in the 0.8 review build has its own process, approval and session checks. A visual operator need not use JavaScript. Never enable remote debugging in an installed client to reach it.
+The desktop window exposes a limited, asynchronous `window.LumaDeskAgent` interface to trusted local integrations. It runs in LumaDesk’s isolated desktop window. It runs without a network listener. The [optional local MCP adapter](mcp.md) in the 0.8 preview has its own process, approval and session checks. A visual operator need not use JavaScript. Never enable remote debugging in an installed client to reach it.
 
 | Method | Result |
 | --- | --- |
