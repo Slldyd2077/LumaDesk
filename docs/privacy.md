@@ -39,6 +39,10 @@ Periodic probes carry no desktop image, file contents or input. A short lease is
 - A restored database alone cannot reinstate a deleted OS key. Restoring an entire machine and its credential store to an earlier point is outside this local rollback defense. After a device loss or a full backup restore, revoke the old relationship from the other computer and pair again. Reinstalling the OS can change identity. A matching name never restores access.
 - The app provides no protection from a compromised endpoint, denial of service or a hostile OS administrator. This preview has had defensive code review and regression testing, not external cryptographic certification.
 
+## Local agent tools
+
+[Optional MCP](mcp.md) retains the parent process identity and approval scope in memory for this connection. Process checks stay local. Third-party clients may retain device names, fingerprints, approved apps, relative file paths, proposed text and transfer receipts. Review their logging and data handling. Focus tools withhold window titles and field contents. Information visible in a shared video can still be seen. Close sensitive windows in advance.
+
 ## Implementation references
 
 See [Node.js cryptography](https://nodejs.org/download/release/v24.22.2/docs/api/crypto.html), [HKDF](https://www.rfc-editor.org/rfc/rfc5869.html), [hash commitment considerations](https://www.rfc-editor.org/rfc/rfc6189.html#section-4.4.1.1), [Apple Keychain Services](https://developer.apple.com/documentation/security/keychain-services), [Windows generic credentials](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw) and [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage).

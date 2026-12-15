@@ -14,7 +14,7 @@ If no suitable device is listed or the grant is paused, locked, missing a displa
 
 ## Structured client integration
 
-The desktop window exposes a limited, asynchronous `window.LumaDeskAgent` interface to trusted local integrations. It runs in LumaDesk’s isolated desktop window. It is not a network service, browser extension or installed MCP server. A visual operator need not use JavaScript. Never enable remote debugging in an installed client to reach it.
+The desktop window exposes a limited, asynchronous `window.LumaDeskAgent` interface to trusted local integrations. It runs in LumaDesk’s isolated desktop window. It runs without a network listener. The [optional local MCP adapter](mcp.md) in the 0.8 review build has its own process, approval and session checks. A visual operator need not use JavaScript. Never enable remote debugging in an installed client to reach it.
 
 | Method | Result |
 | --- | --- |
@@ -28,6 +28,8 @@ The desktop window exposes a limited, asynchronous `window.LumaDeskAgent` interf
 | `disconnect(id)` | Ends the agent’s own call and retains the device |
 
 Use the opaque `id` returned by the library. Never derive one from a hostname or IP. The IPC result is either `{ value }` or `{ error }`. A response from an in-session operation can also contain `value.error`. Treat all errors, missing values and pending states as incomplete. Avoid retry loops. A suspended or revoked grant cannot be resumed through these methods.
+
+The versioned API returns separate operation, delivery, picture and verification states. See the [22 tools and permission checks](mcp.md). A human must hand over control to structured tools in the active session first. An MCP client and a window integration cannot claim each other’s sessions.
 
 ## Stable visual controls
 

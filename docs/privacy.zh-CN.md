@@ -39,6 +39,10 @@
 - 仅恢复旧设备库不能找回已经擦除的系统凭据。同时还原整机与钥匙串可能让授权状态回退。设备丢失或整机恢复后，应在另一端解除旧关系，重新配对。重装系统可能改变身份，同名不能恢复旧权限。
 - 无法防御已经失陷的端点、拒绝服务或恶意系统管理员。本预览版经过防御性代码审查和回归测试，未取得独立密码学认证。
 
+## 本机智能体工具
+
+[可选 MCP](mcp.zh-CN.md) 只为本次连接保留父进程标识和授权范围。进程身份只在本机核对。第三方客户端可以保留发给它的设备名称、指纹、获准应用、目录内相对路径、待发送文字与文件回执，请先核实其日志与数据处理设置。受限焦点接口不返回窗口标题和控件正文。屏幕上可见的内容仍可能出现在授权视频中。请先关闭敏感窗口。
+
 ## 实现参考
 
 [Node.js 密码接口](https://nodejs.org/download/release/v24.22.2/docs/api/crypto.html)、[HKDF](https://www.rfc-editor.org/rfc/rfc5869.html)、[摘要承诺](https://www.rfc-editor.org/rfc/rfc6189.html#section-4.4.1.1)、[Apple 钥匙串](https://developer.apple.com/documentation/security/keychain-services)、[Windows 通用凭据](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw)、[Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage)。

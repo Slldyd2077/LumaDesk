@@ -20,6 +20,8 @@
 - [Clipboard](clipboard.md) is off by default. Each end chooses its direction, repeated access and synchronization. Independent agent connections do not inherit clipboard access.
 - Picture settings retain quality, frame rate, bitrate, zoom and codec preferences per device and display. A brief interruption freezes input. Resume only after identity, scope, target and a new picture are checked.
 - [In-app review](updates.md) checks the release on demand. An unverified download or active session blocks installation. Check the installed version and permissions afterward.
+- [Local agent tools](mcp.md) default to off. The owner checks the client and device, then hands over within the session. Focus checks omit titles, passwords and field contents.
+- Valid input and authorized transfer progress reset the 30-minute idle clock in controlled sessions. Tools have no keepalive method. The four-hour limit remains in effect.
 
 ## Folder access
 

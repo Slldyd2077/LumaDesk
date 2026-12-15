@@ -47,6 +47,12 @@ Installation alone grants no device access. With a separate request, match the f
 
 安装不授权远程连接。另有明确操作请求时，核对已经允许独立智能体连接的设备身份和系统，使用「管理设备 → 智能体连接」，确认目标屏幕和最新画面。设备缺失、暂停、未授权、锁定或无法区分时停止操作。不要改用普通连接绕过限制，不代机主配对、批准系统提示、修改启动设置或选择共享目录。
 
+### Structured tools · 结构化工具
+
+For a client that supports the optional [MCP adapter](docs/mcp.md), the user chooses the process and scope. Never start a second app to take over an active task. Do not configure, approve or resume an agent on the owner's behalf. Verify one device, session, display, generation and focus before writing. When a result is unconfirmed, inspect the destination and stop automatic retries.
+
+如果客户端支持[本机 MCP](docs/mcp.zh-CN.md)，由机主本人选择程序和允许范围。不要启动第二份程序接管任务，不代机主配置、批准或恢复智能体权限。输入前核对设备、会话、屏幕、选择代次和焦点。结果未确认时先核对目标，停止自动重试。
+
 ## Sending and receiving · 文件收发
 
 [Agent transfer guide](docs/agent-files.md) · [智能体收发指南](docs/agent-files.zh-CN.md)

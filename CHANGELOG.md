@@ -2,6 +2,11 @@
 
 ## 0.8.0 · Interactive work · 交互与协作
 
+- Optional local MCP access is limited to one approved device and connection. Both the Windows launcher and the Mac desktop require local consent. A pending display change checks authorization again after releasing the old screen.
+- 可选本机 MCP 限于一台获准设备和一次连接，Windows 启动器和 Mac 桌面均须本机确认。切屏在释放旧屏后再次核验授权。
+- With separate app permission, locate a window on an approved screen, check focus and compare a whole field locally in supported editors. A keyboard event alone never confirms the result.
+- 经单独授权，可定位获准屏幕上的应用窗口、检查焦点，并在支持的编辑器中本机比对整段文字。按键投递与结果核验分别报告。
+
 - On capable Apple silicon hosts, improve high-resolution desktop response and limit early queue pressure before changing resolution. Preserve manual codec, resolution and efficiency preferences.
 - 在符合条件的 Apple 芯片被控端优化高分辨率交互，启动时先缓解短时排队再判断是否降分辨率。保留手动编码、分辨率和节能偏好。
 - Show idle warnings in the session and file workspace. A deliberate confirmation can refresh the idle timer. The four-hour limit remains in effect.

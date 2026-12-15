@@ -8,7 +8,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/device-directory.test.cjs",
@@ -27,7 +28,8 @@
       "OS credentials and encrypted SQLite",
       "Owner consent · zero empty-library connections · scoped agent key",
       "OS restart, signing changes, full restore"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "presence",
@@ -38,7 +40,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/device-network.cjs",
@@ -57,7 +60,8 @@
       "Shared multicast or WSS with leases",
       "Pairs only · no capture · text states",
       "Physical Wi-Fi, Ethernet and sleep"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "revocation",
@@ -68,7 +72,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/device-directory.test.cjs",
@@ -87,7 +92,8 @@
       "Transactional notice, deferred credential deletion",
       "Local stop · retries · no agent resume",
       "Simultaneously restored backups"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "one-time",
@@ -98,7 +104,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/session.cjs",
@@ -117,7 +124,8 @@
       "One-use invitation and return secret",
       "Per-call consent · no idle traffic · no agent approval",
       "Mixed physical versions"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "capture",
@@ -128,7 +136,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/session.cjs",
@@ -147,7 +156,8 @@
       "Electron per-display capture",
       "Host selection · no microphone · visible state",
       "DXGI, WGC, ScreenCaptureKit and actual GPU path"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "codec",
@@ -158,7 +168,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/latency.cjs",
@@ -177,7 +188,8 @@
       "Record actual codec and resolution",
       "No grant · tail latency · agent readability",
       "Five codecs and hardware paths"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "feedback",
@@ -188,7 +200,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/stats.test.cjs",
@@ -210,7 +223,8 @@
       "Sender and receiver counters, monotonic clock",
       "Redacted · sampled cost · receipt is not a result",
       "Application time and light output"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "pointer",
@@ -221,7 +235,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/controls.test.cjs",
@@ -241,7 +256,8 @@
       "Coalescing with reliable button boundaries",
       "Control · bounded queues · first frame required",
       "Physical click accuracy and mixed DPI"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "text",
@@ -252,7 +268,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/field-flow.cjs",
@@ -272,7 +289,8 @@
       "Focus check and Unicode delivery",
       "Control · finite limit · posted vs verified",
       "Physical IMEs, password fields, clipboard"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "surface",
@@ -283,7 +301,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/multi.cjs",
@@ -302,7 +321,8 @@
       "Distinct tracks and selection generations",
       "Per display · 2 fps preview target · F6",
       "Hot plug and OS focus"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "zoom",
@@ -313,7 +333,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/display-profile.test.cjs",
@@ -332,7 +353,8 @@
       "Shared geometry, local display preferences",
       "No grant · no readback · remap coordinates",
       "1:1, edges, drag, resize"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "recovery",
@@ -343,7 +365,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/recovery.test.cjs",
@@ -362,7 +385,8 @@
       "Freeze, authenticate and wait for a fresh frame",
       "No replay · bounded retries · explicit resume",
       "Roaming, outages and server restart"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "clipboard",
@@ -373,7 +397,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/clipboard.test.cjs",
@@ -394,7 +419,8 @@
       "Host approves each read unless repeated access is granted",
       "Off by default · chunked and deduplicated · independent agents excluded",
       "OS formats, history and physical cross-platform apps"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "queue",
@@ -405,7 +431,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/transfers.test.cjs",
@@ -425,7 +452,8 @@
       "Scoped roots, separate channel",
       "Folder grant · input priority · per-file receipt",
       "Slow disk, large cross-network files"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "batch",
@@ -436,7 +464,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/file-desktop.cjs",
@@ -455,7 +484,8 @@
       "Bounded manifests, validate every directory",
       "No wider scope · batching · aggregate status",
       "OS-level drag, long paths and filesystem differences"
-    ]
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
   },
   {
     "id": "resume",
@@ -466,7 +496,8 @@
       "build",
       "auto",
       "sim",
-      "desktop"
+      "desktop",
+      "release"
     ],
     "tests": [
       "test/file-workspace.test.cjs",
@@ -486,6 +517,38 @@
       "Recheck identity, offsets, hashes and destination",
       "Confirm replacement · bounded staging · reasons",
       "Physical network loss, removable drives, native replacement dialog"
+    ],
+    "proof": "https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.0-preview.1"
+  },
+  {
+    "id": "transfer-lifetime",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/session-activity.test.cjs",
+      "test/continuous-transfer.cjs",
+      "test/session-time.cjs"
+    ],
+    "zh": [
+      "传输与空闲保护",
+      "本机实时时钟双向各 32 分钟，发布回执独立核验",
+      "仅真实读写或有效输入刷新空闲计时，保留四小时上限",
+      "不增权 · 常量计时 · 不模拟键鼠",
+      "真实慢盘、长任务与跨网重连"
+    ],
+    "en": [
+      "Transfer lifetime",
+      "Two local 32-minute directions, separate release receipts required",
+      "Actual I/O or valid input resets idle, four-hour cap retained",
+      "No new access · constant time · no synthetic input",
+      "Physical disks, long tasks and WAN recovery"
     ]
   },
   {
@@ -563,66 +626,84 @@
       "desktop"
     ],
     "tests": [
-      "test/device-actions.cjs",
-      "test/device-desktop.cjs"
+      "test/agent-api.test.cjs",
+      "test/agent-operations.cjs",
+      "test/device-actions.cjs"
     ],
     "zh": [
-      "智能体接口",
-      "已有受限设备接口",
-      "主进程核验来源，签名握手",
-      "单独授权 · 按需 · 不可提权",
-      "真实 Skydive 与 macOS 权限"
+      "智能体工具接口",
+      "22 项操作与旧接口共存",
+      "主进程核对来源、会话、屏幕和选择代次",
+      "独立授权 · 只按需读取 · 手动交接",
+      "真实 Skydive 与第三方集成"
     ],
     "en": [
-      "Agent interface",
-      "Restricted device API works",
-      "Main-process authority, signed origin",
-      "Scoped consent · on demand · no escalation",
-      "Real Skydive and OS permissions"
+      "Agent API",
+      "22 operations coexist with legacy calls",
+      "Verify origin, session, display and generation",
+      "Independent scope · on demand · explicit handoff",
+      "Skydive and third-party integrations"
     ]
   },
   {
     "id": "focus",
     "priority": "P1",
     "evidence": [
-      "plan"
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
     ],
-    "tests": [],
+    "tests": [
+      "test/agent-focus.cjs",
+      "test/agent-operations.cjs"
+    ],
     "zh": [
-      "结果与焦点",
-      "当前提供窗口类别和投递状态",
-      "按权限查询控件，不读敏感值",
-      "最少字段 · 按需 · 保留未确认",
-      "UIA、AX、焦点被抢"
+      "窗口与焦点",
+      "编译 UIA 与 AX，内存编辑器通过",
+      "指定应用、控件类别与一次性焦点引用",
+      "机主选择应用 · 可选本机比对 · 不发标题和正文",
+      "实际密码框、焦点竞争和可访问性差异"
     ],
     "en": [
-      "Focus and results",
-      "Window category and posting status exist",
-      "Query scoped focus metadata only",
-      "Minimal data · on demand · keep unconfirmed state",
-      "UIA, AX and focus theft"
+      "Windows and focus",
+      "UIA and AX compiled, in-memory editor exercised",
+      "Allowed apps, field role and one-use focus reference",
+      "Opt-in · local comparison · no title or value returned",
+      "Protected controls, focus races, accessibility differences"
     ]
   },
   {
     "id": "mcp",
     "priority": "P1",
     "evidence": [
-      "plan"
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
     ],
-    "tests": [],
+    "tests": [
+      "test/agent-mcp.test.cjs",
+      "test/agent-mcp.cjs",
+      "test/packaged-mcp.cjs"
+    ],
     "zh": [
-      "结构化工具与交接",
-      "专用接口需版本化",
-      "最小工具集，按会话和来源校验",
-      "默认关闭 · 本地 · 不代批",
-      "真实客户工具及撤销"
+      "本机 MCP 与交接",
+      "隔离客户端验证管道、暂停、到期和取消",
+      "单进程、单设备、单连接，写入前重新核验",
+      "默认关闭 · 固定期限 · 无远程调试",
+      "实际调用程序、操作系统授权与安装入口"
     ],
     "en": [
-      "Structured tools and handoff",
-      "Versioning needed",
-      "Minimum API with session and caller checks",
-      "Opt-in · local · no approval tools",
-      "Real integrations and revocation"
+      "Local MCP and handoff",
+      "Isolated pipes, pause, expiry and cancellation exercised",
+      "One process, device and session, recheck before dispatch",
+      "Off by default · bounded lease · no debugging",
+      "Real client, OS consent and launcher integration"
     ]
   },
   {

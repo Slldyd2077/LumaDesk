@@ -13,13 +13,13 @@ function matrix(rows,lang){
     '# LumaDesk 功能验收矩阵','',
     '[English](acceptance.md) · [同条件复测](comparison.zh-CN.md) · [现场记录](field-note.zh-CN.md) · [原始清单](acceptance.json)','',
     '每行的结论只适用于列明的场景。云端和本机的隔离桌面程序都不等同于物理双机，演练输入不能证明目标应用已执行任务。','',
-    '九个标记依次对应 **设计、实现、编译、自动测试、模拟、桌面客户端、物理双机、真实智能体、发布**。实心表示已有相应证据，空心表示待验证。各项独立记录。','',
+    '九个标记依次对应 **设计、实现、编译、自动测试、模拟、桌面客户端、物理双机、真实智能体、发布**。实心表示已有相应证据，空心表示待验证。各项独立记录。箭头指向已发布该基础能力的预览版，后续改进仍须单独验证。','',
     '| 优先级与功能 | 验证阶段 | 现状、问题与结果 | 方案与依赖 | 权限 · 开销 · 智能体 | 自动化入口 | 真机待验与边界 |'
   ]:[
     '# LumaDesk acceptance matrix','',
     '[简体中文](acceptance.zh-CN.md) · [Controlled trials](comparison.md) · [Field notes](field-note.md) · [Source](acceptance.json)','',
     'Evidence applies only to the named scenario. A desktop process on a hosted runner or in a local fixture cannot establish physical two-machine or operator success.','',
-    'Read the nine positions as **design, implementation, build, automation, simulation, desktop client, physical pair, real agent, release**. Filled marks indicate evidence. Open marks remain unverified. Stages are independent.','',
+    'Read the nine positions as **design, implementation, build, automation, simulation, desktop client, physical pair, real agent, release**. Filled marks indicate evidence. Open marks remain unverified. Stages are independent. Arrows link to a preview containing the base feature. Later changes need separate verification.','',
     '| Priority and feature | Evidence | Result and limitations | Approach and dependencies | Permission · Cost · Agent | Automation | Physical checks still required |'
   ]
   out.push('| --- | --- | --- | --- | --- | --- | --- |')
@@ -41,7 +41,8 @@ function matrix(rows,lang){
       return '['+path.basename(file).replace(/\.cjs$/,'')+'](../'+file+')'
     })
     const vector=[0,3,6].map(i=>marks.slice(i,i+3).join('')).join(' ')
-    out.push('| '+[priority+' · **'+values[0]+'**','\u0060'+vector+'\u0060',values[1],values[2],values[3],links.join(' · ')||'—',values[4]].join(' | ')+' |')
+    const link=evidence.includes('release')?' [↗]('+row.proof+')':''
+    out.push('| '+[priority+' · **'+values[0]+'**','\u0060'+vector+'\u0060'+link,values[1],values[2],values[3],links.join(' · ')||'—',values[4]].join(' | ')+' |')
   }
   out.push('',zh?'更新清单时同步维护两种语言。运行 \u0060node scripts/acceptance.cjs\u0060 生成页面，运行 \u0060node scripts/acceptance.cjs --check\u0060 检查差异。':'Edit both languages in the source. Run \u0060node scripts/acceptance.cjs\u0060 to regenerate and \u0060node scripts/acceptance.cjs --check\u0060 to check for drift.')
   return out.join('\n')+'\n'

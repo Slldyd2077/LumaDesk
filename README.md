@@ -131,13 +131,15 @@ Check the host for **3 AEI** and an exact match. To measure Skydive’s success 
 
 **[Connect as an agent](docs/agent-devices.md)** · Use the device’s **Manage** control and select **Connect as agent**. The host must have explicitly allowed independent agents. A human owner handles approval and permission changes.
 
+[Structured tools and local MCP](docs/mcp.md) · The 0.8 review branch adds 22 tools. Access starts off. The owner confirms the client, device and allowed operations locally.
+
 ### Find and transfer files
 
 The host can share a single folder for filename searches. Compare the path, size and modification time, then reveal the match in the file manager without opening it.
 
 **[Send or receive with an agent](docs/agent-files.md)** · Click **Transfer** or press **F6** followed by **F**. Select a direction and check the destination before using the button beside a file.
 
-For transfers, the host grants separate permission and the viewer chooses a local folder. A transfer completes after the file is saved and both SHA-256 digests match. Switching displays pauses the queue. Transfers cannot resume after disconnection.
+For transfers, the host grants separate permission and the viewer chooses a local folder. A transfer completes after the file is saved and both SHA-256 digests match. Switching displays pauses the queue. Temporary invitations cannot resume across sessions. After a network interruption on paired devices, keep both apps open and reconnect within 15 minutes. Select the same folders and file to check whether a verified partial transfer can continue.
 
 > [!IMPORTANT]
 > Folder access limits the file panel. A guest with keyboard and mouse control can still operate apps with the host user's privileges. Share only with trusted people and close sensitive content first.
