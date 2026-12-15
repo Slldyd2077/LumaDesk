@@ -35,6 +35,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Return-request test failed' }
   Remove-Item Env:LUMA_RETURN_TEST
   $env:LUMA_FILES_TEST = '1'
+  $env:LUMA_TRANSFER_SIZE = '142478377'
   node test/session.cjs
   if ($LASTEXITCODE -ne 0) { throw 'Two-way file test failed' }
   Remove-Item Env:LUMA_FILES_TEST

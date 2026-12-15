@@ -502,8 +502,14 @@ button:enabled:active { transform:scale(.985); transition-duration:0s; }
 #filesButton[data-pending] { color:var(--focus); background:var(--tint); }
 #fileDialog { width:min(930px,100% - 20px); }
 #fileDialog[open] { display:flex; flex-direction:column; }
+#fileDialog:has(.fileBody .dual) { height:min(740px,100dvh - 32px); }
+#fileDialog:has(.fileBody .dual) .fileBody { flex:1; }
+#fileDialog .transferRow { min-height:76px; font-variant-numeric:tabular-nums; }
+#fileDialog .toggleJob, #fileDialog .cancelJob { min-width:78px; }
+#fileDialog .transferRow small { line-height:18px; min-height:18px; }
+
 #fileTitle { overflow-wrap:anywhere; }
-.fileBody { overflow:auto; overscroll-behavior:contain; padding:6px; margin:8px -6px; }
+.fileBody { scrollbar-gutter:stable; overflow:auto; overscroll-behavior:contain; padding:6px; margin:8px -6px; }
 #filePanes { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
 #filePanes.dual { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .filePane { background:var(--field); border-radius:14px; padding:14px; min-width:0; }

@@ -67,6 +67,7 @@ module.exports = async function exercise(host,viewer,base) {
   await here.locator('.queueItem').waitFor()
   const send=here.locator('.queueItem')
   const receive=there.locator('li').filter({hasText:other}).locator('.queueItem')
+  const startBox = await send.boundingBox()
   await send.click()
   const task=v.locator('#fileQueue li').first()
   const waitPhase=(i,phase,timeout=90000)=>v.waitForFunction(({i,phase})=>{
@@ -76,6 +77,7 @@ module.exports = async function exercise(host,viewer,base) {
   },{i,phase},{timeout})
   await task.locator('.toggleJob').click()
   await waitPhase(0,'paused')
+  assert.deepEqual(await send.boundingBox(),startBox,'Starting a transfer moved the source action')
   await delay(200)
   const progress=await task.locator('progress').evaluate(e=>e.value)
   await delay(150)
@@ -87,7 +89,18 @@ module.exports = async function exercise(host,viewer,base) {
   const begin=performance.now()
   await send.click()
   await receive.click()
-  await waitPhase(1,'complete',180000)
+  await v.click('#fileDialog [data-close]')
+  await v.click('#resume')
+  await v.click('#video')
+  const end = Date.now() + 4000
+  let seen = false
+  while (!seen && Date.now() < end) {
+    seen = (await host.trace()).some(x => x.type === 'button' && x.down)
+    if (!seen) await delay(30)
+  }
+  assert.ok(seen, 'Input route must remain usable with transfers queued')
+  await v.click('#filesButton')
+  await waitPhase(1,'complete',240000)
   const elapsed=performance.now()-begin
   await waitPhase(2,'complete')
   assert.equal(await hash(big),await hash(join(right,sample)))
