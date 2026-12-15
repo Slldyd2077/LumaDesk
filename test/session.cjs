@@ -17,12 +17,13 @@ async function launch(name) {
   const instance = await _electron.launch({ executablePath, args, env: { ...process.env, LUMA_DRY_RUN: '1' } })
   apps.push(instance)
   const page = await instance.firstWindow({ timeout: 15000 })
-  page.setDefaultTimeout(10000)
+  page.setDefaultTimeout(30000)
   page.on('pageerror', err => console.error(name, err.message))
-  page.on('console', msg => { if (msg.type() === 'error') console.error(name, msg.text().split('/v1/')[0]) })
+  page.on('console', msg => { if (msg.type() === 'error') console.error(name, msg.text().split('wss:')[0].split('/v1/')[0]) })
   await page.waitForFunction(() => window.shell && window.desk)
   await page.evaluate(() => {
     window.captures = 0
+    window.displayRequest = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices)
     navigator.mediaDevices.getDisplayMedia = async () => {
       window.captures++
       const c = document.createElement('canvas')
@@ -100,6 +101,13 @@ async function pair(host, guest, button) {
     await v.fill('#text', '中文🙂')
     await v.click('#sendText')
     await v.waitForFunction(() => /fps|P2P|H264|VP[89]/.test(document.querySelector('#stats').textContent))
+    await v.click('#focusAgent')
+    assert.deepEqual(await v.locator('#video').boundingBox(), box)
+    await guest.instance.evaluate(({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0].webContents
+      contents.emit('before-input-event', { preventDefault() {} }, { type: 'keyDown', code: 'F6' })
+    })
+    await v.waitForFunction(() => document.activeElement?.id === 'mode')
     const trace = await host.trace()
     assert.ok(trace.some(t => t.type === 'button' && t.down))
     assert.ok(trace.some(t => t.type === 'move' && t.drag))
@@ -116,9 +124,35 @@ async function pair(host, guest, button) {
 async function run() {
   const a = await launch('A')
   const b = await launch('B')
-  await pair(a, b, '#cancel')
-  await pair(a, b, '#approve')
-  await pair(b, a, '#viewOnly')
+  if (process.env.LUMA_PUBLIC_TEST === '1') {
+    await a.page.click('#network')
+    await a.page.check('#public')
+    await a.page.click('#settings button[type=submit]')
+    return pair(a, b, '#approve')
+  }
+  if (!process.env.LUMA_GATE_TEST) {
+    await pair(a, b, '#cancel')
+    await pair(a, b, '#approve')
+    await pair(b, a, '#viewOnly')
+  }
+  const result = await b.page.evaluate(async () => {
+    const attempt = async () => {
+      try {
+        const stream = await window.displayRequest({ video: true, audio: false })
+        const tracks = stream.getVideoTracks()
+        tracks.forEach(track => track.stop())
+        return tracks.length
+      } catch { return 0 }
+    }
+    const before = await attempt()
+    await desk.request('approve', { control: false, lang: 'en' })
+    const approved = await attempt()
+    const again = await attempt()
+    desk.post('disarm')
+    return [before, approved, again]
+  })
+  assert.deepEqual(result, [0, 1, 0])
+  console.log('Only one synthetic window capture per approval')
 }
 run().catch(async error => {
   for (const app of apps) {

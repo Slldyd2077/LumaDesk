@@ -1,28 +1,45 @@
 (() => {
   'use strict'
   const $ = id => document.getElementById(id)
+  const publicServer = 'wss://0.peerjs.com'
   const copy = {
     language: ['中文', 'English'],
     network: ['Network', '网络设置'],
-    networkTip: [
-      'Leave the server blank for the local network. For internet access, use a trusted WSS server. Settings apply to invitations you create in this window.',
-      '服务器留空时使用局域网。跨网络连接请填写可信的 WSS 服务器。设置适用于在此窗口创建的邀请。'
+    pairing: ['Pairing for new invitations', '新邀请的配对方式'],
+    lan: ['LAN', '局域网'],
+    public: ['Public PeerJS', 'PeerJS 公共配对'],
+    custom: ['Self-hosted', '自建'],
+    lanTip: ['Use this computer to pair devices on the same local network.', '由本机为同一局域网中的设备配对。'],
+    publicPrivacy: [
+      'PeerJS can see both IP addresses, random IDs and connection times.',
+      'PeerJS 公共服务可见双方的 IP 地址、随机 ID 和连接时间。'
     ],
-    server: ['Signaling server (optional)', '信令服务器（可选）'],
+    publicTip: [
+      'Public pairing may fail. On restricted networks, configure TURN here for both devices.',
+      '公共配对不保证连通。网络受限时，请在下方为双方配置 TURN 中继。'
+    ],
+    customTip: ['Use a trusted LumaDesk signaling server.', '请使用可信的 LumaDesk 信令服务器。'],
+    stun: ['WSS uses Cloudflare STUN by default.', 'WSS 默认使用 Cloudflare STUN。'],
+    server: ['Signaling server', '信令服务器'],
     badServer: ['Enter a WSS address or a local WS IP address without a path or query.', '请填写 WSS 地址或局域网 WS IP 地址，不含路径和参数。'],
+    usePublic: ['Choose Public PeerJS to use this server.', '使用该服务器请选择「PeerJS 公共配对」。'],
     turnSetup: ['TURN relay (optional)', 'TURN 中继（可选）'],
-    turnTip: ['Use temporary credentials. They are shared with the device you approve.', '请使用临时凭据。允许连接后，对方设备将收到这些凭据。'],
+    turnTip: ['Use temporary credentials. When you host, both devices use these credentials after you approve the connection.', '请使用临时凭据。你创建邀请并批准连接后，双方设备将共用这些凭据。'],
     badTurn: ['Use a turn: or turns: address.', '请使用 turn: 或 turns: 地址。'],
     turn: ['TURN URL', 'TURN 地址'],
     username: ['Username', '用户名'],
     credential: ['Temporary password', '临时密码'],
     apply: ['Apply', '应用'],
-    connect: ['Connect to a computer', '连接另一台电脑'],
+    connect: ['Remote desktop', '连接远程桌面'],
+    tagline: ['A shared workspace for you and your AI agent.', '和智能体一起，操作另一台电脑。'],
+    agent: ['Agent focus', '智能体专注'],
+    focusAgent: ['Hide extra controls and prioritize text. F6 restores the toolbar.', '精简工具栏并优先显示清晰文字，按 F6 恢复工具栏。'],
+    focused: ['Agent focus · F6 restores tools', '智能体专注 · F6 恢复工具栏'],
     invite: ['One-time invitation', '一次性邀请'],
     placeholder: ['Paste invitation link', '粘贴邀请链接'],
     inviteTip: [
-      'Ask the other person to create an invitation in LumaDesk. They decide what you can do.',
-      '请对方在 LumaDesk 创建邀请。连接后能否操作，由对方决定。'
+      'Use the link created on the computer you want to control.',
+      '请使用对方在 LumaDesk 创建的邀请链接。'
     ],
     invalid: ['This invitation is invalid or expired. Ask for a new link.', '邀请无效或已过期，请对方重新创建。'],
     via: ['Connect via ', '将通过以下服务器连接 '],
@@ -33,8 +50,8 @@
       '每次连接都需要你允许，对方才能看到屏幕。'
     ],
     host: ['Create invitation', '创建邀请'],
-    scope: ['Local network. To share over the internet, set up a server in Network.', '当前通过局域网共享。跨网络共享请先在「网络设置」中配置服务器。'],
-    custom: ['Hosting via ', '共享使用的服务器 '],
+    scope: ['Sharing on the local network. For internet pairing, open Network.', '当前使用局域网共享。可在「网络设置」中切换到公网配对。'],
+    hosted: ['Sharing via ', '共享使用的服务器 '],
     preparing: ['Creating invitation…', '正在创建邀请…'],
     preparingTip: ['Your screen is still private.', '你的屏幕尚未共享。'],
     inviting: ['Invitation ready', '邀请已就绪'],
@@ -123,7 +140,17 @@
 
   function updateScope() {
     $('network').toggleAttribute('data-custom', Boolean(network.server || network.turn))
-    $('scope').textContent = network.server ? t('custom') + network.server : t('scope')
+    $('scope').textContent = network.server ? t('hosted') + network.server : t('scope')
+  }
+
+  function showPairing() {
+    $('selfHosted').hidden = !$('custom').checked
+    $('server').disabled = !$('custom').checked
+    if ($('public').checked) {
+      $('networkTip').textContent = [publicServer, t('publicPrivacy'), t('publicTip'), t('stun')].join(' ')
+    } else {
+      $('networkTip').textContent = $('lan').checked ? t('lanTip') : t('customTip') + ' ' + t('stun')
+    }
   }
 
   function parseInvite() {
@@ -134,7 +161,12 @@
     }
     const invalid = Boolean(value && !parsed)
     $('invite').setAttribute('aria-invalid', String(invalid))
-    $('inviteTip').textContent = parsed ? t('via') + parsed.server : t(invalid ? 'invalid' : 'inviteTip')
+    if (parsed) {
+      const preview = [t('via') + parsed.server]
+      if (parsed.server === publicServer) preview.push(t('publicPrivacy'))
+      if (parsed.server.startsWith('wss:')) preview.push(t('stun'))
+      $('inviteTip').textContent = preview.join('\n')
+    } else $('inviteTip').textContent = t(invalid ? 'invalid' : 'inviteTip')
     $('join').disabled = !parsed
     return parsed ? value : ''
   }
@@ -153,7 +185,9 @@
   }
 
   function releaseFocus() {
-    if (state === 'viewing' && document.activeElement === video) $('mode').focus()
+    if (state !== 'viewing') return
+    focusAgent(false)
+    $('mode').focus()
   }
 
   function translate() {
@@ -161,7 +195,7 @@
     document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t) })
     $('language').lang = lang === 'zh' ? 'en' : 'zh-CN'
     $('invite').placeholder = t('placeholder')
-    for (const id of ['network', 'map', 'shortcuts', 'type', 'fullscreen', 'stop']) label(id, t(id))
+    for (const id of ['network', 'focusAgent', 'map', 'shortcuts', 'type', 'fullscreen', 'stop']) label(id, t(id))
     // Avoid a native tooltip covering remote pixels when a pointer rests on the video.
     video.setAttribute('aria-label', t('viewing'))
     const hint = t('toolbar') + 'F6' + (navigator.platform.startsWith('Mac') ? t('macKeys') : '')
@@ -214,6 +248,7 @@
     $('network').hidden = $('home').hidden = next !== 'home'
     $('session').hidden = viewing || next === 'home'
     $('viewer').hidden = !viewing
+    focusAgent(false)
     $('stats').textContent = ''
     if (viewing) $('stats').after($('notice'))
     else document.body.append($('notice'))
@@ -281,9 +316,16 @@
   }
   $('network').onclick = () => {
     for (const field of Object.keys(network)) $(field).value = network[field]
+    const choice = network.server === publicServer ? 'public' : network.server ? 'custom' : 'lan'
+    $(choice).checked = true
+    if (choice !== 'custom') $('server').value = ''
+    $('settings').querySelector('details').open = Boolean(network.turn)
     clearValidation()
+    showPairing()
     $('settings').showModal()
+    $('settings').querySelector('.fields').scrollTop = 0
   }
+  $('pairing').onchange = showPairing
   function clearValidation() {
     $('validation').textContent = ''
     for (const field of ['server', 'turn']) $(field).removeAttribute('aria-invalid')
@@ -297,17 +339,17 @@
   $('settings').oninput = clearValidation
   $('settings').querySelector('form').onsubmit = event => {
     event.preventDefault()
-    const server = $('server').value.trim()
+    let server = $('public').checked ? publicServer : ''
     const turn = $('turn').value.trim()
-    try {
-      if (server) window.Luma.endpoint(server)
-    } catch { return invalid('server', 'badServer') }
-    if ((turn || $('username').value || $('credential').value) && !/^turns?:[^/\s@]+$/.test(turn)) {
+    if ($('custom').checked) {
+      try { server = window.Luma.endpoint($('server').value.trim()) }
+      catch { return invalid('server', 'badServer') }
+      if (server === publicServer) return invalid('server', 'usePublic')
+    }
+    if ((turn || $('username').value || $('credential').value) && !/^turns?:[^/\s@]{1,256}$/.test(turn)) {
       return invalid('turn', 'badTurn')
     }
-    for (const field of Object.keys(network)) {
-      network[field] = field === 'credential' ? $(field).value : $(field).value.trim()
-    }
+    Object.assign(network, { server, turn, username: $('username').value.trim(), credential: $('credential').value })
     updateScope()
     $('settings').close()
   }
@@ -316,6 +358,20 @@
     button.onclick = () => button.closest('dialog').close()
   }
 
+  function focusAgent(enabled) {
+    $('viewer').classList.toggle('focused', enabled)
+    $('focusAgent').setAttribute('aria-pressed', String(enabled))
+    if (enabled && mode !== 'detail') {
+      mode = 'detail'
+      actions.mode(mode)
+      updateMode()
+    }
+    if (enabled) notice(t('focused'))
+  }
+  $('focusAgent').onclick = () => {
+    focusAgent(!$('viewer').classList.contains('focused'))
+    video.focus()
+  }
   $('mode').onclick = () => {
     mode = mode === 'detail' ? 'motion' : 'detail'
     actions.mode(mode)

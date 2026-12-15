@@ -22,6 +22,7 @@
       clearTimeout(s.timer)
       clearInterval(s.clock)
       s.ws?.close()
+      if (s.ordered?.readyState === 'open') s.ordered.send('bye')
       s.pc?.close()
       s.stream?.getTracks().forEach(t => t.stop())
     }
@@ -36,7 +37,7 @@
   function sendSignal(s, message) {
     s.out = s.out.then(async () => {
       const data = await s.cipher.pack(message)
-      if (s === session && !s.online) s.ws.send(data)
+      if (s === session && !s.online) s.ws.send(data, message.kind)
     }).catch(() => end(s, 'network'))
   }
   async function start(host, data) {
@@ -58,7 +59,7 @@
       s.server = host ? Luma.endpoint(data.server || await api.request('lan', room)) : parsed.server
       if (session !== s) return
       if (host && data.turn) s.turn = { urls: data.turn, username: data.username, credential: data.credential }
-      const ws = s.ws = new WebSocket(s.server + '/v1/' + (host ? 'host' : 'guest') + '/' + room)
+      const ws = s.ws = pairingSocket(s.server, room, host)
       ws.onclose = () => { if (!s.online) end(s, 'closed') }
       ws.onerror = () => { if (!s.online) end(s, 'network') }
       ws.onmessage = event => {
@@ -120,7 +121,7 @@
     s.control = control
     ui.set('connecting')
     try {
-      await api.request('approve', { control, lang: ui.lang })
+      s.privateIP = await api.request('approve', { control, lang: ui.lang })
       if (s !== session) return
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: { width: { ideal: 3840 }, height: { ideal: 2160 }, frameRate: { ideal: 60, max: 60 } },
@@ -134,11 +135,8 @@
       peer(s)
       const transceiver = s.pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] })
       s.sender = transceiver.sender
-      const codecs = RTCRtpSender.getCapabilities('video')?.codecs
-      if (codecs?.some(c => c.mimeType === 'video/H264')) {
-        const prefer = c => Number(c.mimeType === 'video/H264')
-        try { transceiver.setCodecPreferences([...codecs].sort((a, b) => prefer(b) - prefer(a))) } catch {}
-      }
+      await Quality.prefer(transceiver, track, s.mode)
+      if (s !== session) return
       await s.pc.setLocalDescription(await s.pc.createOffer())
       publish(s, 'offer')
     } catch { end(s, 'capture') }
@@ -155,8 +153,20 @@
     const pc = s.pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' })
     pc.onicecandidate = ({ candidate }) => {
       if (!candidate || s.online || session !== s) return
-      if (s.pendingIce) s.pendingIce.push(candidate.toJSON())
-      else sendSignal(s, { kind: 'ice', candidate: candidate.toJSON() })
+      const forward = value => {
+        if (s.pendingIce) s.pendingIce.push(value)
+        else sendSignal(s, { kind: 'ice', candidate: value })
+      }
+      const record = candidate.toJSON()
+      forward(record)
+      if (s.host && s.privateIP && candidate.type === 'host' && candidate.protocol === 'udp' &&
+          candidate.address?.endsWith('.local')) {
+        const parts = record.candidate.split(' ')
+        if (parts[4] === candidate.address) {
+          parts[4] = s.privateIP
+          forward({ ...record, candidate: parts.join(' ') })
+        }
+      }
     }
     pc.onconnectionstatechange = () => {
       if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) end(s, 'closed')
@@ -176,6 +186,8 @@
     ordered.onopen = () => {
       if (s !== session) return
       s.online = true
+      s.secret = null
+      s.turn = null
       s.last = performance.now()
       clearTimeout(s.timer)
       // Do not depend on either WebSocket after both peers confirm readiness.
@@ -188,7 +200,11 @@
         if (performance.now() - s.last > 10000) return end(s, 'timeout')
         if (ordered.readyState !== 'open') return end(s, 'closed')
         ordered.send('ping')
-        if (s.host) api.post('heartbeat')
+        if (s.host) {
+          if (performance.now() - s.last > 3200) api.post('input', { type: 'release' })
+          api.post('heartbeat')
+          tune(s)
+        }
         else stats(s).catch(() => {})
       }, 1500)
     }
@@ -198,8 +214,9 @@
   }
   function receive(s, data, lossy) {
     if (s !== session || !s.online) return
-    if (data === 'online' && !lossy) { s.ws.close(); return }
+    if (data === 'online' && !lossy) { s.ws.close(); if (s.host) api.post('paired'); return }
     if (data === 'ping' && !lossy) { s.last = performance.now(); return }
+    if (data === 'bye' && !lossy) return end(s, 'closed')
     if (!s.host || typeof data !== 'string' || data.length > 32768) return end(s, 'verify')
     try {
       const event = JSON.parse(data)
@@ -210,17 +227,8 @@
       if (s.control && s.gate(event, lossy)) api.post('input', event)
     } catch { end(s, 'verify') }
   }
-  async function tune(s) {
-    const motion = s.mode === 'motion'
-    const sender = s.sender
-    sender.track.contentHint = s.mode
-    try {
-      const params = sender.getParameters()
-      if (!params.encodings?.length) return
-      params.degradationPreference = motion ? 'maintain-framerate' : 'maintain-resolution'
-      Object.assign(params.encodings[0], { maxBitrate: motion ? 16000000 : 12000000, maxFramerate: motion ? 60 : 30 })
-      await sender.setParameters(params)
-    } catch { /* Use negotiated WebRTC defaults when the encoder rejects hints. */ }
+  function tune(s) {
+    Quality.tune(s.sender, s.pc, s.mode, s.quality ||= {})
   }
   async function stats(s) {
     const report = await s.pc.getStats()

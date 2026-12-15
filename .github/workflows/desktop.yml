@@ -1,7 +1,7 @@
 name: Desktop verification
 on:
   push:
-    branches: [main]
+    tags: ['v*-preview.*']
   pull_request:
   workflow_dispatch:
 
@@ -47,3 +47,25 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+  preview:
+    name: Stage a verified Windows preview
+    if: startsWith(github.ref, 'refs/tags/v') && github.event.repository.private
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LumaDesk-windows-x64
+      - name: Verify bytes before staging the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum --check SHA256SUMS
+          mv SHA256SUMS SHA256SUMS-Windows.txt
+          gh release create "$GITHUB_REF_NAME" --draft --prerelease --verify-tag \
+            --title "LumaDesk $GITHUB_REF_NAME" --notes "Supervised preview · 双机验收预览" \
+            LumaDesk-Setup-x64.exe SHA256SUMS-Windows.txt

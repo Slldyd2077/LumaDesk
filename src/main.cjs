@@ -57,6 +57,7 @@ function stop(notify = true) {
     if (old.bar && !old.bar.isDestroyed()) old.bar.destroy()
   }
   if (win && !win.isDestroyed()) {
+    if (old && win.isMinimized()) win.restore()
     if (win.isFullScreen()) win.setFullScreen(false)
     if (notify) win.webContents.send('end')
   }
@@ -70,7 +71,7 @@ function pin(s, lang) {
     webPreferences: { ...preferences, preload: join(__dirname, 'stop.cjs') }
   })
   s.bar = bar
-  bar.setContentProtection(true)
+  // Keep the stop strip in the shared picture so its hit area is never invisible.
   bar.setAlwaysOnTop(true, 'screen-saver')
   if (mac) bar.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   bar.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -98,25 +99,38 @@ async function approve(control, lang) {
     }
     s.watchdog = setInterval(() => {
       const now = Date.now()
-      if (now - s.started > 4 * 3600000 || (s.input && now - s.last > 1800000) ||
-          now - s.beat > 30000) stop()
+      if (now - s.beat > 30000) {
+        stop(false)
+        if (!win.isDestroyed()) win.destroy()
+        return
+      }
+      if (now - s.started > 4 * 3600000 || (s.input && now - s.last > 1800000)) stop()
     }, 2000)
     if (!rehearsal) await pin(s, lang)
     if (active !== s) throw Error('Ended')
     s.capture = true
+    // Disclose a single private route only to the approved guest, inside
+    // authenticated signaling. Local DNS discovery may be unavailable.
+    return privateAddress()
   } catch (error) {
     if (active === s) stop(false)
     throw error
   }
 }
 function protectCapture() {
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(_wc === win.webContents && permission === 'display-capture' && !!active)
+  // Electron 45.7 distinguishes display-capture from camera and microphone.
+  // Never grant general media access or persist a permission across requests.
+  session.defaultSession.setPermissionCheckHandler(() => false)
+  session.defaultSession.setPermissionRequestHandler((sender, permission, callback, details) => {
+    callback(sender === win.webContents && permission === 'display-capture' && !!active?.capture &&
+      details.isMainFrame && details.requestingUrl === pathToFileURL(html).href)
   })
   session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
     const s = active
     if (!s?.capture || request.frame !== win.webContents.mainFrame || request.audioRequested) return callback({})
     s.capture = false
+    // Rehearsals can capture only the synthetic local test page itself.
+    if (rehearsal) return callback({ video: request.frame })
     try {
       const list = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
       const source = list.find(item => item.display_id === String(s.display.id)) ||
@@ -128,16 +142,21 @@ function protectCapture() {
 async function lan(room) {
   if (active || localServer || !/^[a-f0-9]{64}$/.test(room)) throw Error('Room')
   const id = ++generation
-  const addresses = Object.values(networkInterfaces()).flat()
-    .filter(n => n.family === 'IPv4' && !n.internal).map(n => n.address)
-  const host = rehearsal ? '127.0.0.1' : addresses.find(ip => {
-    try { return !!protocol.endpoint('ws://' + ip) } catch { return false }
-  })
+  const host = rehearsal ? '127.0.0.1' : privateAddress()
   if (!host) throw Error('LAN')
   const service = await listen({ host, onlyRoom: room, capacity: 1 })
   if (id !== generation) { service.close(); throw Error('Cancelled') }
   localServer = service
   return service.address
+}
+function privateAddress() {
+  const adapters = Object.entries(networkInterfaces())
+  const virtual = name => Number(/^(utun|docker|veth|bridge|vEthernet|vmnet|awdl|llw|tailscale)/i.test(name))
+  const addresses = adapters.sort(([a], [b]) => virtual(a) - virtual(b)).flatMap(([, list]) => list)
+    .filter(n => n.family === 'IPv4' && !n.internal).map(n => n.address)
+  return addresses.find(ip => {
+    try { return !!protocol.endpoint('ws://' + ip) } catch { return false }
+  })
 }
 function boot() {
   win = new BrowserWindow({
@@ -185,6 +204,7 @@ function boot() {
     if (action === 'stop' && active?.bar?.webContents === event.sender) return stop()
     if (!trust(event)) return
     if (action === 'disarm') stop(false)
+    if (action === 'paired' && active) { localServer?.close(); localServer = null }
     if (action === 'keyboard') keyboard = data === true
     if (action === 'heartbeat' && active) active.beat = Date.now()
     if (action === 'online' && !rehearsal && active?.bar) win.minimize()
@@ -194,6 +214,7 @@ function boot() {
     screen.on(name, () => { if (active) stop() })
   }
   for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => stop())
+  wc.on('unresponsive', () => { if (active) { stop(false); win.destroy() } })
   wc.on('render-process-gone', () => { stop(false); app.quit() })
   wc.on('did-start-navigation', () => stop(false))
   wc.on('did-finish-load', () => {

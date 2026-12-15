@@ -1,0 +1,55 @@
+<svg width="440" height="232" viewBox="0 0 440 232" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ice" x1="0" x2=".95" y2=".8">
+      <stop stop-color="white"/><stop offset=".6" stop-color="#eefcff"/><stop offset=".96" stop-color="#a5c5ff"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <linearGradient id="slab" x2=".9" y2=".6">
+      <stop stop-color="#809cff"/><stop offset=".35" stop-color="#d7faff"/><stop offset=".8" stop-color="#5f86f8"/><stop offset="1" stop-color="#94e9ff"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" x2="1" y1=".55" y2=".3">
+      <stop stop-color="#5364ed" stop-opacity="0"/><stop offset=".55" stop-color="#bffcff"/><stop offset="1" stop-color="#c1acff" stop-opacity=".1"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#a3d1ff" stop-opacity=".3"/><stop offset=".4" stop-color="#273fbb" stop-opacity=".3"/><stop offset="1" stop-color="#5687ed" stop-opacity=".08"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#82f4ff" stop-opacity=".9"/><stop offset=".36" stop-color="#419bff" stop-opacity=".58"/><stop offset="1" stop-color="#2247f5" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse">
+      <circle cx="7" cy="7" r=".75" fill="#c0e5ff" opacity=".24"/>
+    </pattern>
+    <filter id="glow" x="-.7" y="-.7" width="2.4" height="2.4"><feGaussianBlur stdDeviation="5"/></filter>
+    <path id="body" d="M-46 -70Q-62 -84 -62 -62V32Q-62 55 -38 55H74Q95 55 78 37Z"/>
+    <path id="spark" d="M0 -26 C3 -7 6 -4 23 0 C6 4 3 7 0 26 C-3 7 -6 4 -23 0 C-6 -4 -3 -7 0 -26" />
+  </defs>
+  <rect x="32" y="16" width="376" height="210" fill="url(#dots)"/>
+  <ellipse cx="208" cy="117" rx="193" ry="113" fill="url(#aura)" transform="rotate(-18 208 117)"/>
+  <g fill="none" stroke="url(#beam)">
+    <ellipse cx="218" cy="129" rx="220" ry="56" stroke-opacity=".6" transform="rotate(-22 218 129)"/>
+    <ellipse cx="225" cy="125" rx="191" ry="58" stroke-opacity=".4" transform="rotate(17 225 125)"/>
+  </g>
+  <g transform="translate(216 132) rotate(-14)">
+    <g stroke="url(#slab)" fill="url(#glass)">
+      <rect x="-103" y="-65" width="214" height="119" rx="18" opacity=".5" transform="translate(11 11)"/>
+      <rect x="-103" y="-65" width="214" height="119" rx="18" stroke-width="1.4"/>
+      <path d="M-102 -41H110" opacity=".4"/>
+    </g>
+    <path d="M-87 -52h1m7 0h1m7 0h1" fill="none" stroke="#d9eaff" stroke-width="3" stroke-linecap="round"/>
+    <g transform="translate(-8 -4) scale(.92)">
+      <use href="#body" fill="#07135a" opacity=".5" filter="url(#glow)" transform="translate(0 18)"/>
+      <use href="#body" fill="url(#slab)" transform="translate(0 8)"/>
+      <use href="#body" fill="url(#ice)" stroke="white" stroke-width="1.5"/>
+      <path d="M-29 -3V19 M4 -3V19" fill="none" stroke="#20388c" stroke-linecap="round" stroke-width="14"/>
+      <path d="M-28 -4V3 M5 -4V3" stroke-linecap="round" stroke="#4166dc" stroke-width="9" opacity=".6"/>
+    </g>
+  </g>
+  <g transform="translate(263 56)">
+    <use href="#spark" fill="#7dedff" filter="url(#glow)" transform="scale(1.12)"/>
+    <use href="#spark" fill="#e5ffff"/>
+    <use href="#spark" fill="#cfd4ff" transform="translate(26 12) scale(.35)"/>
+  </g>
+  <path d="M-22 208C25 206 152 177 235 149C324 119 391 74 447 24" fill="none" stroke="url(#beam)" stroke-width="1.5"/>
+  <circle cx="330" cy="108" r="4" fill="#e4fcff"/>
+  <circle cx="330" cy="108" r="10" fill="#98edff" filter="url(#glow)"/>
+  <use href="#spark" fill="#adcdff" transform="translate(99 111) scale(.42)"/>
+</svg>

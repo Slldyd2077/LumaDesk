@@ -166,6 +166,44 @@ dialog input { padding: 9px 12px; }
 #settings .fields { overflow-y: auto; padding: 4px; margin: -4px; }
 #settings .choices { position: static; padding-bottom: 0; margin-bottom: 0; }
 #settings .choices button { min-height: 44px; }
+#pairing { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+#pairing legend { padding: 0; margin-bottom: 8px; font-size: 14px; }
+#pairing > div {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1.1fr;
+  padding: 4px;
+  background: var(--fill);
+  border-radius: 13px;
+}
+#pairing label { position: relative; display: flex; margin: 0; cursor: pointer; }
+#pairing input {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+#pairing span {
+  flex: 1;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border-radius: var(--corner);
+}
+#pairing input:hover + span { background: var(--fill); }
+#pairing input:checked + span { background: var(--sheet); box-shadow: 0 1px 4px #12234224; color: var(--focus); }
+#pairing input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: -1px; }
+@media (forced-colors: active) {
+  #pairing input:checked + span { border: 2px solid Highlight; }
+}
+@media (max-width: 415px) {
+  #pairing label { font-size: 13px; }
+  #pairing:lang(en) > div { grid-template-columns: .7fr 1.35fr 1.15fr; }
+  #pairing:lang(zh) > div { grid-template-columns: .9fr 1.65fr .8fr; }
+}
 .account { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0 12px; }
 dialog [role="alert"] { color: var(--danger); margin-top: 12px; }
 summary { font-size: 14px; padding: 10px 0; margin-top: 12px; }
@@ -230,3 +268,76 @@ textarea { resize: vertical; max-height: 50dvh; }
 @media (forced-colors: active) { button { border: 1px solid ButtonText; } button:disabled { color: GrayText; } }
 #invite[aria-invalid="true"] { border-color: var(--danger); }
 #invite[aria-invalid="true"] ~ #inviteTip { color: var(--danger); }
+
+/* The focus view keeps the video rectangle fixed across tool changes. */
+.focused .bar :is(#map, #mode, #shortcuts) { display: none; }
+.focused #focusAgent { color: var(--focus); background: var(--tint); }
+#desk {
+  background: radial-gradient(ellipse at 52% 53%, #657ee00c, transparent 69%);
+}
+#home { width: min(100%, 870px); }
+#home .sheet {
+  border-radius: 25px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #8394c01c, 0 30px 80px -34px #16285748, 0 3px 12px #05122d06;
+}
+#connect { padding: clamp(30px, 4.7vw, 50px); }
+.eyebrow {
+  display:flex; align-items:center; gap:7px; text-transform:uppercase;
+  font: 630 11px/1.5 system-ui; color:var(--focus); letter-spacing:.17em; margin-bottom:12px;
+}
+.eyebrow svg { width:20px; height:20px; }
+#connect h2 { font-size:clamp(25px, 3.25vw, 34px); letter-spacing:-.045em; }
+#connect h2:lang(zh) { letter-spacing:-.025em; }
+.tagline { margin-top:8px; font-size:15px; text-wrap:balance; }
+#connect label { margin-top:30px; }
+.invite-field { position:relative; }
+.invite-field svg { position:absolute; left:15px; top:50%; transform:translateY(-50%); color:var(--muted); }
+#invite { padding-left:43px; height:48px; border-radius:12px; }
+#inviteTip { margin-top:14px; min-height:1.6em; font-size:13px; white-space:pre-line; }
+.invite-field:has([aria-invalid="true"]) ~ #inviteTip { color:var(--danger); }
+#join { height:46px; border-radius:12px; }
+#join:disabled { background:color-mix(in srgb, var(--primary) 84%, var(--sheet)); opacity:.68; }
+.local {
+  border-radius:0;
+  padding: 12px 30px 38px;
+  color:#fff;
+  background:
+    radial-gradient(100% 62% at 88% 4%,#5973f9a1,transparent 90%),
+    radial-gradient(90% 70% at 14% 32%,#136ebb85,transparent 84%),
+    linear-gradient(150deg,#1f3281,#131d60 54%,#0f1842);
+}
+.art { width:calc(100% + 60px); max-width:440px; margin:0 -30px 8px; pointer-events:none; user-select:none; }
+.local h2 { font-size:23px; letter-spacing:-.025em; }
+.local p { color:#c8d8ff; max-width:30ch; margin:8px 0 23px; }
+#host { color:white; background:#ffffff12; box-shadow:inset 0 0 0 1px #cddfff54; border-radius:12px; }
+#host:enabled:hover { background:#ffffff24; }
+#host:focus-visible { outline-color:#b5e1ff; }
+#top .identity { letter-spacing:-.04em; font-weight:680; }
+button:enabled:active { transform:scale(.985); transition-duration:0s; }
+@media (max-width: 1010px) {
+  .wide { display:none; }
+  #mode { min-width:0; }
+}
+@media (max-width: 680px) {
+  .art { width:min(240px,100%); margin:-8px 0 0; }
+  #connect, .local { padding:24px; }
+  #connect label { margin-top:18px; }
+  .local { padding-top:8px; }
+  .local h2 { font-size:20px; }
+  .local p { margin-bottom:16px; }
+  .eyebrow { margin-bottom:6px; }
+  #viewer .bar .tools button { padding:0 5px; min-width:38px; flex-shrink:1; }
+}
+@media (max-width: 370px) {
+  #connect, .local { padding:18px; }
+  .art { width:176px; }
+  #viewer .bar .tools { justify-content:space-between; }
+}
+@media (prefers-reduced-motion: reduce) { button:enabled:active { transform:none; } }
+@media (min-width: 681px) and (max-height: 645px) {
+  #desk { padding-block: 8px 26px; }
+  #connect { padding-block: 28px; }
+  .local { padding-block: 6px 28px; }
+  .art { max-width: 360px; }
+}

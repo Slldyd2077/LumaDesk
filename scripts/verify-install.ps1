@@ -7,7 +7,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or (Test-Path $target) -or (Test-Path $proto
   throw 'Use a clean, isolated Windows runner for this installation test.'
 }
 $hash = (Get-FileHash -Algorithm SHA256 $installer).Hash.ToLowerInvariant()
-"$hash  LumaDesk-Setup-x64.exe" | Set-Content dist/SHA256SUMS -Encoding ascii
+[IO.File]::WriteAllText("$PWD/dist/SHA256SUMS", "$hash  LumaDesk-Setup-x64.exe`n", [Text.Encoding]::ASCII)
 Write-Host "Installer SHA256 $hash"
 function Invoke-Installer([string]$Path) {
   $result = Start-Process -Wait -PassThru -FilePath $Path -ArgumentList '/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES','/SP-'
