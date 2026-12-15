@@ -173,11 +173,12 @@ async function pair(a,b,opts={}){
   return (await b.snap()).rows.find(r=>r.original===a.id).id
 }
 async function dump(items){
-  for(const {id,page,errors} of items) {
+  for(const {id,page,errors,app} of items) {
     const summary=await page.evaluate(()=>({state:document.body.dataset.state,dialogs:Array.from(document.querySelectorAll('dialog[open]'),d=>d.id),
       visible:['pairError','pairNotice','libraryState','notice','guide','deviceInfoNote'].map(name=>[name,document.getElementById(name)?.textContent?.slice(0,90)]),
       rows:Array.from(document.querySelectorAll('.deviceRow'),r=>r.dataset.status),feed:document.getElementById('viewer').dataset.feed})).catch(()=>null)
-    console.error(id,summary,errors)
+    const stage=await app.evaluate(()=>globalThis.labTestError||'none').catch(()=>'ended')
+    console.error(id,summary,errors,stage)
   }
 }
 async function main(){

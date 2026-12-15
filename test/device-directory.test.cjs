@@ -267,3 +267,17 @@ test('two isolated profiles under the same OS login have distinct credential nam
   x.pause(guest,true)
   assert.equal(y.record(host).paused,false)
 })
+
+test('losing the last two signaling acknowledgements does not grant access or strand the pairing',async t=>{
+  const h=harness();t.after(h.close)
+  const a=await h.boot('a'),b=await h.boot('b')
+  const [left,right]=exchange(a,b)
+  const one=await a.commit(left,()=>true,true)
+  assert.equal(a.list()[0].status,'syncing')
+  const two=await b.commit(right,()=>true,true)
+  assert.throws(()=>b.connect(two,'ui'),/consent/)
+  assert.throws(()=>b.acknowledge(two,b.receipt(two)),/identity/)
+  await until(()=>!a.record(one).awaiting && !b.record(two).awaiting)
+  await until(()=>b.list()[0].canConnect)
+  assert.equal(h.started.length,0)
+})

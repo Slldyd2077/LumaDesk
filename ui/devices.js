@@ -164,7 +164,7 @@ function createDeviceUI(ui,api,actions) {
       el.dataset.status=r.status
       el.dataset.online=String(r.online && !r.revoked)
       const unique=identity(r)
-      const allowed=r.revoked?t('none'):r.remote?scope(r.remote):t('incoming')
+      const allowed=r.revoked?t('none'):r.awaiting?t('syncHelp'):r.remote?scope(r.remote):t('incoming')
       const count=r.remote?.screens.length||0
       const displays=ui.lang==='zh'?count+' 块屏幕':count+(count===1?' display':' displays')
       update(title,r.name)
@@ -206,6 +206,7 @@ function createDeviceUI(ui,api,actions) {
       reorder();names();showHome()
     }else if(old.name!==row.name)filter()
     renderStatus()
+    if(context?.saved===id && row && !row.awaiting && !row.revoked)finish(context)
   }
   async function load(){
     const snapshot=await call('list')
@@ -501,13 +502,23 @@ function createDeviceUI(ui,api,actions) {
       const result=await call('commit')
       if(c!==context)return
       c.saved=result.id
-      await post(c.s,'saved')
+      await post(c.s,'saved',result.receipt)
+      if(c!==context)return
+      if(c.peerSaved)await call('acknowledge',{id:c.saved,receipt:c.peerSaved})
+      if(c!==context)return
+      // A final one-use signaling record may be lost on socket shutdown.
+      // The directory can recover the same signed receipt over presence.
+      c.timeout=setTimeout(()=>{
+        if(c!==context)return
+        actions.end(c.s)
+        ui.notice(t('syncHelp'))
+      },11000)
       update($('pairNotice'),t('confirmed'))
       finish(c)
     } catch(e){c.s.committing=false;abortError(c.s,e)}
   }
   function finish(c){
-    if(c!==context||!c.saved||!c.peerSaved)return
+    if(c!==context||!c.saved||!model.has(c.saved)||model.get(c.saved).awaiting||model.get(c.saved).revoked)return
     actions.end(c.s)
     ui.notice(t('success'))
   }
@@ -543,12 +554,14 @@ function createDeviceUI(ui,api,actions) {
         c.accepted=true
         await commit(c)
       }else if(msg.step==='saved' && c.proof && c.accepted){
-        c.peerSaved=true
+        c.peerSaved=msg.data
+        if(c.saved)await call('acknowledge',{id:c.saved,receipt:msg.data})
         finish(c)
       }else throw Error('invalid')
     }catch(e){abortError(s,e)}
   }
   function cancelPair(){
+    clearTimeout(context?.timeout)
     context=null
     $('pairCompare').disabled=false
     $('pairFolderPath').textContent=''

@@ -26,7 +26,28 @@ if(process.env.LUMA_TEST_OS_VAULT!=='1'){
     protect:async s=>C.seal(key,'temporary-profile',s),
     recover:async b=>C.open(key,'temporary-profile',b)
   })
-}else assert.ok(process.env.GITHUB_ACTIONS==='true' && process.env.RUNNER_ENVIRONMENT==='github-hosted')
+}else {
+  assert.ok(process.env.GITHUB_ACTIONS==='true' && process.env.RUNNER_ENVIRONMENT==='github-hosted')
+  const system=store.systemVault
+  store.systemVault=safeStorage=>{
+    const vault=system(safeStorage)
+    for(const op of ['protect','recover']){
+      const run=vault[op]
+      vault[op]=async(...args)=>{
+        try{return await run(...args)}
+        catch(e){globalThis.labTestError=op+' '+e.name;throw e}
+      }
+    }
+    for(const op of ['set','read','remove']){
+      const run=vault.grants[op]
+      vault.grants[op]=(...args)=>{
+        try{return run(...args)}
+        catch(e){globalThis.labTestError='grant '+op+' '+e.name;throw e}
+      }
+    }
+    return vault
+  }
+}
 const network=require(join(root,'devices/transport.cjs'))
 const open=network.open
 const port=Number(process.env.LUMA_LAB_PORT)

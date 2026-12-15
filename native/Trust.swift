@@ -10,7 +10,7 @@ private func handle(_ line: String) -> String {
     guard f.count == 3, f[1].range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil else { return "error" }
     let item: [String:Any] = [
         kSecClass as String:kSecClassGenericPassword, kSecAttrService as String:service,
-        kSecAttrAccount as String:f[1], kSecAttrSynchronizable as String:false
+        kSecAttrAccount as String:f[1]
     ]
     switch f[0] {
     case "get":

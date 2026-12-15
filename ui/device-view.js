@@ -52,6 +52,8 @@ const DeviceView=(()=>{
     checkCode:['Comparison code','配对核对码'],waitScope:['Waiting for the other owner to choose permissions…','等待对方选择授权范围…'],
     waitProof:['Waiting for the other owner to confirm…','等待对方机主确认…'],saving:['Saving device…','正在保存设备…'],
     success:['Paired. Select Connect to start a session.','已配对。点击“连接”才会开始会话。'],
+    syncing:['Awaiting peer','等待对端确认'],
+    syncHelp:['Saved locally. Waiting for the other computer to confirm its save. Access stays blocked.','已保存本机记录，等待对端确认保存。确认前不能连接。'],
     confirmed:['Device saved. Waiting for the other computer.','设备记录已保存，正在等待对端。'],
     canceled:['Canceled. No new access granted.','已取消，没有新增访问权限。'],
     lan:['Local network only','仅局域网'],public:['Signaling can see IPs, anonymous IDs and timing. STUN is used for calls.','信令服务可见 IP、匿名编号与连接时间。会话使用 STUN。'],

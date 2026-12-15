@@ -157,9 +157,10 @@ class DesktopDevices {
       const folder=await restoreFolder(p.folder,p.mine.scope)
       await folder.close()
     }
-    const id=await this.directory.commit(p,()=>p===this.pair && this.idle())
+    const id=await this.directory.commit(p,()=>p===this.pair && this.idle(),true)
+    const receipt=this.directory.receipt(id)
     this.abort()
-    return {id}
+    return {id,receipt}
   }
   async activate({id,lang}){
     const d=this.directory
@@ -214,6 +215,7 @@ class DesktopDevices {
       case 'approve':return this.approve(data)
       case 'accept':this.current().accept(data);return true
       case 'commit':return this.commit()
+      case 'acknowledge':this.directory.acknowledge(data.id,data.receipt);return true
       case 'connect':return this.connect(data.id,'ui')
       case 'cancel':{
         const r=d.record(data.id)

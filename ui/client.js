@@ -238,7 +238,7 @@
     s.out = s.out.then(async () => {
       const data = await s.cipher.pack(message)
       if (s === session && !s.online) s.ws.send(data, message.kind==='device' ? (s.host?'offer':'answer') : message.kind)
-    }).catch(() => end(s, 'network'))
+    }).catch(() => { if(!s.committing || message.step!=='saved')end(s,'network') })
     return s.out
   }
   async function start(host, data, task = '', returning, trusted) {
@@ -276,7 +276,7 @@
         // A live data channel can beat the signaling socket on the other end.
         if (!s.committing && !s.online && !s.pc?.remoteDescription) end(s, s.nonce && !s.approved ? 'withdrawn' : 'network')
       }
-      ws.onerror = () => { if (!s.online) end(s, 'network') }
+      ws.onerror = () => { if (!s.online && !s.committing) end(s,'network') }
       ws.onmessage = event => {
         s.inbox = s.inbox.then(async () => {
           if (s !== session || s.online) return

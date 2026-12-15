@@ -53,6 +53,7 @@ class Directory {
   }
   hostState(row){
     if(row.paused || this.failed)return 'paused'
+    if(row.awaiting)return 'busy'
     if(this.sessions.has(row.id))return 'busy'
     return this.status(row)
   }
@@ -70,7 +71,7 @@ class Directory {
     const {phase='unknown',detail=null,last:seen}=this.bus?.state(r.grantId)||{}
     const here=this.hostState(r)
     const online=!!instance?.active || (phase==='online' && detail!=='asleep')
-    const status=r.revoked?'revoked':r.paused||this.failed?'paused':
+    const status=r.revoked?'revoked':r.paused||this.failed?'paused':r.awaiting?'syncing':
       instance?.active && visible?'connected':instance && !visible?'busy':instance||dial?'connecting':
       phase==='online'?(detail==='available'?'online':detail):phase
     const access=peer.scope
@@ -79,15 +80,16 @@ class Directory {
       fingerprint:C.fingerprint(peer.sign),pairedAt:r.pairedAt,lastConnected:r.lastConnected,
       lastOnline:last(r.lastOnline,seen),order:r.order,pinned:r.pinned,quality:r.quality,lastScreen:r.lastScreen,
       local:agent?null:self.scope,remote:access,server:peer.server,online,status,here,
-      paused:r.paused,revoked:r.revoked,canConnect:!this.failed && !!access && status==='online',
+      awaiting:!!r.awaiting,paused:r.paused,revoked:r.revoked,canConnect:!this.failed && !!access && status==='online',
       error:this.failures.get(r.id)||'',hosting:!!instance?.host,origin:visible?instance?.origin:null,
       session:visible && instance?.active?instance.id:null}
   }
   list(agent=false){
     return [...this.rows.values()].map(r=>this.snapshot(r,agent)).filter(Boolean)
   }
-  async commit(pair,guard){
+  async commit(pair,guard,awaitReceipt=false){
     const row=pair.record()
+    row.awaiting=awaitReceipt
     check(!this.failed && guard(),'expired')
     check(!this.rows.has(row.id)||this.rows.get(row.id).revoked,'duplicate')
     await this.store.adopt(pair.identity)
@@ -106,6 +108,20 @@ class Directory {
     pair.closed=true
     this.changed(row.id)
     return row.id
+  }
+  receipt(id){
+    const r=this.record(id)
+    check(!r.revoked,'revoked')
+    return {grant:r.grantId,proof:C.signature(this.store.keys(r).call,'stored',r.grantId)}
+  }
+  acknowledge(id,receipt){
+    const r=this.record(id)
+    check(!r.revoked && receipt.grant===r.grantId,'expired')
+    C.verifyProof(G.remote(r).call,'stored',r.grantId,receipt.proof)
+    if(r.awaiting){
+      this.update(r,{awaiting:false})
+      this.bus.announce(r.grantId)
+    }
   }
   update(r,fields){
     check(this.rows.get(r.id)===r,'revoked')
@@ -198,6 +214,15 @@ class Directory {
       return
     }
     if(row.revoked||this.rows.get(row.id)!==row||this.failed)return
+    if(m.k==='saved-query'){
+      this.bus.send(grant,{k:'saved',...this.receipt(row.id)})
+      return
+    }
+    if(m.k==='saved'){
+      if(row.awaiting)this.acknowledge(row.id,m)
+      return
+    }
+    if(row.awaiting)return
     const identity=this.store.keys(row)
     let p=this.pending.get(row.id)
     const reply=(hash,why)=>this.bus.send(grant,{k:'refused',hash,why})
@@ -249,6 +274,7 @@ class Directory {
     const r=this.record(id)
     check(!this.failed && !this.closed,'storage')
     G.permission(r,origin,false)
+    check(!r.awaiting,'consent')
     const existing=this.sessions.get(id)
     if(existing){
       check(!existing.host && existing.origin===origin && existing.active,'busy')
@@ -339,6 +365,11 @@ class Directory {
         p.retry=now+1900
         this.bus.send(p.row.grantId,p.packet)
       }
+    }
+    if(!this.receiptAt || now>=this.receiptAt) {
+      this.receiptAt=now+2000
+      for(const r of this.rows.values())if(r.awaiting && !r.revoked && !r.paused && this.bus.connected(r.grantId))
+        this.bus.send(r.grantId,{k:'saved-query'})
     }
     if(now>=this.flushAt){
       this.flushAt=now+300000
