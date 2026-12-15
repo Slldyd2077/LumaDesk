@@ -1,0 +1,35 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { readFileSync, existsSync } = require('node:fs')
+const path = require('node:path')
+const manifest = require('../install.json')
+const top = path.resolve(__dirname, '..')
+const read = name => readFileSync(path.join(top,name),'utf8')
+
+test('English and Chinese install instructions link to the pinned release and agent setup comes first', () => {
+  assert.equal(manifest.repository, 'Slldyd2077/LumaDesk')
+  assert.equal(manifest.schemaVersion, 1)
+  assert.ok(manifest.release.startsWith('v' + manifest.version + '-preview.'))
+  assert.ok(existsSync(path.join(top,'AGENTS.md')))
+  for (const name of ['README.md','README.zh-CN.md']) {
+    const doc = read(name)
+    assert.ok(doc.indexOf('AGENTS.md') >= 0 && doc.indexOf('AGENTS.md') < doc.indexOf('hero.svg'))
+    assert.equal(doc.match(/\x60\x60\x60text\n([^]*?)\n\x60\x60\x60/)[1].includes(manifest.repository), true)
+    for (const item of Object.values(manifest.platforms)) {
+      assert.ok(doc.includes('https://github.com/' + manifest.repository + '/releases/download/' + manifest.release + '/' + item.file))
+      assert.ok(existsSync(path.join(top,item.installer)))
+      assert.ok(item.size > 0 && Number.isSafeInteger(item.size))
+      assert.match(item.sha256,/^[a-f0-9]{64}$/)
+    }
+  }
+})
+test('local links and artwork in both languages resolve from the document', () => {
+  for (const name of ['AGENTS.md','SECURITY.md','README.md','README.zh-CN.md','CONTRIBUTING.md',
+    'docs/latency.md','docs/latency.zh-CN.md','docs/comparison.md','docs/comparison.zh-CN.md','docs/pairing.md','docs/pairing.zh-CN.md']) {
+    for (const [,raw] of read(name).matchAll(/(?:\]\(|(?:href|src)=")([^")#\s]+)/g)) {
+      if (/^https:\/\//.test(raw)) continue
+      assert.ok(existsSync(path.resolve(top,path.dirname(name),raw)),name + ' → ' + raw)
+    }
+  }
+})

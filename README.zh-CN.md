@@ -25,11 +25,11 @@ github.com/Slldyd2077/LumaDesk
 ### 自己下载
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.1-preview.1/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" width="236" alt="Windows x64 · EXE"></a>
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.1-preview.1/LumaDesk-macOS-arm64-0.1.1.zip"><img src="docs/brand/macos.svg" width="236" alt="macOS · Apple silicon · ZIP"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.2-preview.2/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" width="236" alt="Windows x64 · EXE"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.2-preview.2/LumaDesk-macOS-arm64-0.1.2.zip"><img src="docs/brand/macos.svg" width="236" alt="macOS · Apple silicon · ZIP"></a>
 </p>
 
-**[预览版 0.1.1](https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.1.1-preview.1)** · 下载私有预览版需要 GitHub 仓库访问权。使用应用无需注册账号。Windows 包尚未签名，Mac 版仅有临时签名，未经 Apple 公证。
+**[预览版 0.1.2](https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.1.2-preview.2)** · 下载私有预览版需要 GitHub 仓库访问权。使用应用无需注册账号。Windows 包尚未签名，Mac 版仅有临时签名，未经 Apple 公证。
 
 <details>
 <summary><b>在仓库根目录一条命令安装，或使用已下载的文件</b></summary>
@@ -63,11 +63,13 @@ bash scripts/install.sh
 > [!TIP]
 > 被控端随时可以在浮动提示条上点「断开」。Windows 快捷键是 **Ctrl + Alt + Shift + D**，Mac 是 **⌘ + ⌥ + ⇧ + D**。想换个方向操作，断开后从另一台电脑创建邀请即可。
 
+[本机延迟实测与复现方法](docs/latency.zh-CN.md) · [配对与隐私](docs/pairing.zh-CN.md)
+
 ## 让智能体试一次
 
-「智能体专注」会收起次要工具，让文字优先保持清晰，画面位置不变。按 **F6** 回到本地工具栏。需要输入中文、表情，或智能体要一次写入整段内容时，请用「发送文字」。远端的复制、粘贴快捷键使用远端剪贴板。
+「智能体专注」会收起次要工具，让文字优先保持清晰，画面位置不变。按 **F6** 暂停远程输入，点「继续」后恢复。专注模式下 Esc 和 Mac 的 ⌘D 留在本机，要发到远端请点 **Esc ↗**。需要输入中文、表情，或智能体要一次写入整段内容时，请用「发送文字」。远端的复制、粘贴快捷键使用远端剪贴板。
 
-使用 [Mac 版 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) 时，可以先做一道能当场核对的测试。请在被控端打开[离线测试页](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.1-preview.1/probe.html)，保持远程窗口完整可见，再把下面的任务交给智能体。
+使用 [Mac 版 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) 时，可以先做一道能当场核对的测试。请在被控端打开[离线测试页](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.2-preview.2/probe.html)，保持远程窗口完整可见，再把下面的任务交给智能体。
 
 > 只在远程测试页内操作。依次点击 A、E、I 各一次，把「读数」旁的六个字符填入「答案」。填完就停。
 

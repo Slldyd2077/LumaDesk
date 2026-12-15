@@ -26,11 +26,11 @@ Do not start screen sharing.
 ### Download directly
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.1-preview.1/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" width="236" alt="Windows x64 · EXE"></a>
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.1-preview.1/LumaDesk-macOS-arm64-0.1.1.zip"><img src="docs/brand/macos.svg" width="236" alt="macOS · Apple silicon · ZIP"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.2-preview.2/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" width="236" alt="Windows x64 · EXE"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.2-preview.2/LumaDesk-macOS-arm64-0.1.2.zip"><img src="docs/brand/macos.svg" width="236" alt="macOS · Apple silicon · ZIP"></a>
 </p>
 
-**[Preview 0.1.1](https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.1.1-preview.1)** · Private downloads require GitHub access. LumaDesk has no sign-in. The Windows installer is unsigned. The Mac app is ad hoc signed and has not been notarized.
+**[Preview 0.1.2](https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.1.2-preview.2)** · Private downloads require GitHub access. LumaDesk has no sign-in. The Windows installer is unsigned. The Mac app is ad hoc signed and has not been notarized.
 
 <details>
 <summary><b>One command from a checkout, including offline installs</b></summary>
@@ -64,11 +64,13 @@ Already transferred the package? Append `-Package "path to installer"` on Window
 > [!TIP]
 > The host can stop sharing from the movable strip, with **Ctrl + Alt + Shift + D** on Windows or **⌘ + ⌥ + ⇧ + D** on Mac. Reverse roles by starting a new session from the other computer.
 
+[Local latency results and reproducible test](docs/latency.md) · [Pairing and privacy](docs/pairing.md)
+
 ## Put an agent in the viewer
 
-**Agent focus** keeps the remote picture in place while it hides secondary controls and prioritizes text. **F6** returns to the local toolbar. Use **Send text** for composed text, emoji and agents that insert whole strings. The remote copy and paste shortcuts use the remote clipboard.
+**Agent focus** keeps the remote picture in place while it hides secondary controls and prioritizes text. **F6** pauses all remote input. Choose **Resume** to continue. In Agent focus, Escape and Mac ⌘D stay local. Use **Esc ↗** for remote Escape. Use **Send text** for composed text, emoji and agents that insert whole strings. The remote copy and paste shortcuts use the remote clipboard.
 
-Try [Skydive on Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) with a task that has an observable result. Open the [offline target](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.1-preview.1/probe.html) on the host and keep the viewer unobstructed.
+Try [Skydive on Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) with a task that has an observable result. Open the [offline target](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.1.2-preview.2/probe.html) on the host and keep the viewer unobstructed.
 
 > Stay inside the remote test page. Click A, E and I once each, in order. Read the six characters beside Code and enter them in Answer. Stop there.
 

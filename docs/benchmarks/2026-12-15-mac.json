@@ -1,0 +1,432 @@
+[
+  {
+    "run": "A1",
+    "status": "no first picture",
+    "version": "0.1.1",
+    "workAreaChanged": true
+  },
+  {
+    "run": "B1",
+    "status": "complete",
+    "hostDisplayEvents": [],
+    "version": "0.1.2",
+    "platform": "darwin",
+    "sourceWidth": 1920,
+    "mode": "detail",
+    "codec": "video/VP8",
+    "firstPictureMs": 813,
+    "width": 1920,
+    "height": 1080,
+    "encodedFps": 28.9,
+    "meanEncodeMs": 5.81,
+    "videoMbps": 4.71,
+    "meanDecodeMs": 3.79,
+    "meanJitterMs": 62.31,
+    "meanTargetMs": 105.73,
+    "meanProcessingMs": 66.13,
+    "dropped": 0,
+    "decoded": 186,
+    "attempts": 120,
+    "schedulerMs": {
+      "samples": 120,
+      "p50": 0.1,
+      "p95": 0.2,
+      "p99": 0.2
+    },
+    "channelMs": {
+      "samples": 120,
+      "p50": 0.6,
+      "p95": 0.9,
+      "p99": 1.7
+    },
+    "pointerToHostMs": {
+      "samples": 120,
+      "p50": 0.7,
+      "p95": 0.9,
+      "p99": 1.7
+    },
+    "wheelToDecodeMs": {
+      "samples": 20,
+      "p50": 103.8,
+      "p95": 121.8,
+      "p99": 130.9
+    }
+  },
+  {
+    "run": "B2",
+    "status": "complete",
+    "hostDisplayEvents": [],
+    "version": "0.1.2",
+    "platform": "darwin",
+    "sourceWidth": 1920,
+    "mode": "detail",
+    "codec": "video/VP8",
+    "firstPictureMs": 894,
+    "width": 1920,
+    "height": 1080,
+    "encodedFps": 28.9,
+    "meanEncodeMs": 5.47,
+    "videoMbps": 4.57,
+    "meanDecodeMs": 3.65,
+    "meanJitterMs": 110.44,
+    "meanTargetMs": 132.95,
+    "meanProcessingMs": 114.09,
+    "dropped": 0,
+    "decoded": 214,
+    "attempts": 120,
+    "schedulerMs": {
+      "samples": 120,
+      "p50": 0.1,
+      "p95": 0.2,
+      "p99": 0.2
+    },
+    "channelMs": {
+      "samples": 120,
+      "p50": 0.6,
+      "p95": 1,
+      "p99": 1.4
+    },
+    "pointerToHostMs": {
+      "samples": 120,
+      "p50": 0.7,
+      "p95": 1,
+      "p99": 1.5
+    },
+    "wheelToDecodeMs": {
+      "samples": 20,
+      "p50": 148.6,
+      "p95": 168.2,
+      "p99": 173.5
+    }
+  },
+  {
+    "run": "A2",
+    "status": "no first picture",
+    "version": "0.1.1",
+    "workAreaChanged": true
+  },
+  {
+    "run": "B3",
+    "status": "complete",
+    "hostDisplayEvents": [],
+    "version": "0.1.2",
+    "platform": "darwin",
+    "sourceWidth": 1920,
+    "mode": "detail",
+    "codec": "video/VP8",
+    "firstPictureMs": 855,
+    "width": 1920,
+    "height": 1080,
+    "encodedFps": 29,
+    "meanEncodeMs": 5.75,
+    "videoMbps": 4.58,
+    "meanDecodeMs": 3.66,
+    "meanJitterMs": 76.07,
+    "meanTargetMs": 97.82,
+    "meanProcessingMs": 79.76,
+    "dropped": 0,
+    "decoded": 193,
+    "attempts": 120,
+    "schedulerMs": {
+      "samples": 120,
+      "p50": 0.1,
+      "p95": 0.2,
+      "p99": 0.2
+    },
+    "channelMs": {
+      "samples": 120,
+      "p50": 0.6,
+      "p95": 0.8,
+      "p99": 1.1
+    },
+    "pointerToHostMs": {
+      "samples": 120,
+      "p50": 0.7,
+      "p95": 0.9,
+      "p99": 1.1
+    },
+    "wheelToDecodeMs": {
+      "samples": 20,
+      "p50": 108.7,
+      "p95": 141.2,
+      "p99": 174.9
+    }
+  },
+  {
+    "run": "A3",
+    "status": "no first picture",
+    "version": "0.1.1",
+    "workAreaChanged": true
+  },
+  {
+    "run": "A4",
+    "status": "complete",
+    "hostDisplayEvents": [],
+    "version": "0.1.1",
+    "platform": "darwin",
+    "sourceWidth": 1920,
+    "mode": "detail",
+    "codec": "video/H265",
+    "firstPictureMs": 1486,
+    "width": 1920,
+    "height": 1080,
+    "encodedFps": 26.5,
+    "meanEncodeMs": 9.91,
+    "videoMbps": 3.89,
+    "meanDecodeMs": 2.34,
+    "meanJitterMs": 163.7,
+    "meanTargetMs": 197.37,
+    "meanProcessingMs": 166.14,
+    "dropped": 0,
+    "decoded": 231,
+    "attempts": 120,
+    "schedulerMs": {
+      "samples": 120,
+      "p50": 4.7,
+      "p95": 6.3,
+      "p99": 10.1
+    },
+    "channelMs": {
+      "samples": 120,
+      "p50": 0.8,
+      "p95": 1.5,
+      "p99": 2.1
+    },
+    "pointerToHostMs": {
+      "samples": 120,
+      "p50": 5.5,
+      "p95": 7.1,
+      "p99": 10.7
+    },
+    "wheelToDecodeMs": {
+      "samples": 20,
+      "p50": 220.2,
+      "p95": 247.5,
+      "p99": 248.8
+    }
+  },
+  {
+    "run": "B4",
+    "status": "complete",
+    "hostDisplayEvents": [
+      [
+        "display-metrics-changed",
+        true,
+        [
+          "workArea"
+        ]
+      ],
+      [
+        "display-metrics-changed",
+        true,
+        [
+          "workArea"
+        ]
+      ]
+    ],
+    "version": "0.1.2",
+    "platform": "darwin",
+    "sourceWidth": 1920,
+    "mode": "detail",
+    "codec": "video/VP8",
+    "firstPictureMs": 980,
+    "width": 1920,
+    "height": 1080,
+    "encodedFps": 28.7,
+    "meanEncodeMs": 10.26,
+    "videoMbps": 4.1,
+    "meanDecodeMs": 3.62,
+    "meanJitterMs": 100.05,
+    "meanTargetMs": 118.71,
+    "meanProcessingMs": 103.71,
+    "dropped": 0,
+    "decoded": 205,
+    "attempts": 120,
+    "schedulerMs": {
+      "samples": 120,
+      "p50": 0.1,
+      "p95": 0.2,
+      "p99": 0.3
+    },
+    "channelMs": {
+      "samples": 120,
+      "p50": 0.8,
+      "p95": 1.3,
+      "p99": 1.8
+    },
+    "pointerToHostMs": {
+      "samples": 120,
+      "p50": 0.9,
+      "p95": 1.4,
+      "p99": 1.9
+    },
+    "wheelToDecodeMs": {
+      "samples": 20,
+      "p50": 136.9,
+      "p95": 155.4,
+      "p99": 159.5
+    }
+  },
+  {
+    "run": "B5",
+    "status": "complete",
+    "hostDisplayEvents": [],
+    "version": "0.1.2",
+    "platform": "darwin",
+    "sourceWidth": 1920,
+    "mode": "detail",
+    "codec": "video/VP8",
+    "firstPictureMs": 905,
+    "width": 1920,
+    "height": 1080,
+    "encodedFps": 29.1,
+    "meanEncodeMs": 5.58,
+    "videoMbps": 4.42,
+    "meanDecodeMs": 3.59,
+    "meanJitterMs": 96.27,
+    "meanTargetMs": 112.19,
+    "meanProcessingMs": 99.89,
+    "dropped": 0,
+    "decoded": 207,
+    "attempts": 120,
+    "schedulerMs": {
+      "samples": 120,
+      "p50": 0.1,
+      "p95": 0.2,
+      "p99": 0.2
+    },
+    "channelMs": {
+      "samples": 120,
+      "p50": 0.5,
+      "p95": 0.7,
+      "p99": 1
+    },
+    "pointerToHostMs": {
+      "samples": 120,
+      "p50": 0.6,
+      "p95": 0.8,
+      "p99": 1.1
+    },
+    "wheelToDecodeMs": {
+      "samples": 20,
+      "p50": 138.7,
+      "p95": 172.4,
+      "p99": 175.1
+    }
+  },
+  {
+    "run": "A5",
+    "status": "no first picture",
+    "version": "0.1.1",
+    "workAreaChanged": true
+  },
+  {
+    "run": "A6",
+    "status": "complete",
+    "hostDisplayEvents": [],
+    "version": "0.1.1",
+    "platform": "darwin",
+    "sourceWidth": 1920,
+    "mode": "detail",
+    "codec": "video/H265",
+    "firstPictureMs": 1355,
+    "width": 1920,
+    "height": 1080,
+    "encodedFps": 25.7,
+    "meanEncodeMs": 10.01,
+    "videoMbps": 4.29,
+    "meanDecodeMs": 2.54,
+    "meanJitterMs": 109.42,
+    "meanTargetMs": 158.62,
+    "meanProcessingMs": 112.07,
+    "dropped": 0,
+    "decoded": 196,
+    "attempts": 120,
+    "schedulerMs": {
+      "samples": 120,
+      "p50": 4.7,
+      "p95": 5.7,
+      "p99": 9.5
+    },
+    "channelMs": {
+      "samples": 120,
+      "p50": 0.8,
+      "p95": 1.7,
+      "p99": 2.7
+    },
+    "pointerToHostMs": {
+      "samples": 120,
+      "p50": 5.5,
+      "p95": 7.2,
+      "p99": 10
+    },
+    "wheelToDecodeMs": {
+      "samples": 20,
+      "p50": 167.1,
+      "p95": 189,
+      "p99": 192.2
+    }
+  },
+  {
+    "run": "B6",
+    "status": "complete",
+    "hostDisplayEvents": [
+      [
+        "display-metrics-changed",
+        true,
+        [
+          "workArea"
+        ]
+      ],
+      [
+        "display-metrics-changed",
+        true,
+        [
+          "workArea"
+        ]
+      ]
+    ],
+    "version": "0.1.2",
+    "platform": "darwin",
+    "sourceWidth": 1920,
+    "mode": "detail",
+    "codec": "video/VP8",
+    "firstPictureMs": 973,
+    "width": 1920,
+    "height": 1080,
+    "encodedFps": 28.9,
+    "meanEncodeMs": 7,
+    "videoMbps": 4.47,
+    "meanDecodeMs": 3.74,
+    "meanJitterMs": 75.65,
+    "meanTargetMs": 113.32,
+    "meanProcessingMs": 79.32,
+    "dropped": 0,
+    "decoded": 199,
+    "attempts": 120,
+    "schedulerMs": {
+      "samples": 120,
+      "p50": 0.1,
+      "p95": 0.1,
+      "p99": 0.2
+    },
+    "channelMs": {
+      "samples": 120,
+      "p50": 0.6,
+      "p95": 1,
+      "p99": 1.6
+    },
+    "pointerToHostMs": {
+      "samples": 120,
+      "p50": 0.7,
+      "p95": 1,
+      "p99": 1.7
+    },
+    "wheelToDecodeMs": {
+      "samples": 20,
+      "p50": 121.8,
+      "p95": 142.7,
+      "p99": 150.9
+    }
+  }
+]

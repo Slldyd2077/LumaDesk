@@ -20,7 +20,7 @@ Only the host needs to choose a pairing service. The link carries its address. T
 - The peers derive routing IDs from a SHA-256 digest, and use AES-GCM with a fresh 96-bit IV, direction and sequence to protect signaling, including WebRTC descriptions and candidates. A six-digit check is derived from the secret and a fresh guest nonce. Compare it through another trusted channel. It does not prove a person's identity.
 - Approving a guest shares the primary display. The endpoints exchange network addresses. The host may include its private LAN address inside encrypted signaling for networks without local name resolution. Control also starts a per-session input helper, operating with your privileges. A guest can act on anything you can reach. Use a disposable account for untrusted content. Do not let agents approve their own access.
 - Video and data channels use WebRTC security. The signal channel closes after pairing. Mouse moves may be discarded under load. Button, drag, keyboard and text events use the reliable channel. Coordinates exclude letterboxing. A focus change releases held input.
-- The host has a movable stop strip and an emergency shortcut. The strip can cover a target. Move it before testing. A display change, sleep, screen lock or disconnection ends the session. The control idle timeout is 30 minutes, with a four-hour session cap. There is no automatic reconnection or unattended login.
+- The host has a movable stop strip and an emergency shortcut. The strip can cover a target. Move it before testing. A change to the shared display’s mapping, sleep, screen lock or disconnection ends the session. The control idle timeout is 30 minutes, with a four-hour session cap. There is no automatic reconnection or unattended login.
 
 ## Self-host
 
