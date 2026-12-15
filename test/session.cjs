@@ -10,6 +10,7 @@ const assert = require('node:assert/strict')
 const { setTimeout: delay } = require('node:timers/promises')
 const profiles = mkdtempSync(join(tmpdir(), 'lumadesk-'))
 const apps = []
+const interaction = require('./interaction.cjs')
 async function launch(name) {
   const args = ['--user-data-dir=' + join(profiles, name), '--disable-renderer-backgrounding']
   const executablePath = process.env.LUMA_EXECUTABLE || require('electron')
@@ -33,6 +34,7 @@ async function launch(name) {
       const stream = c.captureStream(24)
       const tick = setInterval(() => {
         if (stream.getVideoTracks()[0].readyState === 'ended') return clearInterval(tick)
+        if (window.staticPicture) return
         ctx.fillStyle = '#143e8f'
         ctx.fillRect(0, 0, c.width, c.height)
         ctx.fillStyle = '#fff'
@@ -41,6 +43,7 @@ async function launch(name) {
       return stream
     }
   })
+  await interaction.intercept(page)
   return {
     instance, page,
     trace: () => instance.evaluate(() => globalThis.lumaTraces),
@@ -65,6 +68,7 @@ async function pair(host, guest, button) {
   assert.match(await h.textContent('#code'), /^\d{6}$/)
   assert.equal(await h.textContent('#code'), await v.textContent('#code'))
   assert.equal(await h.evaluate(() => window.captures), previous)
+  if (button === '#approve') await interaction.holdFirstFrame(v)
   await h.click(button)
   if (button === '#cancel') {
     await guest.state('error')
@@ -75,7 +79,9 @@ async function pair(host, guest, button) {
   }
   await host.state('sharing')
   await guest.state('viewing')
-  await v.waitForFunction(() => shell.video.videoWidth === 960 && shell.video.readyState >= 2)
+  if (button === '#approve') await interaction.beforePicture(v)
+  await v.waitForFunction(() => shell.video.videoWidth === 960 && shell.video.readyState >= 2 &&
+    document.getElementById('viewer').dataset.feed === 'live')
   assert.equal(await h.evaluate(() => window.captures), previous + 1)
   const box = await v.locator('#video').boundingBox()
   const x = box.x + box.width / 2, y = box.y + box.height / 2
@@ -115,10 +121,24 @@ async function pair(host, guest, button) {
     assert.deepEqual(trace.filter(t => t.type === 'key').map(t => t.down), [true, false])
     assert.ok(trace.some(t => t.type === 'text' && t.units === 4))
     console.log('Video, drag, click, wheel, text, key and blur passed', await v.textContent('#stats'))
+    await v.click('#resume')
+    await interaction.verify(host, guest)
   }
-  await v.click('#stop')
+  if (button === '#approve') {
+    await v.click('#focusAgent')
+    const stopped = await guest.instance.evaluate(({BrowserWindow}) => {
+      let prevented = false
+      const contents = BrowserWindow.getAllWindows()[0].webContents
+      contents.emit('before-input-event', {preventDefault() { prevented = true }}, {
+        type: 'keyDown', code:'KeyD', alt:true, shift:true,
+        meta: process.platform === 'darwin', control: process.platform === 'win32'
+      })
+      return prevented
+    })
+    assert.ok(stopped, 'Local emergency shortcut must take priority in Agent focus')
+  } else await v.click('#stop')
   await guest.state('home')
-  await host.state('error')
+  await host.state('ended')
   await h.click('#cancel')
 }
 async function run() {

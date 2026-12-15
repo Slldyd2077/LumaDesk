@@ -85,13 +85,16 @@
 
   <section id="viewer" hidden>
     <div class="bar" role="group" aria-keyshortcuts="F6">
-      <span id="access"><span aria-hidden="true"></span><span id="accessText"></span></span>
+      <span id="access" role="status"><span aria-hidden="true"></span><span id="accessText"></span></span>
+      <span id="target" dir="auto" hidden></span>
       <span id="stats" dir="auto"></span>
+      <button id="resume" hidden data-t="resume"></button>
       <div class="tools">
         <button id="focusAgent" class="quiet" aria-pressed="false">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v12a3 3 0 0 0 3 3h13L4 5Zm13-3q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5Z"/></svg>
           <span class="wide" data-t="agent"></span>
         </button>
+        <button id="remoteEsc" class="quiet" hidden>Esc ↗</button>
         <button id="mode" class="quiet">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2zM6 15l3-3 2 2 4-5 3 4"/></svg>
           <span class="wide"></span>
@@ -118,7 +121,7 @@
       <video id="video" playsinline autoplay muted disablepictureinpicture disableremoteplayback tabindex="0" aria-describedby="escapeHint"></video>
       <span id="escapeHint" class="sr"></span>
     </div>
-    <div id="keys" popover>
+    <div id="keys" popover="manual">
       <button data-key="copy" data-t="remoteCopy"></button>
       <button data-key="paste" data-t="remotePaste"></button>
       <button data-key="undo" data-t="undo"></button>
@@ -154,11 +157,11 @@
           <div class="account">
             <div>
               <label for="username" data-t="username"></label>
-              <input id="username" spellcheck="false">
+              <input id="username" aria-describedby="validation turnTip" spellcheck="false">
             </div>
             <div>
               <label for="credential" data-t="credential"></label>
-              <input id="credential" type="password" autocomplete="new-password">
+              <input id="credential" aria-describedby="validation turnTip" type="password" autocomplete="new-password">
             </div>
           </div>
         </details>
@@ -171,11 +174,21 @@
     </form>
   </dialog>
 
+  <dialog id="incoming" aria-labelledby="incomingTitle">
+    <h2 id="incomingTitle" data-t="incoming"></h2>
+    <p data-t="switchTip"></p>
+    <div class="choices">
+      <button id="stay" autofocus data-t="stay"></button>
+      <button id="review" data-t="review"></button>
+    </div>
+  </dialog>
   <dialog id="typing" aria-labelledby="typeHeading">
     <form>
       <h2 id="typeHeading" data-t="type"></h2>
       <label for="text" data-t="text"></label>
-      <textarea id="text" rows="4" spellcheck="false" required maxlength="1024" autofocus></textarea>
+      <textarea id="text" rows="4" spellcheck="false" required autofocus aria-describedby="textCount textError"></textarea>
+      <p id="textCount" dir="auto"></p>
+      <p id="textError" role="alert"></p>
       <div class="choices">
         <button type="button" data-close data-t="cancel"></button>
         <button id="sendText" type="submit" class="primary" data-t="send"></button>
@@ -186,6 +199,7 @@
   <script src="protocol.js"></script>
   <script src="pair.js"></script>
   <script src="quality.js"></script>
+  <script src="controls.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

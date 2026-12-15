@@ -1,0 +1,246 @@
+'use strict'
+
+// Same-machine experiment. Both apps run with LUMA_DRY_RUN. The only video
+// is a generated scrolling document. Never sample a real user's desktop.
+const { _electron } = require('playwright')
+const { join } = require('node:path')
+const { mkdtempSync, rmSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const assert = require('node:assert/strict')
+const { setTimeout: delay } = require('node:timers/promises')
+const profiles = mkdtempSync(join(tmpdir(), 'lumadesk-perf-'))
+const apps = []
+const size = Number(process.env.LUMA_WIDTH || 1920)
+const mode = process.env.LUMA_MODE || 'detail'
+const count = Number(process.env.LUMA_SAMPLES || 120)
+const codec = process.env.LUMA_CODEC || 'auto'
+assert.ok([960, 1280, 1920, 2560, 3840].includes(size))
+assert.ok(['detail', 'motion'].includes(mode))
+assert.ok(['auto', 'VP8', 'VP9', 'H264', 'H265', 'AV1'].includes(codec))
+assert.ok(Number.isInteger(count) && count >= 40 && count <= 400)
+function summary(samples) {
+  const ordered = samples.slice().sort((a,b) => a-b)
+  assert.ok(ordered.length > 0 && ordered.every(x => Number.isFinite(x) && x >= 0), 'invalid timing')
+  const q = p => Number(ordered[Math.ceil(ordered.length * p) - 1].toFixed(2))
+  return { samples: samples.length, p50: q(0.5), p95: q(0.95), p99: q(0.99) }
+}
+
+async function launch(role) {
+  const args = ['--user-data-dir=' + join(profiles, role), '--disable-renderer-backgrounding']
+  const executablePath = process.env.LUMA_EXECUTABLE || require('electron')
+  if (!process.env.LUMA_EXECUTABLE) args.push(join(__dirname, '..'))
+  const app = await _electron.launch({ executablePath, args, env: { ...process.env, LUMA_DRY_RUN: '1' } })
+  apps.push(app)
+  const page = await app.firstWindow({ timeout: 20000 })
+  await page.waitForFunction(() => window.shell && window.desk)
+  assert.ok(await app.evaluate(() => Array.isArray(globalThis.lumaTraces)), 'dry run required')
+  await page.evaluate(({ role, size, codec }) => {
+    const now = () => performance.timeOrigin + performance.now()
+    const marks = window.trial = { received: [], sent: [], dispatch: [], painted: [], frames: [] }
+    let marker = 0
+    const NativePeer = window.RTCPeerConnection
+    window.RTCPeerConnection = class extends NativePeer {
+      constructor(config) {
+        super(config)
+        window.connection = this
+        this.addEventListener('icecandidate', e => {
+          if (e.candidate) (marks.routes ||= []).push([e.candidate.type, e.candidate.protocol, e.candidate.address?.endsWith('.local')])
+        })
+      }
+      createDataChannel(name, options) {
+        const dc = super.createDataChannel(name, options)
+        if (role === 'host') {
+          dc.addEventListener('message', ({data}) => {
+            const at = now()
+            if (data[0] !== '{') return
+            const e = JSON.parse(data)
+            if (e.type === 'move') marks.received.push([e.seq, at])
+            if (e.type === 'wheel') marker++
+          })
+        } else {
+          const transmit = dc.send.bind(dc)
+          dc.send = data => {
+            const at = now()
+            transmit(data)
+            if (data[0] !== '{') return
+            const e = JSON.parse(data)
+            if (e.type === 'move') marks.sent.push([e.seq, at, e.x])
+          }
+        }
+        return dc
+      }
+    }
+    if (codec !== 'auto') {
+      // Force a family only for controlled experiments and confirm negotiation.
+      window.Quality.prefer = async transceiver => {
+        const list = RTCRtpSender.getCapabilities('video').codecs
+        const rank = c => Number(c.mimeType.toUpperCase() === 'VIDEO/' + codec)
+        transceiver.setCodecPreferences(list.sort((a, b) => rank(b) - rank(a)))
+      }
+    }
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      const canvas = document.createElement('canvas')
+      const w = canvas.width = size
+      const h = canvas.height = size * 9 / 16
+      const ctx = canvas.getContext('2d', { alpha: false })
+      const sheet = document.createElement('canvas')
+      sheet.width = w
+      sheet.height = h + 192
+      const text = sheet.getContext('2d', { alpha: false })
+      text.fillStyle = '#16213f'
+      text.fillRect(0, 0, w, sheet.height)
+      text.font = '20px monospace'
+      for (let y = 24; y < sheet.height; y += 32) {
+        text.fillStyle = y % 64 < 32 ? '#b9fdde' : '#cad6fd'
+        text.fillText(('  ' + y + '  LumaDesk  Text selection  123456789  ABCDEFGHI  中文桌面  ').repeat(4), 12, y)
+      }
+      const stream = canvas.captureStream(60)
+      const start = performance.now()
+      const tick = setInterval(() => {
+        if (stream.getVideoTracks()[0].readyState === 'ended') return clearInterval(tick)
+        ctx.drawImage(sheet, 0, -Math.floor((performance.now() - start) / 5) % 192)
+        ctx.fillStyle = marker % 2 ? 'white' : 'black'
+        ctx.fillRect(0, 0, w / 12, h / 12)
+      }, 16)
+      return stream
+    }
+  }, { role, size, codec })
+  return page
+}
+
+async function run() {
+  const h = await launch('host')
+  const v = await launch('viewer')
+  await h.click('#host')
+  await h.waitForSelector('#ticketValue')
+  await v.fill('#invite', await h.inputValue('#ticketValue'))
+  await v.click('#join')
+  await h.waitForSelector('#approve')
+  const start = performance.now()
+  await h.click('#approve')
+  await v.waitForFunction(() => document.body.dataset.state === 'error' ||
+    (shell.video.videoWidth && shell.video.readyState >= 2 && !document.getElementById('viewer').hidden &&
+     (!document.getElementById('viewer').dataset.feed || document.getElementById('viewer').dataset.feed === 'live')))
+  if (await v.getAttribute('body', 'data-state') !== 'viewing') throw Error('No first picture')
+  const firstPictureMs = Math.round(performance.now() - start)
+  if (mode === 'motion') await v.click('#mode')
+  await v.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d', {willReadFrequently: true})
+    const track = shell.video.srcObject.getVideoTracks()[0].clone()
+    const reader = new MediaStreamTrackProcessor({ track }).readable.getReader()
+    let previous = false
+    async function decode() {
+      while (true) {
+        const {value: frame, done} = await reader.read()
+        if (done) break
+        const at = performance.timeOrigin + performance.now()
+        ctx.drawImage(frame, 0, 0, frame.displayWidth / 12, frame.displayHeight / 12, 0, 0, 1, 1)
+        frame.close()
+        const state = ctx.getImageData(0,0,1,1).data[0] > 127
+        if (state !== previous) trial.frames.push(at)
+        previous = state
+      }
+    }
+    decode()
+  })
+  await delay(2400)
+  const readStats = () => h.evaluate(async () => {
+    const report = await connection.getStats()
+    const entry = Array.from(report.values()).find(c => c.type === 'outbound-rtp' && c.kind === 'video')
+    return { time: entry.timestamp, frames: entry.framesEncoded, bytes: entry.bytesSent,
+      encode: entry.totalEncodeTime, w: entry.frameWidth, h: entry.frameHeight,
+      codec: report.get(entry.codecId)?.mimeType, encoder: entry.encoderImplementation }
+  })
+  const viewerStats = () => v.evaluate(async () => {
+    const report = await connection.getStats()
+    const receiver = Array.from(report.values()).find(c => c.type === 'inbound-rtp' && c.kind === 'video')
+    return { count: receiver.jitterBufferEmittedCount, jitter: receiver.jitterBufferDelay,
+      ideal: receiver.jitterBufferTargetDelay, decoded: receiver.framesDecoded,
+      dropped: receiver.framesDropped, decode: receiver.totalDecodeTime,
+      process: receiver.totalProcessingDelay }
+  })
+  const from = await readStats()
+  const before = await viewerStats()
+  const vData = await v.evaluate(async n => {
+    const video = shell.video
+    const rect = video.getBoundingClientRect()
+    const width = Math.min(rect.width, rect.height * 16 / 9)
+    const cx = rect.x + rect.width / 2
+    const cy = rect.y + rect.height / 2
+    const clock = () => performance.timeOrigin + performance.now()
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+    for (let i = 0; i < n; i++) {
+      const pos = Math.round(cx - width * .38 + width * .76 * i / n)
+      const event = new PointerEvent('pointermove', { clientX:pos, clientY:cy, pointerType:'mouse' })
+      trial.dispatch.push([(pos - (cx - width / 2)) / (width - 1), clock()])
+      video.dispatchEvent(event)
+      await sleep(12)
+    }
+    await sleep(200)
+    for (let i = 0; i < 20; i++) {
+      const event = new WheelEvent('wheel', {clientX:cx, clientY:cy, deltaY:100, cancelable:true})
+      trial.painted.push(clock())
+      video.dispatchEvent(event)
+      const deadline = clock() + 2000
+      while (trial.frames.length <= i && clock() < deadline) await sleep(10)
+      if (trial.frames.length !== i+1) throw Error('Missing decoded visual response at ' + i)
+      await sleep(120)
+    }
+    return trial
+  }, count)
+  const to = await readStats()
+  const after = await viewerStats()
+  const meanDelay = (name, divisor) => {
+    const n = after[divisor] - before[divisor]
+    const ms = 1000 * (after[name] - before[name]) / n
+    return n > 0 && Number.isFinite(ms) ? +ms.toFixed(2) : null
+  }
+  const hData = await h.evaluate(() => window.trial)
+  const received = new Map(hData.received)
+  const local = [], transport = [], overall = []
+  for (const [seq, time, x] of vData.sent) {
+    const nearest = vData.dispatch.reduce((a, b) => Math.abs(a[0]-x) < Math.abs(b[0]-x) ? a : b)
+    assert.ok(Math.abs(nearest[0]-x) < 0.001, 'pointer geometry')
+    local.push(time - nearest[1])
+    if (received.has(seq)) {
+      transport.push(received.get(seq) - time)
+      overall.push(received.get(seq) - nearest[1])
+    }
+  }
+  const frames = to.frames - from.frames
+  const seconds = (to.time - from.time) / 1000
+  if (codec !== 'auto') assert.equal(to.codec.toUpperCase(), 'VIDEO/' + codec)
+  assert.ok(frames > 0 && seconds > 0)
+  const output = {
+    version: await apps[0].evaluate(({app}) => app.getVersion()), platform: process.platform,
+    sourceWidth: size, mode, codec: to.codec, encoder: to.encoder, firstPictureMs,
+    width: to.w, height: to.h, encodedFps: +(frames / seconds).toFixed(1),
+    meanEncodeMs: +((to.encode - from.encode) * 1000 / frames).toFixed(2),
+    videoMbps: +((to.bytes - from.bytes) * 8 / seconds / 1e6).toFixed(2),
+    meanDecodeMs: meanDelay('decode','decoded'), meanJitterMs: meanDelay('jitter','count'),
+    meanTargetMs: meanDelay('ideal','count'), meanProcessingMs: meanDelay('process','decoded'),
+    dropped: after.dropped-before.dropped, decoded: after.decoded-before.decoded,
+    attempts: count, schedulerMs: summary(local), channelMs: summary(transport),
+    pointerToHostMs: summary(overall), wheelToDecodeMs: summary(vData.frames.map((at,i) => at-vData.painted[i]))
+  }
+  console.log(JSON.stringify(output))
+  await v.click('#stop')
+}
+run().catch(async err => {
+  for (const app of apps) {
+    const page = app.windows()[0]
+    if (page) console.error(await page.evaluate(() => ({
+      phase: document.body.dataset.state, message: document.querySelector('#guide')?.textContent,
+      state: window.connection?.connectionState, ice: window.connection?.iceConnectionState,
+      candidates: window.trial?.routes, video: window.shell?.video.readyState,
+      feed: document.querySelector('#viewer')?.dataset.feed
+    })).catch(() => 'closed'))
+  }
+  console.error(err.message)
+  process.exitCode = 1
+}).finally(async () => {
+  await Promise.all(apps.map(app => app.close().catch(() => {})))
+  rmSync(profiles, { recursive:true, force:true, maxRetries:3 })
+})

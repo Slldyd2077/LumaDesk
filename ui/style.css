@@ -341,3 +341,28 @@ button:enabled:active { transform:scale(.985); transition-duration:0s; }
   .local { padding-block: 6px 28px; }
   .art { max-width: 360px; }
 }
+
+/* Input state never overlays the remote desktop. */
+#viewer:not([data-feed="live"]) #access span:first-child { background: #c57916; }
+#viewer:not([data-feed="live"]) #video { cursor: not-allowed; }
+#resume { padding-inline:10px; color:var(--focus); }
+#incoming p { margin-top:12px; }
+#textCount { font:12px ui-monospace, monospace; text-align:end; color:var(--muted); }
+#text[aria-invalid="true"] { border-color:var(--danger); }
+#textError { max-height:4.5em; overflow:auto; }
+@media (max-width:680px) {
+  .bar:has(#resume:not([hidden])) { grid-template-columns:auto minmax(0,1fr) auto; }
+  #resume { min-height:28px; grid-row:1; grid-column:3; }
+}
+
+#target { color:var(--muted); font:12px ui-monospace, monospace; }
+#remoteEsc { font:600 12px ui-monospace,monospace; }
+@media (max-width: 1090px) {
+  #viewer .wide { display:none; }
+  #mode { min-width:0; }
+}
+@media (max-width: 680px) {
+  #viewer #target { grid-row:1; grid-column:2; justify-self:end; }
+  #viewer .bar:has(#target:not([hidden])) :is(#stats, #notice) { display:none; }
+  #viewer .bar:has(#target:not([hidden])) .tools { grid-row:2; }
+}

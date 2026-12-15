@@ -146,3 +146,15 @@ test('unsupported hints retry from fresh parameters without disrupting the strea
   assert.equal(calls, 2)
   assert.deepEqual(state.applied, { maxBitrate: 12000000, maxFramerate: 30 })
 })
+
+test('Mac detail mode uses smooth VP8 at 1080p and retains accelerated alternatives for larger displays', async () => {
+  const codecs = [{mimeType:'video/H265'}, {mimeType:'video/VP8'}]
+  const env = {desk:{platform:'darwin'}, RTCRtpSender:{getCapabilities:() => ({codecs})},
+    navigator:{mediaCapabilities:{encodingInfo: async ({video}) =>
+      ({supported:true,smooth:true,powerEfficient:video.contentType === 'video/h265'})}}}
+  const transceiver = {setCodecPreferences(){}}
+  const hd = {getSettings:() => ({width:1920,height:1080})}
+  assert.equal(await prefer(transceiver,hd,'detail',env),'video/VP8')
+  assert.equal(await prefer(transceiver,hd,'motion',env),'video/H265')
+  assert.equal(await prefer(transceiver,track(),'detail',env),'video/H265')
+})

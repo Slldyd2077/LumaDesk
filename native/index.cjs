@@ -16,6 +16,14 @@ function inputBounds(display) {
   return { ...bounds, width: Math.round(bounds.width * scaleFactor), height: Math.round(bounds.height * scaleFactor) }
 }
 
+// Work area can change as the dock or menu bar moves. Only capture and
+// input geometry determine whether an existing approval is still usable.
+function sameSource(approved, display) {
+  return !!display && display.id === approved.id && display.scaleFactor === approved.scaleFactor &&
+    display.rotation === approved.rotation && ['x', 'y', 'width', 'height'].every(axis =>
+      display.bounds[axis] === approved.bounds[axis])
+}
+
 function unit(n) { return Number.isFinite(n) && n >= 0 && n <= 1 }
 function delta(n) { return Number.isFinite(n) && Math.abs(n) <= 8192 }
 
@@ -107,4 +115,4 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
   return { send, close }
 }
 
-module.exports = { createInput, translate }
+module.exports = { createInput, translate, sameSource }

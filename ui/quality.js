@@ -42,11 +42,17 @@ const Quality = (() => {
         }))])
         clearTimeout(timer)
       }
+      // In the Apple silicon scrolling-text trial, a hardware efficiency
+      // hint favored HEVC even with substantially more receiver buffering.
+      // Restrict the preference to the measured display range.
+      const desktopText = environment.desk?.platform === 'darwin' && mode === 'detail' &&
+        width * height <= 1920 * 1080
       const rank = name => {
         const info = probes.get(name)
         if (!info) return 2
         if (!info.supported) return 0
         if (info.smooth === false) return 1
+        if (desktopText && name === 'video/vp8') return 6
         if (info.powerEfficient) return 5
         return name === 'video/vp8' ? 4 : 3
       }

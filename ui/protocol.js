@@ -21,6 +21,25 @@ const Luma = (() => {
         value.length > 300 || (value !== url.origin && value !== url.origin + '/')) throw Error('Address')
     return url.origin
   }
+  function validTurn(config, RTC = globalThis.RTCPeerConnection) {
+    const { urls, username, credential } = config || {}
+    if (typeof username !== 'string' || !username.trim() || username.length > 512 ||
+        typeof credential !== 'string' || !credential.trim() || credential.length > 1024 ||
+        typeof urls !== 'string' || urls.length > 256) return false
+    const parsed = /^turns?:(\[[a-fA-F0-9:]+\]|[a-zA-Z0-9.-]+)(?::(\d{1,5}))?(?:\?transport=(udp|tcp))?$/.exec(urls)
+    if (!parsed || (parsed[2] && (+parsed[2] < 1 || +parsed[2] > 65535)) ||
+        (urls.startsWith('turns:') && parsed[3] === 'udp')) return false
+    if (!parsed[1].startsWith('[') && parsed[1].split('.').some(s => !s.length || s.startsWith('-') || s.endsWith('-'))) return false
+    // Validate with the same implementation as the call, before capturing
+    // anything. No offer, local description or pre-gathered candidates.
+    if (RTC) {
+      try {
+        const check = new RTC({iceServers:[{urls, username, credential}], iceCandidatePoolSize:0})
+        check.close()
+      } catch { return false }
+    }
+    return true
+  }
   function invite(server, secret, expiresAt) {
     return 'lumadesk://join/#' + encode(utf8.encode(JSON.stringify([endpoint(server), secret, expiresAt])))
   }
@@ -87,7 +106,7 @@ const Luma = (() => {
       return true
     }
   }
-  return { endpoint, invite, parse, room, verifyCode, channel, point, gate, random: n => encode(bytes(n)) }
+  return { endpoint, validTurn, invite, parse, room, verifyCode, channel, point, gate, random: n => encode(bytes(n)) }
 })()
 if (typeof module !== 'undefined') module.exports = Luma
 else window.Luma = Luma

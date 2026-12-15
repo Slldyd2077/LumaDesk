@@ -7,7 +7,12 @@
   let session
   const messages = {
     network: ['Cannot reach the other computer. Check the invitation, network and firewall.', '无法连接另一台电脑，请检查邀请、网络和防火墙。'],
-    closed: ['The other computer disconnected or declined the request.', '对方已断开或拒绝请求。'],
+    closed: ['The other computer ended the session.', '对方已结束本次会话。'],
+    interrupted: ['The network connection was lost. Use a new invitation to reconnect.', '网络连接中断。重新连接请使用新邀请。'],
+    withdrawn: ['The invitation closed before approval. It may have been declined or canceled.', '邀请未获批准，可能已被拒绝或取消。'],
+    picture: ['No video arrived. Check screen sharing on the other computer.', '没有收到远程画面，请检查对方的屏幕共享。'],
+    relay: ['The TURN address or credentials are invalid. Check Network before trying again.', 'TURN 地址或凭据无效，请检查网络设置。'],
+    negotiation: ['Video negotiation failed. Check the network and display settings on both computers.', '视频协商失败，请检查两端的网络和显示设置。'],
     timeout: ['Connection timed out. On restricted networks, configure a TURN relay.', '连接超时。受限网络请配置 TURN 中继。'],
     verify: ['Verification failed. Create a new invitation.', '验证失败，请重新创建邀请。'],
     expired: ['This invitation has expired. Create a new one.', '邀请已过期，请重新创建。'],
@@ -17,9 +22,11 @@
   function end(s, reason) {
     if (s !== session) return
     session = null
+    s?.controls?.dispose()
     api.post('disarm')
     if (s) {
       clearTimeout(s.timer)
+      clearTimeout(s.pictureTimer)
       clearInterval(s.clock)
       s.ws?.close()
       if (s.ordered?.readyState === 'open') s.ordered.send('bye')
@@ -27,7 +34,7 @@
       s.stream?.getTracks().forEach(t => t.stop())
     }
     video.srcObject = null
-    if (reason) ui.set('error', { message: translate(...messages[reason]) })
+    if (reason) ui.set(reason === 'closed' ? 'ended' : 'error', { message: translate(...messages[reason]) })
     else ui.set('home')
   }
   function deadline(s, delay, reason) {
@@ -44,7 +51,7 @@
     if (session) return
     const s = session = {
       host, gate: Luma.gate(), out: Promise.resolve(), inbox: Promise.resolve(),
-      seq: 0, fence: 0, pendingIce: [], mode: 'detail', held: new Set()
+      seq: 0, fence: 0, pendingIce: [], mode: 'detail'
     }
     ui.set(host ? 'preparing' : 'connecting')
     deadline(s, 12000, 'network')
@@ -60,7 +67,10 @@
       if (session !== s) return
       if (host && data.turn) s.turn = { urls: data.turn, username: data.username, credential: data.credential }
       const ws = s.ws = pairingSocket(s.server, room, host)
-      ws.onclose = () => { if (!s.online) end(s, 'closed') }
+      ws.onclose = () => {
+        // A live data channel can beat the signaling socket on the other end.
+        if (!s.online && !s.pc?.remoteDescription) end(s, s.nonce && !s.approved ? 'withdrawn' : 'network')
+      }
       ws.onerror = () => { if (!s.online) end(s, 'network') }
       ws.onmessage = event => {
         s.inbox = s.inbox.then(async () => {
@@ -74,7 +84,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', nonce: s.nonce })
+            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus: true })
           }
           const msg = await s.cipher.unpack(event.data)
           if (s === session && !s.online) await signal(s, msg)
@@ -85,6 +95,7 @@
   async function signal(s, msg) {
     if (s.host && !s.nonce && msg.kind === 'hello') {
       s.nonce = msg.nonce
+      s.sourceStatus = msg.sourceStatus === true
       const code = await Luma.verifyCode(s.secret, s.nonce)
       const canControl = await api.request('permission')
       if (session === s) ui.set('approving', { code, canControl })
@@ -92,11 +103,12 @@
     }
     if (!s.host && !s.pc && msg.kind === 'offer' && msg.nonce === s.nonce && msg.sdp.type === 'offer') {
       s.control = msg.control === true
+      s.sourceStatus = msg.sourceStatus === true
       s.remote = msg.platform
       s.map = s.remote !== api.platform
       s.turn = msg.turn
       ui.set('connecting')
-      peer(s)
+      try { peer(s) } catch { return end(s, s.turn ? 'relay' : 'negotiation') }
       await s.pc.setRemoteDescription(msg.sdp)
       await s.pc.setLocalDescription(await s.pc.createAnswer())
       publish(s, 'answer')
@@ -110,7 +122,7 @@
   function publish(s, kind) {
     s.offered = true
     sendSignal(s, { kind, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
-      platform: api.platform, control: s.control, turn: s.host ? s.turn : undefined })
+      platform: api.platform, control: s.control, sourceStatus: s.sourceStatus, turn: s.host ? s.turn : undefined })
     for (const candidate of s.pendingIce) sendSignal(s, { kind: 'ice', candidate })
     s.pendingIce = null
   }
@@ -119,6 +131,8 @@
     if (!s?.host || !s.nonce || s.approved || s.expiresAt <= Date.now()) return
     s.approved = true
     s.control = control
+    if (s.turn && !Luma.validTurn(s.turn)) return end(s, 'relay')
+    let stage = 'capture'
     ui.set('connecting')
     try {
       s.privateIP = await api.request('approve', { control, lang: ui.lang })
@@ -132,6 +146,7 @@
       const [track] = stream.getVideoTracks()
       track.onended = () => end(s)
       track.contentHint = 'detail'
+      stage = 'negotiation'
       peer(s)
       const transceiver = s.pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] })
       s.sender = transceiver.sender
@@ -139,7 +154,7 @@
       if (s !== session) return
       await s.pc.setLocalDescription(await s.pc.createOffer())
       publish(s, 'offer')
-    } catch { end(s, 'capture') }
+    } catch { end(s, stage) }
   }
   function peer(s) {
     deadline(s, 25000, 'timeout')
@@ -147,10 +162,15 @@
     if (s.server.startsWith('wss:')) iceServers.push({ urls: 'stun:stun.cloudflare.com:3478' })
     if (s.turn) {
       const { urls, username, credential } = s.turn
-      if (typeof urls !== 'string' || !/^turns?:[^\s/@]{1,256}$/.test(urls)) throw Error('Relay')
+      if (!Luma.validTurn(s.turn)) throw Error('Relay')
       iceServers.push({ urls, username, credential })
     }
     const pc = s.pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' })
+    if (!s.host) s.controls = viewerControls({
+      ui, api, peer: s, current: () => s === session,
+      transmit: (event, lossy) => transmit(s, event, lossy),
+      onFrame: () => clearTimeout(s.pictureTimer)
+    })
     pc.onicecandidate = ({ candidate }) => {
       if (!candidate || s.online || session !== s) return
       const forward = value => {
@@ -169,13 +189,14 @@
       }
     }
     pc.onconnectionstatechange = () => {
-      if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) end(s, 'closed')
+      if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) end(s, 'interrupted')
     }
     pc.ontrack = ({ track, receiver }) => {
       if (s !== session || s.host || track.kind !== 'video') return
       if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 0
       video.srcObject = new MediaStream([track])
-      video.play().catch(() => end(s, 'closed'))
+      s.controls.setTrack(track)
+      video.play().catch(() => end(s, 'picture'))
       track.onended = () => end(s, 'closed')
     }
     // Negotiated channels avoid accepting unsolicited channel labels/options.
@@ -195,11 +216,22 @@
       if (s.host) {
         ui.set('sharing', { control: s.control })
         api.post('online')
-      } else ui.set('viewing', { control: s.control, cross: s.map })
+      } else {
+        api.post('viewing')
+        const platform = s.remote === 'darwin' ? 'Mac' : s.remote === 'win32' ? 'Windows' : 'Desktop'
+        const tag = s.nonce.slice(0,4).toUpperCase()
+        ui.set('viewing', { control: s.control, cross: s.map, pending: true, target: platform + ' · ' + tag })
+        s.pictureTimer = setTimeout(() => end(s, 'picture'), 18000)
+        s.controls.start()
+      }
       s.clock = setInterval(() => {
         if (performance.now() - s.last > 10000) return end(s, 'timeout')
         if (ordered.readyState !== 'open') return end(s, 'closed')
-        ordered.send('ping')
+        if (s.host && s.sourceStatus) {
+          const active = sourceActive(s)
+          if (!active && s.control) api.post('input', { type: 'release' })
+          ordered.send(active ? 'video-live' : 'video-paused')
+        } else ordered.send('ping')
         if (s.host) {
           if (performance.now() - s.last > 3200) api.post('input', { type: 'release' })
           api.post('heartbeat')
@@ -208,13 +240,22 @@
         else stats(s).catch(() => {})
       }, 1500)
     }
-    ordered.onclose = ordered.onerror = () => end(s, 'closed')
+    ordered.onclose = ordered.onerror = () => end(s, 'interrupted')
     ordered.onmessage = e => receive(s, e.data, false)
     moves.onmessage = e => receive(s, e.data, true)
+  }
+  function sourceActive(s) {
+    const track = s.sender?.track
+    return track?.readyState === 'live' && track.enabled && !track.muted
   }
   function receive(s, data, lossy) {
     if (s !== session || !s.online) return
     if (data === 'online' && !lossy) { s.ws.close(); if (s.host) api.post('paired'); return }
+    if (s.sourceStatus && !s.host && !lossy && (data === 'video-live' || data === 'video-paused')) {
+      s.last = performance.now()
+      s.controls.sourceState(data === 'video-live')
+      return
+    }
     if (data === 'ping' && !lossy) { s.last = performance.now(); return }
     if (data === 'bye' && !lossy) return end(s, 'closed')
     if (!s.host || typeof data !== 'string' || data.length > 32768) return end(s, 'verify')
@@ -224,7 +265,10 @@
         if (s.mode !== event.value) { s.mode = event.value; tune(s) }
         return
       }
-      if (s.control && s.gate(event, lossy)) api.post('input', event)
+      if (s.control && s.gate(event, lossy)) {
+        if (sourceActive(s) || event.type === 'release') api.post('input', event)
+        else api.post('input', { type: 'release' })
+      }
     } catch { end(s, 'verify') }
   }
   function tune(s) {
@@ -252,88 +296,32 @@
     }
     ui.stats(parts.join(' · '))
   }
-  function controlling() { return session?.online && !session.host && session.control }
-  function send(input, lossy = false) {
-    if (!controlling()) return
-    const s = session
+  function transmit(s, input, lossy = false) {
+    if (s !== session || !s.online || s.host || !s.control) return false
     const channel = lossy ? s.moves : s.ordered
-    if (lossy && (channel.readyState !== 'open' || channel.bufferedAmount > 1024)) return
-    if (channel.readyState !== 'open' || channel.bufferedAmount > 32768) return end(s, 'congested')
+    if (lossy && (channel.readyState !== 'open' || channel.bufferedAmount > 1024)) return false
+    if (channel.readyState !== 'open' || channel.bufferedAmount > 32768) {
+      end(s, 'congested')
+      return false
+    }
     if (!lossy) s.fence++
-    channel.send(JSON.stringify({ ...input, fence: s.fence, seq: ++s.seq }))
-  }
-  function release() {
-    if (!controlling()) return
-    session.held.clear()
-    session.motion = null
-    send({ type: 'release' })
-  }
-  function coords(e, drag) {
-    return Luma.point(video.getBoundingClientRect(), video.videoWidth, video.videoHeight, e.clientX, e.clientY, drag)
-  }
-  video.oncontextmenu = event => event.preventDefault()
-  video.onpointermove = e => {
-    if (!controlling()) return
-    const s = session
-    const p = coords(e, !!s.held.size)
-    if (!p) return
-    s.motion = { type: 'move', ...p }
-    if (s.queued) return
-    s.queued = true
-    setTimeout(() => {
-      s.queued = false
-      if (session === s && s.motion) send(s.motion, !s.held.size)
-      s.motion = null
-    }, 4)
-  }
-  video.onpointerdown = video.onpointerup = e => {
-    if (!controlling() || e.button < 0 || e.button > 2) return
-    const s = session
-    const down = e.type === 'pointerdown'
-    const p = coords(e, !down)
-    if (!p || (!down && !s.held.has(e.button))) return
-    e.preventDefault()
-    s.motion = null
-    if (down) {
-      video.focus()
-      video.setPointerCapture(e.pointerId)
-      s.held.add(e.button)
-      const prev = s.click
-      const same = prev && prev.button === e.button && e.timeStamp - prev.time < 450 &&
-        Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 5
-      s.click = { button: e.button, x: e.clientX, y: e.clientY, time: e.timeStamp, count: same ? prev.count % 3 + 1 : 1 }
-    } else s.held.delete(e.button)
-    send({ type: 'button', ...p, down, button: e.button, clicks: s.click.count })
-  }
-  video.onpointercancel = release
-  video.onlostpointercapture = () => { if (session?.held.size) release() }
-  video.addEventListener('wheel', e => {
-    e.preventDefault()
-    const p = coords(e, false)
-    if (!p || !controlling()) return
-    const factor = [1, 16, 600][e.deltaMode] || 1
-    session.motion = null
-    send({ type: 'wheel', ...p, dx: e.deltaX * factor, dy: e.deltaY * factor })
-  }, { passive: false })
-  video.onfocus = () => api.post('keyboard', !!controlling())
-  video.onblur = () => { api.post('keyboard', false); release() }
-  window.addEventListener('blur', release)
-  function key(event) {
-    if (document.activeElement !== video || !controlling()) return
-    const code = session.map ? event.code.replace(/^(Meta|Control)/, m => m === 'Meta' ? 'Control' : 'Meta') : event.code
-    send({ type: 'key', code, down: event.down })
-  }
-  // Synthetic and accessibility input can arrive without before-input-event.
-  video.onkeydown = video.onkeyup = e => {
-    if (!controlling() || e.isComposing) return
-    if (e.code !== 'Escape') e.preventDefault()
-    if (e.code === 'F6') return ui.releaseFocus()
-    key({ code: e.code, down: e.type === 'keydown' })
+    try {
+      channel.send(JSON.stringify({ ...input, fence: s.fence, seq: ++s.seq }))
+      return true
+    } catch {
+      end(s, 'interrupted')
+      return false
+    }
   }
   api.on('toolbar', () => ui.releaseFocus())
-  api.on('key', key)
+  api.on('key', event => session?.controls?.key(event))
   api.on('end', () => end(session))
-  api.on('link', ui.prefill)
+  api.on('link', invite => {
+    if (session?.controls && session.online) {
+      session.controls.local(true)
+      ui.pendingLink(invite)
+    } else ui.prefill(invite)
+  })
   ui.bind({
     host: data => start(true, data),
     join: value => start(false, value),
@@ -343,18 +331,14 @@
     mode: value => {
       if (session?.ordered?.readyState === 'open') session.ordered.send(JSON.stringify({ type: 'mode', value }))
     },
-    text: text => send({ type: 'text', text }),
-    map: enabled => { release(); if (session) session.map = enabled },
-    shortcut: name => {
-      if (!controlling()) return
-      release()
-      const mac = session.remote === 'darwin'
-      const mod = mac ? 'MetaLeft' : 'ControlLeft'
-      const keys = { copy: [mod, 'KeyC'], paste: [mod, 'KeyV'], undo: [mod, 'KeyZ'],
-        switch: [mac ? mod : 'AltLeft', 'Tab'] }[name]
-      if (!keys) return
-      for (const code of keys) send({ type: 'key', code, down: true })
-      for (const code of keys.reverse()) send({ type: 'key', code, down: false })
+    text: text => session?.controls?.send({ type: 'text', text }) === true,
+    map: enabled => { session?.controls?.release(); if (session) session.map = enabled },
+    shortcut: name => session?.controls?.shortcut(name),
+    local: enabled => session?.controls?.local(enabled),
+    agent: enabled => {
+      if (!session?.controls) return
+      session.agent = enabled
+      api.post('agent', enabled)
     }
   })
 })()

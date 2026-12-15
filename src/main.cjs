@@ -6,7 +6,7 @@ const { networkInterfaces } = require('node:os')
 const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { listen } = require('../signaling/server.cjs')
-const { createInput } = require('../native/index.cjs')
+const { createInput, sameSource } = require('../native/index.cjs')
 const protocol = require('../ui/protocol.js')
 const html = join(__dirname, '../ui/index.html')
 const stopKey = 'CommandOrControl+Alt+Shift+D'
@@ -18,7 +18,7 @@ const preferences = {
   webSecurity: true, backgroundThrottling: false, devTools: !app.isPackaged
 }
 let win, localServer, active, keyboard, pending
-let generation = 0
+let generation = 0, viewing = false, agentFocus = false
 if (rehearsal) globalThis.lumaTraces = []
 
 function links(args) {
@@ -27,12 +27,13 @@ function links(args) {
   try { protocol.parse(raw) } catch { return }
   if (!win || win.webContents.isLoading()) pending = raw
   else {
+    if (viewing) keyboard = false
     win.webContents.send('link', raw)
-    win.show()
+    if (!active && !viewing) win.show()
   }
 }
 app.on('open-url', (e, url) => { e.preventDefault(); links([url]) })
-app.on('second-instance', (_e, args) => { links(args); win?.show() })
+app.on('second-instance', (_e, args) => { links(args); if (!active && !viewing) win?.show() })
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   links(process.argv)
@@ -45,6 +46,7 @@ function trust(event) {
 }
 function stop(notify = true) {
   generation++
+  viewing = agentFocus = false
   keyboard = false
   localServer?.close()
   localServer = null
@@ -171,16 +173,19 @@ function boot() {
   wc.on('will-navigate', event => event.preventDefault())
   wc.on('will-attach-webview', event => event.preventDefault())
   wc.on('before-input-event', (event, input) => {
+    if (viewing && input.type === 'keyDown' && input.code === 'KeyD' &&
+        input.alt && input.shift && (mac ? input.meta : input.control)) {
+      event.preventDefault()
+      stop()
+      return
+    }
     if (!keyboard || input.isComposing || input.code === 'Escape' ||
         (input.type !== 'keyDown' && input.type !== 'keyUp')) return
+    if (agentFocus && mac && input.meta && !input.alt && !input.shift && !input.control &&
+        input.code === 'KeyD') return
     if (input.code === 'F6') {
       event.preventDefault()
       if (input.type === 'keyDown') wc.send('toolbar')
-      return
-    }
-    if (input.code === 'KeyD' && input.alt && input.shift && (mac ? input.meta : input.control)) {
-      event.preventDefault()
-      stop()
       return
     }
     event.preventDefault()
@@ -205,13 +210,21 @@ function boot() {
     if (!trust(event)) return
     if (action === 'disarm') stop(false)
     if (action === 'paired' && active) { localServer?.close(); localServer = null }
+    if (action === 'viewing') viewing = true
+    if (action === 'agent' && viewing) agentFocus = data === true
     if (action === 'keyboard') keyboard = data === true
     if (action === 'heartbeat' && active) active.beat = Date.now()
     if (action === 'online' && !rehearsal && active?.bar) win.minimize()
     if (action === 'input' && active?.input && active.input.send(data)) active.last = Date.now()
   })
   for (const name of ['display-removed', 'display-metrics-changed', 'display-added']) {
-    screen.on(name, () => { if (active) stop() })
+    screen.on(name, (_event, changed) => {
+      if (!active) return
+      const chosen = active.display
+      if ((name === 'display-removed' && changed?.id === chosen.id) ||
+          !sameSource(chosen, screen.getPrimaryDisplay()) ||
+          !sameSource(chosen, screen.getAllDisplays().find(d => d.id === chosen.id))) stop()
+    })
   }
   for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => stop())
   wc.on('unresponsive', () => { if (active) { stop(false); win.destroy() } })

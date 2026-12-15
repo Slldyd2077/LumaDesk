@@ -25,7 +25,7 @@
     usePublic: ['Choose Public PeerJS to use this server.', '使用该服务器请选择「PeerJS 公共配对」。'],
     turnSetup: ['TURN relay (optional)', 'TURN 中继（可选）'],
     turnTip: ['Use temporary credentials. When you host, both devices use these credentials after you approve the connection.', '请使用临时凭据。你创建邀请并批准连接后，双方设备将共用这些凭据。'],
-    badTurn: ['Use a turn: or turns: address.', '请使用 turn: 或 turns: 地址。'],
+    badTurn: ['Check the TURN host, port and transport.', '请检查 TURN 主机名、端口和传输协议。'],
     turn: ['TURN URL', 'TURN 地址'],
     username: ['Username', '用户名'],
     credential: ['Temporary password', '临时密码'],
@@ -33,8 +33,10 @@
     connect: ['Remote desktop', '连接远程桌面'],
     tagline: ['A shared workspace for you and your AI agent.', '和智能体一起，操作另一台电脑。'],
     agent: ['Agent focus', '智能体专注'],
-    focusAgent: ['Hide extra controls and prioritize text. F6 restores the toolbar.', '精简工具栏并优先显示清晰文字，按 F6 恢复工具栏。'],
-    focused: ['Agent focus · F6 restores tools', '智能体专注 · F6 恢复工具栏'],
+    focusAgent: ['Prioritize text. Esc stays local. F6 pauses remote input.', '优先显示清晰文字，Esc 留在本机，F6 暂停远程输入。'],
+    remoteEsc: ['Send Escape to the remote computer', '向远端发送 Esc'],
+    primaryDisplay: ['Main display', '主屏幕'],
+    focused: ['Esc stays local · F6 pauses input', 'Esc 留在本机 · F6 暂停远程输入'],
     invite: ['One-time invitation', '一次性邀请'],
     placeholder: ['Paste invitation link', '粘贴邀请链接'],
     inviteTip: [
@@ -108,6 +110,19 @@
     text: ['Type into the active field on the remote computer', '输入到远程电脑当前选中的文本框'],
     send: ['Send', '发送'],
     fullscreen: ['Toggle full screen', '切换全屏'],
+    ended: ['Session ended', '会话已结束'],
+    incoming: ['Review another invitation?', '查看另一份邀请？'],
+    switchTip: ['Remote input is paused. To review the new link, disconnect first. You will not join automatically.', '远程输入已暂停。查看新邀请前需断开当前连接，不会自动加入。'],
+    stay: ['Keep this session', '保留当前会话'],
+    review: ['Disconnect and review', '断开并查看'],
+    pictureWaiting: ['Waiting for video', '等待画面'],
+    picturePaused: ['Input paused', '输入暂停'],
+    localFocus: ['Local controls', '本地操作'],
+    resume: ['Resume', '继续'],
+    badText: ['Shorten the text to 4,096 UTF-16 units or fewer. Nothing was sent.', '文字超过 4096 个 UTF-16 单元，请分段发送。原文已保留。'],
+    invalidText: ['Text contains an unsupported character. Nothing was sent.', '文字含不支持的字符，尚未发送。'],
+    textPaused: ['Wait for the remote picture before sending.', '请等远程画面恢复后再发送。'],
+    turnCredentials: ['Enter both a temporary username and password for TURN.', '请填写 TURN 临时用户名和口令。'],
     error: ['Connection failed', '连接失败'],
     back: ['Go back', '返回'],
     busy: ['Finish the current session before joining another.', '请先结束当前会话，再连接另一台电脑。']
@@ -187,15 +202,46 @@
   function releaseFocus() {
     if (state !== 'viewing') return
     focusAgent(false)
+    actions.local?.(true)
     $('mode').focus()
   }
 
+  let nextLink = ''
+  function pendingLink(invite) {
+    if (state !== 'viewing') return
+    if ($('incoming').open) return
+    nextLink = invite
+    if ($('keys').matches(':popover-open')) $('keys').hidePopover()
+    $('incoming').showModal()
+    $('stay').focus()
+  }
+  $('stay').onclick = () => $('incoming').close()
+  $('incoming').onclose = () => { nextLink = '' }
+  $('review').onclick = () => {
+    const link = nextLink
+    $('incoming').close()
+    actions.cancel()
+    if (link) prefill(link)
+  }
+  $('resume').onclick = () => actions.local(false)
+  function feed(status, canPlay = false) {
+    if (state !== 'viewing') return
+    $('viewer').dataset.feed = status
+    const live = status === 'live'
+    $('accessText').textContent = t(live ? info.control ? 'control' : 'readOnly' :
+      status === 'local' ? 'localFocus' : status === 'waiting' ? 'pictureWaiting' : 'picturePaused')
+    $('resume').hidden = status !== 'local' && !canPlay
+    for (const id of ['map', 'shortcuts', 'type', 'remoteEsc']) $(id).disabled = !live
+    video.tabIndex = live ? 0 : -1
+    if (!live && $('keys').matches(':popover-open')) $('keys').hidePopover()
+    validateText()
+  }
   function translate() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
     document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t) })
     $('language').lang = lang === 'zh' ? 'en' : 'zh-CN'
     $('invite').placeholder = t('placeholder')
-    for (const id of ['network', 'focusAgent', 'map', 'shortcuts', 'type', 'fullscreen', 'stop']) label(id, t(id))
+    for (const id of ['network', 'focusAgent', 'remoteEsc', 'map', 'shortcuts', 'type', 'fullscreen', 'stop']) label(id, t(id))
     // Avoid a native tooltip covering remote pixels when a pointer rests on the video.
     video.setAttribute('aria-label', t('viewing'))
     const hint = t('toolbar') + 'F6' + (navigator.platform.startsWith('Mac') ? t('macKeys') : '')
@@ -217,14 +263,21 @@
 
   function describe() {
     const heading = state === 'sharing' && info.control ? 'sharingControl' : state
-    const exits = { approving: 'decline', sharing: 'stopSharing', error: 'back' }
+    const exits = { approving: 'decline', sharing: 'stopSharing', error: 'back', ended: 'back' }
     document.title = t(heading) + ' · LumaDesk'
     if (state === 'viewing') {
       $('accessText').textContent = t(info.control ? 'control' : 'readOnly')
+      $('target').textContent = info.target || ''
+      $('target').hidden = !info.target
+      if (info.target) {
+        document.title = [info.target, t('primaryDisplay'), 'LumaDesk'].join(' · ')
+        $('target').title = document.title
+        video.setAttribute('aria-label', document.title)
+      }
       return
     }
     $('heading').textContent = t(heading)
-    $('guide').textContent = state === 'error' ? info.message : t(heading + 'Tip')
+    $('guide').textContent = ['error','ended'].includes(state) ? info.message : t(heading + 'Tip')
     $('cancel').textContent = t(exits[state] || 'cancel')
     if (state === 'inviting') tick()
     if (state === 'sharing') {
@@ -238,6 +291,7 @@
     notice('')
     if ($('keys').matches(':popover-open')) $('keys').hidePopover()
     if ($('typing').open) $('typing').close()
+    if ($('incoming').open) $('incoming').close()
     if ($('settings').open) $('settings').close()
     const wasHome = state === 'home'
     state = document.body.dataset.state = next
@@ -276,8 +330,9 @@
       updateMode()
       for (const id of ['map', 'shortcuts', 'type']) $(id).hidden = !data.control
       $('map').setAttribute('aria-pressed', String(Boolean(data.cross)))
-      video.focus()
-      if (data.control) notice($('escapeHint').textContent)
+      feed(data.pending ? 'waiting' : 'live')
+      if (!data.pending) video.focus()
+      if (data.control && !data.pending) notice($('escapeHint').textContent)
     } else {
       $('heading').focus()
     }
@@ -328,10 +383,10 @@
   $('pairing').onchange = showPairing
   function clearValidation() {
     $('validation').textContent = ''
-    for (const field of ['server', 'turn']) $(field).removeAttribute('aria-invalid')
+    for (const field of ['server', 'turn', 'username', 'credential']) $(field).removeAttribute('aria-invalid')
   }
   function invalid(field, key) {
-    if (field === 'turn') $('settings').querySelector('details').open = true
+    if (field !== 'server') $('settings').querySelector('details').open = true
     $(field).setAttribute('aria-invalid', 'true')
     $('validation').textContent = t(key)
     $(field).focus()
@@ -346,10 +401,14 @@
       catch { return invalid('server', 'badServer') }
       if (server === publicServer) return invalid('server', 'usePublic')
     }
-    if ((turn || $('username').value || $('credential').value) && !/^turns?:[^/\s@]{1,256}$/.test(turn)) {
-      return invalid('turn', 'badTurn')
+    const username = $('username').value.trim()
+    const credential = $('credential').value
+    if (turn || username || credential) {
+      if (!turn) return invalid('turn', 'badTurn')
+      if (!username || !credential.trim()) return invalid(!username ? 'username' : 'credential', 'turnCredentials')
+      if (!Luma.validTurn({ urls: turn, username, credential })) return invalid('turn', 'badTurn')
     }
-    Object.assign(network, { server, turn, username: $('username').value.trim(), credential: $('credential').value })
+    Object.assign(network, { server, turn, username, credential })
     updateScope()
     $('settings').close()
   }
@@ -360,6 +419,8 @@
 
   function focusAgent(enabled) {
     $('viewer').classList.toggle('focused', enabled)
+    $('remoteEsc').hidden = !enabled || !info.control
+    actions?.agent?.(enabled)
     $('focusAgent').setAttribute('aria-pressed', String(enabled))
     if (enabled && mode !== 'detail') {
       mode = 'detail'
@@ -370,6 +431,10 @@
   }
   $('focusAgent').onclick = () => {
     focusAgent(!$('viewer').classList.contains('focused'))
+    video.focus()
+  }
+  $('remoteEsc').onclick = () => {
+    actions.shortcut('escape')
     video.focus()
   }
   $('mode').onclick = () => {
@@ -395,10 +460,42 @@
       video.focus()
     }
   })
-  $('type').onclick = () => $('typing').showModal()
+  document.addEventListener('pointerdown', e => {
+    if (!$('keys').matches(':popover-open') || $('keys').contains(e.target) || $('shortcuts').contains(e.target)) return
+    $('keys').hidePopover()
+    if ($('stage').contains(e.target)) {
+      e.preventDefault()
+      e.stopPropagation()
+      video.focus()
+    }
+  }, true)
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && $('keys').matches(':popover-open')) {
+      e.preventDefault()
+      $('keys').hidePopover()
+      $('shortcuts').focus()
+    }
+  }, true)
+  function validateText() {
+    const value = $('text').value
+    const error = value.length > 4096 ? 'badText' :
+      !value.isWellFormed() || value.includes('\0') ? 'invalidText' :
+        $('viewer').dataset.feed !== 'live' ? 'textPaused' : ''
+    $('textCount').textContent = value.length + ' / 4096'
+    $('textError').textContent = error ? t(error) : ''
+    $('text').setAttribute('aria-invalid', String(['badText','invalidText'].includes(error)))
+    $('sendText').disabled = !value || !!error
+    return !$('sendText').disabled
+  }
+  $('text').oninput = validateText
+  $('type').onclick = () => { validateText(); $('typing').showModal() }
   $('typing').querySelector('form').onsubmit = event => {
     event.preventDefault()
-    actions.text($('text').value)
+    if (!validateText()) return
+    if (actions.text($('text').value) === false) {
+      $('textError').textContent = t('textPaused')
+      return
+    }
     $('typing').close()
   }
   $('typing').onclose = () => {
@@ -410,7 +507,7 @@
   window.shell = {
     video, stage: $('stage'), get lang() { return lang },
     bind(handlers) { actions = handlers },
-    set, notice, prefill, releaseFocus,
+    set, notice, prefill, releaseFocus, feed, pendingLink,
     stats(text) { $('stats').textContent = $('stats').title = text }
   }
 })()

@@ -124,3 +124,13 @@ test('helper requires explicit mode and unwinds held keys if its stream is corru
   assert.deepEqual(traces.map(t => t.down), [true, false])
   assert.equal(result.stderr.includes('ShiftRight'), false)
 })
+
+test('work area changes do not redirect or interrupt approved screen input', () => {
+  const { sameSource } = require('../native/index.cjs')
+  const source = { ...display, id: 27, rotation:0 }
+  assert.ok(sameSource(source, { ...source, workArea:{ x:1,y:2,width:42,height:27 } }))
+  assert.ok(!sameSource(source, null))
+  for (const change of [{id:42},{rotation:90},{scaleFactor:1},{bounds:{...bounds,x:5}}]) {
+    assert.ok(!sameSource(source,{...source,...change}))
+  }
+})
