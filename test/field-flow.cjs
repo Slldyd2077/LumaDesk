@@ -3,6 +3,8 @@ const assert = require('node:assert/strict')
 
 async function fieldFlow(host,viewer) {
   const h = host.page, v = viewer.page
+  await v.evaluate(() => { eventsSent.length = 0; window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')) })
+  assert.ok(await v.evaluate(() => eventsSent.some(e => e.type==='refresh')))
   const waitFeed = feed => v.waitForFunction(state => document.getElementById('viewer').dataset.feed === state,feed)
   // Synthetic keystrokes exercise the unchanged raw path. A native trial
   // on the Windows runner separately checks the receiving OS.

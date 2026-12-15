@@ -21,6 +21,9 @@ try {
   $command = (Get-Item $protocol).GetValue('')
   if ($command -ne ('"' + $exe + '" -- "%1"')) { throw 'Protocol registration mismatch' }
   if (!(Test-Path (Join-Path $target 'resources\app\native\bin\input.exe'))) { throw 'Missing helper' }
+  $records = & (Join-Path $target 'resources\app\native\bin\input.exe') --displays
+  if ($LASTEXITCODE -ne 0 -or !($records -match '^\d+,-?\d+,-?\d+,\d+,\d+$')) { throw 'No Windows monitor geometry found' }
+  Write-Host 'Windows display discovery returned a valid monitor'
   Write-Host "Verified installed client $actual and invitation handler."
   $env:LUMA_EXECUTABLE = $exe
   node test/session.cjs

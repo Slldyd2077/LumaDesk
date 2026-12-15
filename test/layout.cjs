@@ -113,7 +113,7 @@ async function check(browser, [width, height, locale, colorScheme]) {
   await page.click('#network')
   assert(await page.isChecked('#public'))
   await page.check('#custom')
-  await page.click('summary')
+  await page.click('#settings summary')
   await page.fill('#server', 'wss://signal.example.org')
   await page.fill('#turn', 'turns:turn.example.org:5349')
   await page.click('#settings button[type=submit]')
@@ -160,7 +160,7 @@ async function check(browser, [width, height, locale, colorScheme]) {
   await inspect('approving')
   await page.evaluate(() => shell.set('approving', {
     code:'012345',canControl:true,defaultName:'Notepad',
-    screens:[1,2,3].map(slot=>({slot,primary:slot === 2,width:2560,height:1440}))
+    supportsReturn:true, screens:[1,2,3].map(slot=>({slot,primary:slot === 2,width:2560,height:1440,scale:150,label:'Monitor '+slot}))
   }))
   const selected = '#displayChoices input[value="2"]'
   assert.ok(await page.isChecked(selected))

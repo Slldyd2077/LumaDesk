@@ -109,3 +109,16 @@ test('display device names and physical pixels survive a reversed enumeration at
   assert.equal(selected.length,1)
   assert.equal(matchSource(selected[0].display,[{display_id:'384'},{display_id:'93'}],screen).display_id,'93')
 })
+
+test('Windows physical bounds and click positions preserve both display edges at fractional scale', () => {
+  const {translate}=require('../native/index.cjs')
+  const {point}=require('../ui/protocol.js')
+  const box={left:9,top:46,width:1040,height:700}
+  const bounds={x:-2560,y:0,width:2560,height:1600}
+  for(const [i,j] of [[0,0],[1039,649],[60,500],[970,54],[518,325]]) {
+    const actual=point(box,2560,1600,box.left+i,box.top+25+j)
+    const mouse=translate({...actual,type:'button',button:2,down:true},bounds,'win32')
+    assert.equal(mouse.x,bounds.x+Math.round(i*2559/1039))
+    assert.equal(mouse.y,Math.round(j*1599/649))
+  }
+})

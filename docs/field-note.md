@@ -19,6 +19,14 @@ During the Mac-to-Windows comparison, dragging Explorer, scrolling and switching
 
 Explorer displayed `LumaDesk test` with English input. Ctrl+A followed by clearing worked. One Command+A attempt showed no visible selection. Focus and mapping settings are unknown. UU transferred a 135.88 MB installer. Backslash entry was inconsistent. The two-pane transfer UI, queue, pause, cancel, key mapping, screen switching, view mode and performance panel were feature observations. Workloads, versions and background activity differed.
 
+## Task 1 and the display correction
+
+**LumaDesk** created the test folder, four subfolders and a note with the date, resolution and computer name. Line breaks were lost during text entry, so the note used separators on one line. Returning to a desktop showed 4–14 ms RTT and 10–18 fps. A context menu appeared after roughly a second. Switching apps and releasing keys did not bring the window onto that display. The cursor and picture also appeared delayed. Suspected stale click positions were not recorded individually.
+
+**Follow-up** found the same desktop on the external monitor in UU. Switching to the built-in display revealed Explorer, VS Code and all four subfolders. The missing window was on another display. This observation does not establish a capture failure. UU closed and reopened the note created in LumaDesk. Its contents persisted, but an entire save, close and reopen trial through LumaDesk remains outstanding.
+
+**UU comparison** used a separate folder, four romanized subfolder names and copied text. Saving, closing and reopening a new file in the first folder succeeded. This was a different workload. Chinese renaming produced confusing IME candidates for an unknown reason. Perceptible lag was not precisely timed.
+
 ## What remains unknown
 
 - A scale divisor of 1.5 could explain the observed dimensions. Only aligned capture, encoder, WebRTC and transport metrics can distinguish causes.
