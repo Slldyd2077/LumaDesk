@@ -454,7 +454,7 @@ jobs:
   mac:
     name: Apple silicon · archive and launch
     if: github.event_name != 'workflow_dispatch' || !contains(toJSON(inputs), 'true')
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5

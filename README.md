@@ -151,7 +151,7 @@ For transfers, the host grants separate permission and the viewer chooses a loca
 | Repeat a test | [Device comparison](docs/comparison.md) · [Update and retest](docs/retest.md) |
 | Review the code | [Viewer](ui/client.js) · [Signaling](signaling/server.cjs) · [Native input](native/index.cjs) |
 
-Each host accepts one guest. A saved device can reconnect within its grant while the host app is running and the desktop is unlocked. Background presence and opening at login are opt-in. The published 0.3.2 preview has no audio or clipboard sync. The 0.7 review branch adds [optional clipboard exchange](docs/clipboard.md).
+Each host accepts one guest. A saved device can reconnect within its grant while the host app is running and the desktop is unlocked. Background presence and opening at login are opt-in. Audio is not shared. See [optional clipboard exchange](docs/clipboard.md).
 
 [What changed](CHANGELOG.md) · [Acceptance matrix](docs/acceptance.md) · [Design system](docs/design.md) · [Privacy and security boundaries](docs/privacy.md)
 

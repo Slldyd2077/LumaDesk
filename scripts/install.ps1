@@ -72,9 +72,6 @@ try {
     if ($Package) {
         if (!(Test-Path -LiteralPath $Package -PathType Leaf)) { Stop-LumaInstall missing_package }
         Copy-Item -LiteralPath $Package -Destination $setup
-    } elseif (Get-Command gh.exe -CommandType Application -ErrorAction SilentlyContinue) {
-        & gh.exe release download $tag --repo $repo --pattern $asset.file --dir $work
-        if ($LASTEXITCODE -ne 0) { Stop-LumaInstall release_unavailable }
     } else {
         $uri = "https://github.com/$repo/releases/download/$tag/$($asset.file)"
         try { Invoke-WebRequest -UseBasicParsing -Uri $uri -OutFile $setup }

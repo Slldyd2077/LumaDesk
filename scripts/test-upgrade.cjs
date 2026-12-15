@@ -1,0 +1,68 @@
+'use strict'
+// Disposable hosted runners only. Never use on a developer's workstation.
+const fs=require('node:fs')
+const path=require('node:path')
+const assert=require('node:assert/strict')
+const {spawnSync,execFileSync}=require('node:child_process')
+const {download}=require('./release.cjs')
+assert.equal(process.env.GITHUB_ACTIONS,'true')
+assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted')
+const win=process.platform==='win32'
+assert(win ? process.arch==='x64' : process.platform==='darwin' && process.arch==='arm64')
+const key=win?'windows_x64':'macos_arm64'
+const old=require('../install.json')
+const current=require('../dist/install.json')
+assert.equal(current.version,require('../package.json').version)
+const root=win?path.join(process.env.LOCALAPPDATA,'Programs','LumaDesk'):path.join(process.env.HOME,'Applications','LumaDesk.app')
+const exe=path.join(root,win?'LumaDesk.exe':'Contents/MacOS/LumaDesk')
+assert(!fs.existsSync(root))
+if(!win)assert(!fs.existsSync('/Applications/LumaDesk.app'))
+const file=path.resolve('dist',current.platforms[key].file)
+const oldFile=path.join(process.env.RUNNER_TEMP,old.platforms[key].file)
+function check(m,expected,...args) {
+  fs.writeFileSync('install.json',JSON.stringify(m,null,2)+'\n')
+  const cmd=win?['powershell.exe','-NoProfile','-File','scripts/install.ps1']:['bash','scripts/install.sh']
+  const run=spawnSync(cmd[0],[...cmd.slice(1),...args.map(a=>win?a:({'-VerifyOnly':'--verify-only','-Update':'--update','-Status':'--status','-Package':'--package'}[a]||a))],{encoding:'utf8',timeout:180000})
+  if(run.error)throw run.error
+  const receipt=JSON.parse(run.stdout.trim().split(/\r?\n/).at(-1))
+  console.log(m.version,receipt)
+  assert.equal(receipt.reason||receipt.status,expected,run.stderr)
+  if(receipt.status==='error')assert.equal(run.status,1)
+  else {
+    assert.equal(run.status,0)
+    assert.equal(receipt.version,m.version)
+    assert.equal(receipt.launched,false)
+  }
+}
+function remove(){
+  if(win)execFileSync(path.join(root,'unins000.exe'),['/VERYSILENT','/NORESTART'])
+  else fs.rmSync(root,{recursive:true})
+  assert(!fs.existsSync(exe))
+}
+function launch(){
+  execFileSync(process.execPath,['test/package-health.cjs',exe],{stdio:'inherit'})
+}
+check(current,'not_installed','-Status')
+check(current,'size_mismatch','-Package','LICENSE')
+const corrupt=structuredClone(current)
+corrupt.platforms[key].sha256='0'.repeat(64)
+check(corrupt,'digest_mismatch','-Package',file)
+assert(!fs.existsSync(root))
+check(current,'verified','-VerifyOnly','-Package',file)
+check(current,'installed','-Package',file)
+check(current,'already_installed','-Status')
+check(current,'already_installed','-Package',file)
+launch()
+remove()
+check(current,'not_installed','-Status')
+if(old.version!==current.version){
+  download(old,old.platforms[key],oldFile)
+  check(old,'installed','-Package',oldFile)
+  check(current,'different_version','-Package',file)
+  check(current,'installed','-Update','-Package',file)
+  check(old,'downgrade','-Update','-Package',oldFile)
+  check(current,'already_installed','-Status')
+  launch()
+  remove()
+  check(current,'not_installed','-Status')
+}

@@ -87,8 +87,6 @@ archive="$work/$file"
 if [ -n "$package" ]; then
   [ -f "$package" ] || fail missing_package
   /bin/cp "$package" "$archive" || fail package_read_failed
-elif command -v gh >/dev/null 2>&1; then
-  gh release download "$tag" --repo "$repo" --pattern "$file" --dir "$work" >&2 || fail release_unavailable
 else
   /usr/bin/curl -q --fail --location --silent --show-error --proto '=https' --proto-redir '=https' \
     --connect-timeout 15 --retry 2 --output "$archive" "https://github.com/$repo/releases/download/$tag/$file" || fail release_unavailable

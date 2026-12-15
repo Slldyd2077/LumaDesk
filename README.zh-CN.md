@@ -150,7 +150,7 @@ bash scripts/install.sh
 | 复现实验 | [双机对测](docs/comparison.zh-CN.md) · [更新与复测](docs/retest.zh-CN.md) |
 | 查看源码 | [远程窗口](ui/client.js) · [信令服务](signaling/server.cjs) · [原生输入](native/index.cjs) |
 
-每台被控电脑同时只允许一名访客。应用运行、桌面解锁且授权有效时，已配对设备可以直接重连。后台在线和登录时启动都需主动启用。已发布的 0.3.2 预览版不支持音频或同步剪贴板。0.7 审查分支已加入[可选的剪贴板收发](docs/clipboard.zh-CN.md)。
+每台被控电脑同时只允许一名访客。应用运行、桌面解锁且授权有效时，已配对设备可以直接重连。后台在线和登录时启动都需主动启用。不共享音频。另见[可选的剪贴板收发](docs/clipboard.zh-CN.md)。
 
 [版本记录](CHANGELOG.md) · [验收矩阵](docs/acceptance.zh-CN.md) · [设计系统](docs/design.zh-CN.md) · [隐私与安全边界](docs/privacy.zh-CN.md)
 
