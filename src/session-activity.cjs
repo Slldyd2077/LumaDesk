@@ -5,7 +5,7 @@
 // open handle or request to start a job is never activity.
 const idleMs=30*60*1000
 const lifetimeMs=4*60*60*1000
-function activity(control,clock=Date.now) {
+function activity(control,clock=()=>performance.now()) {
   const started=clock()
   let last=started,closed=false
   function sample(){

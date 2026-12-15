@@ -632,7 +632,6 @@ function createDeviceUI(ui,api,actions) {
     }
     if(data.op==='diagnostics')return s.history?.samples?.at(-1)||{pending:true}
     if(data.op!=='select' || document.querySelector('dialog[open]'))return {error:'busy'}
-    if(s.toolsSuspended && actions.current()===s)return {error:'paused'}
     if(pausedTarget(s))return {error:'paused'}
     const item=s.surfaces.find(x=>x.slot===data.slot)
     if(!item)return {error:'display'}

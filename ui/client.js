@@ -212,7 +212,7 @@
     // Opening the device picker is a temporary local navigation step.
     // Never let that step overwrite an earlier explicit owner pause.
     if(!enabled || !navigation)session.navigationPause=false
-    else if(!session.localOnly)session.navigationPause=!session.exclusive
+    else if(!session.localOnly)session.navigationPause=!session.exclusive&&!session.toolsSuspended
     if(enabled && session.exchange)exchange.suspend(session)
     session.localOnly = enabled
     session.controls?.local(enabled)

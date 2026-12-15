@@ -7,7 +7,7 @@ const warning=2*60*1000
 // The 4-hour ceiling cannot be extended. Acknowledging a warning only
 // restarts the existing idle clock. Network heartbeats, frame updates and
 // queued file requests never count as activity.
-function sessionLimit({control,allowContinue,signal,expire,clock=Date.now}){
+function sessionLimit({control,allowContinue,signal,expire,clock=()=>performance.now()}){
   const budget=activity(control,clock)
   let closed=false,token,previous=''
   function tick(){
