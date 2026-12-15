@@ -80,14 +80,14 @@ jobs:
           overwrite: true
 
   acceptance:
-    needs: assemble
-    if: always() && needs.assemble.result == 'success'
+    needs: [plan, assemble]
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.assemble.result == 'success'
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, macos-26]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 160
     steps:
       - uses: actions/checkout@v5
         with:
@@ -101,16 +101,57 @@ jobs:
           name: preview-bundle
           path: dist
       - run: npm ci
-      - name: Agent install, corrupt bytes, launch, previous-version upgrade, downgrade refusal and removal
+      - name: Install, launch, two 32-minute transfers, idle expiry, upgrade and removal
+        env:
+          LUMA_REQUIRE_LONG_TRANSFER: ${{ needs.plan.outputs.mode == 'build' }}
         run: node scripts/test-upgrade.cjs
+      - name: Save only verified duration and file receipts
+        if: needs.plan.outputs.mode == 'build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: long-transfer-${{ runner.os }}
+          path: dist/transfer-*.json
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
+
+  long-transfer:
+    name: Require Windows x64 and Apple silicon transfer receipts
+    if: >-
+      always() && !cancelled() && needs.plan.outputs.mode == 'build' &&
+      needs.assemble.result == 'success' && needs.acceptance.result == 'success'
+    needs: [plan, assemble, acceptance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-bundle
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: long-transfer-Windows
+          path: dist/transfer-proof
+      - uses: actions/download-artifact@v4
+        with:
+          name: long-transfer-macOS
+          path: dist/transfer-proof
+      - run: node scripts/check-long-transfer.cjs
 
   publish:
     if: >-
       always() && !cancelled() && github.repository == 'Slldyd2077/LumaDesk' &&
       github.ref == 'refs/heads/main' && github.event_name != 'schedule' &&
       needs.plan.outputs.mode == 'build' && needs.build.result == 'success' &&
-      needs.assemble.result == 'success' && needs.acceptance.result == 'success'
-    needs: [plan, build, assemble, acceptance]
+      needs.assemble.result == 'success' && needs.acceptance.result == 'success' &&
+      needs.long-transfer.result == 'success'
+    needs: [plan, build, assemble, acceptance, long-transfer]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -134,7 +175,7 @@ jobs:
 
   result:
     if: always()
-    needs: [plan, build, assemble, acceptance, publish]
+    needs: [plan, build, assemble, acceptance, long-transfer, publish]
     runs-on: ubuntu-latest
     steps:
       - name: Fail closed on skipped required checks
@@ -145,7 +186,7 @@ jobs:
           const jobs=JSON.parse(process.env.RESULTS)
           const required=['plan','assemble','acceptance']
           if(jobs.plan.outputs.mode==='build'){
-            required.push('build')
+            required.push('build','long-transfer')
             if(process.env.GITHUB_REF==='refs/heads/main')required.push('publish')
           }
           for(const name of required){

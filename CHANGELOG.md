@@ -1,5 +1,12 @@
 # Release history · 更新记录
 
+## 0.7.1 · Uninterrupted file transfers · 长时间文件传输
+
+- Actual reads and writes in an approved file stream now refresh the host’s inactivity timer. A paused job, a stalled request, folder browsing and heartbeats leave it unchanged. Four hours remains the maximum session length.
+- 在授权目录内实际读写新的文件块时，会刷新被控端的空闲计时。暂停、卡住、浏览目录或发送心跳都不会延长会话。单次会话上限仍为四小时。
+- Preview publishing now requires separate Windows x64 and Apple silicon receipts for full-length transfers, matching hashes and idle expiry after cancellation.
+- 发布预览版前，分别检查 Windows x64 和 Apple 芯片 Mac 上的真实时长传输、文件摘要和取消后的空闲断开记录。
+
 ## 0.7.0 · Office workspace · 远程办公
 
 - Choose clipboard directions independently. Copy once, or opt in to sharing new text and images on the active display.

@@ -25,7 +25,7 @@ function stage(dir) {
     'src/devices/presence.cjs', 'src/devices/handshake.cjs', 'src/devices/directory.cjs',
     'src/devices/policy.cjs', 'src/devices/runtime.cjs', 'signaling/presence.cjs',
     'ui/devices.css', 'ui/device-view.js', 'ui/devices.js',
-    'src/transfer-checkpoints.cjs','src/transfer-tree.cjs','src/clipboard-consent.cjs','src/clipboard.cjs','ui/exchange-policy.js','ui/clipboard.js','src/main.cjs', 'src/identify.cjs', 'ui/identify.html', 'ui/identify.css', 'src/displays.cjs', 'src/folder.cjs', 'src/transfers.cjs', 'src/preload.cjs', 'src/stop.cjs',
+    'src/session-activity.cjs','src/transfer-checkpoints.cjs','src/transfer-tree.cjs','src/clipboard-consent.cjs','src/clipboard.cjs','ui/exchange-policy.js','ui/clipboard.js','src/main.cjs', 'src/identify.cjs', 'ui/identify.html', 'ui/identify.css', 'src/displays.cjs', 'src/folder.cjs', 'src/transfers.cjs', 'src/preload.cjs', 'src/stop.cjs',
     'ui/index.html', 'ui/components.js', 'ui/style.css', 'ui/tokens.css', 'ui/controls.css',
     'ui/connection.css', 'ui/remote.css', 'ui/dialogs.css', 'ui/files.css', 'ui/diagnostics.css', 'ui/mark.svg', 'ui/stop.html', 'ui/stop.css',
     'ui/protocol.js','ui/recovery.js', 'ui/surfaces.js', 'ui/reconnect.js', 'ui/file-channel.js', 'ui/files.js','ui/transfer-view.js', 'ui/display-profile.js','ui/viewport.js','ui/feedback.js', 'ui/stats.js', 'ui/diagnostics.js', 'ui/deck.js', 'ui/pair.js', 'ui/quality.js', 'ui/controls.js', 'ui/agent.svg', 'ui/shell.js', 'ui/client.js',

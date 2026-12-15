@@ -83,7 +83,11 @@ const openInput=input.createInput
 input.createInput=(...args)=>{stats.inputStarts++;return openInput(...args)}
 const scope=require(join(root,'folder.cjs'))
 const openFolder=scope.openFolder
-scope.openFolder=(...args)=>{stats.folderQueries++;return openFolder(...args)}
+scope.openFolder=async(...args)=>{
+  stats.folderQueries++
+  const folder=await openFolder(...args)
+  return process.env.LUMA_PACED_FILES==='1'?require('./paced-files.cjs').pace(folder,stats):folder
+}
 // Per-process data only. Even simulated failures never consult or alter
 // the test operator's system clipboard.
 const clip={text:'',image:null,formats:['text/plain'],reads:0,writes:0}

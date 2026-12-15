@@ -7,8 +7,22 @@
 1. The host owner opens **File search and transfer** before approval, chooses a folder, checks **Allow sending and receiving files**, then allows control. Search alone, view-only access and sessions without file permission cannot transfer files. Do not approve on the owner's behalf.
 2. Verify the device name. Click **Transfer**, or press **F6** then **F**. Some Mac keyboards require fn + F6. The panel pauses remote input. Pick the approved local folder on first use.
 3. **Send files** focuses the local search field. **Receive files** focuses the remote one. Selecting a direction moves no data. Check the complete relative path, extension, size and date. Browse to the destination in the other pane. On narrow screens the panes stack vertically.
-4. Click the row's **Send →** or **← Receive** once. Open **Queue** to verify direction, source, destination and received bytes. Switching displays pauses the queue. Disconnecting ends the transfer. Do not overwrite, repeatedly click or retry an uncertain result.
+4. Click the row's **Send →** or **← Receive** once. Open **Queue** to verify direction, source, destination and received bytes. Switching displays pauses the queue. Disconnecting ends the active job. Do not overwrite, repeatedly click or retry an uncertain result.
 5. Wait for **Saved and verified**. Expand the SHA-256 receipt and compare it to an independent trusted digest. Close the panel and click **Resume** to return input to the remote computer. Transferring a file gives no permission to run it.
+
+## Batches and recovery in 0.7
+
+Select rows or a directory with the checkboxes. **Transfer selected** follows the source and destination shown in the toolbar. Drag between panes, or drop local files onto the remote pane. Items outside the already chosen local folder are refused. Sort by name, type, modification time or size. Select up to 100 roots per batch. A tree can include 1,024 entries and up to 32 path components. Large scans and queues have limits. Inspect skipped entries separately, including dotfiles and links. Empty folders are preserved.
+
+**Queue** locates the first failed item. Pause, resume or cancel one item or the whole queue. Retry only after checking the destination. Conflicts leave the existing file alone. Choose **Skip**, **Keep both** or **Rename** according to the task. A local human receiving a file can also review a replacement in a system dialog. The old file is retained under a new name. Agents must stop at this decision.
+
+Only a paired transfer can keep a temporary checkpoint after an interruption. Leave both apps running. Reconnect to the same device within 15 minutes, select the same local folder and destination, then explicitly select the same file for transfer. The file must match the original identity, length and modification time. Both copies of the prefix are hashed before continuing. A changed file starts a new job or requires review. There is no replay of pending actions. Cancel, lock, revoke, access changes, expiry and application exit can invalidate recovery. Temporary invitations cannot resume across sessions.
+
+The checkpoint index is in memory, bounded to eight entries and 8 GiB of staged bytes per client. A hidden partial file can remain after a crash or a moved directory. Review the directory before deleting any remnants. A folder-ready status is not proof that the enclosed files arrived. Check each file receipt. No folder or file is automatically opened or executed.
+
+## Long jobs in 0.7.1
+
+Update the host that grants folder access. Actual reads and writes on that approved stream refresh the 30-minute inactivity clock. Pausing, waiting in a queue or opening a folder cannot refresh it. Never move the mouse to keep a session alive. The four-hour session limit remains in force. If the connection ends, inspect the destination and verify the receipt before starting a new job.
 
 ## Example for Skydive
 
