@@ -153,7 +153,7 @@ For transfers, the host grants separate permission and the viewer chooses a loca
 
 Each host accepts one guest. A saved device can reconnect within its grant while the host app is running and the desktop is unlocked. Background presence and opening at login are opt-in. Audio and automatic clipboard sync are unavailable.
 
-[What changed](CHANGELOG.md) · [Design system](docs/design.md) · [Privacy and security boundaries](docs/privacy.md)
+[What changed](CHANGELOG.md) · [Acceptance matrix](docs/acceptance.md) · [Design system](docs/design.md) · [Privacy and security boundaries](docs/privacy.md)
 
 ## Build and verify
 

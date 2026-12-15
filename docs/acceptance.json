@@ -1,0 +1,710 @@
+[
+  {
+    "id": "trust",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/device-directory.test.cjs",
+      "test/device-desktop.cjs"
+    ],
+    "zh": [
+      "设备与长期配对",
+      "双向独立确认，重开保留",
+      "系统凭据与加密 SQLite",
+      "机主确认 · 空库零连接 · 独立智能体密钥",
+      "重启系统、签名变化、整机恢复"
+    ],
+    "en": [
+      "Persistent trust",
+      "Independent consent survives app restart",
+      "OS credentials and encrypted SQLite",
+      "Owner consent · zero empty-library connections · scoped agent key",
+      "OS restart, signing changes, full restore"
+    ]
+  },
+  {
+    "id": "presence",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/device-network.cjs",
+      "test/device-scale.cjs"
+    ],
+    "zh": [
+      "在线状态",
+      "认证探测与网络故障分开",
+      "共享组播或 WSS，短租约",
+      "配对后可见 · 不采集 · 状态可读",
+      "跨 Wi-Fi 与网线、实际休眠"
+    ],
+    "en": [
+      "Presence",
+      "Authenticated probes and local outages are distinct",
+      "Shared multicast or WSS with leases",
+      "Pairs only · no capture · text states",
+      "Physical Wi-Fi, Ethernet and sleep"
+    ]
+  },
+  {
+    "id": "revocation",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/device-directory.test.cjs",
+      "test/device-actions.cjs"
+    ],
+    "zh": [
+      "暂停与撤销",
+      "离线撤销，延迟恢复受阻",
+      "撤销和通知同事务，凭据另行清理",
+      "本端停控 · 失败重试 · 智能体不可恢复",
+      "双端备份同时回退"
+    ],
+    "en": [
+      "Pause and revoke",
+      "Offline revocation and delayed resume fenced",
+      "Transactional notice, deferred credential deletion",
+      "Local stop · retries · no agent resume",
+      "Simultaneously restored backups"
+    ]
+  },
+  {
+    "id": "one-time",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/session.cjs",
+      "test/reconnect-flow.cjs"
+    ],
+    "zh": [
+      "临时协助",
+      "六位核对，一次重连仍需批准",
+      "独立邀请和短期回访",
+      "逐次批准 · 无空闲流量 · 禁止代批",
+      "新旧实机间协助"
+    ],
+    "en": [
+      "Temporary assistance",
+      "Six digits, return request still needs consent",
+      "One-use invitation and return secret",
+      "Per-call consent · no idle traffic · no agent approval",
+      "Mixed physical versions"
+    ]
+  },
+  {
+    "id": "capture",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/session.cjs",
+      "test/latency.cjs"
+    ],
+    "zh": [
+      "桌面采集",
+      "桌面端已接入，基准源为合成内容",
+      "Electron 逐屏取源，保持回退",
+      "机主选屏 · 无麦克风 · 标明采集状态",
+      "DXGI、WGC、ScreenCaptureKit、真实 GPU 数据"
+    ],
+    "en": [
+      "Capture",
+      "Integrated desktop path, synthetic benchmark source",
+      "Electron per-display capture",
+      "Host selection · no microphone · visible state",
+      "DXGI, WGC, ScreenCaptureKit and actual GPU path"
+    ]
+  },
+  {
+    "id": "codec",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/latency.cjs",
+      "test/encoding-probes.cjs"
+    ],
+    "zh": [
+      "编码选择",
+      "协商与自适应已接入",
+      "实际协商结果与分辨率分别记录",
+      "不增权 · 测量最慢帧 · 智能体重清晰",
+      "五种编码与真实硬件路径"
+    ],
+    "en": [
+      "Encoding",
+      "Negotiation and adaptation implemented",
+      "Record actual codec and resolution",
+      "No grant · tail latency · agent readability",
+      "Five codecs and hardware paths"
+    ]
+  },
+  {
+    "id": "feedback",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/stats.test.cjs",
+      "test/diagnostics.test.cjs",
+      "test/latency.cjs"
+    ],
+    "zh": [
+      "画面反馈",
+      "区分 RTT、呈现及标记反馈",
+      "发端和收端统计、单调时钟",
+      "脱敏 · 采样开销 · 回执不等于结果",
+      "真实应用处理与物理显示"
+    ],
+    "en": [
+      "Feedback",
+      "RTT, presentation and marker feedback are distinct",
+      "Sender and receiver counters, monotonic clock",
+      "Redacted · sampled cost · receipt is not a result",
+      "Application time and light output"
+    ]
+  },
+  {
+    "id": "pointer",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/controls.test.cjs",
+      "test/interaction.cjs",
+      "test/multi.cjs"
+    ],
+    "zh": [
+      "键鼠顺序",
+      "拖动、和弦、失焦已验",
+      "移动合并与可靠边界",
+      "控制权 · 有界积压 · 首帧前停控",
+      "目标系统物理落点与混合 DPI"
+    ],
+    "en": [
+      "Pointer ordering",
+      "Chords, drag and blur tested",
+      "Coalescing with reliable button boundaries",
+      "Control · bounded queues · first frame required",
+      "Physical click accuracy and mixed DPI"
+    ]
+  },
+  {
+    "id": "text",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/field-flow.cjs",
+      "test/interaction.cjs",
+      "test/windows-browser.cjs"
+    ],
+    "zh": [
+      "精确输入",
+      "原样输入、显式文字、路径和换行",
+      "焦点检查与 Unicode 投递",
+      "键鼠许可 · 有限长度 · 区分投递与核实",
+      "真实输入法、密码框、剪贴板"
+    ],
+    "en": [
+      "Text input",
+      "Literal input, explicit text, paths and newlines",
+      "Focus check and Unicode delivery",
+      "Control · finite limit · posted vs verified",
+      "Physical IMEs, password fields, clipboard"
+    ]
+  },
+  {
+    "id": "surface",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/multi.cjs",
+      "test/device-actions.cjs"
+    ],
+    "zh": [
+      "多机多屏",
+      "前台唯一，最多四机四屏",
+      "独立来源和代次隔离",
+      "逐屏授权 · 后台目标 2 fps · F6",
+      "热拔插与真实焦点"
+    ],
+    "en": [
+      "Multiple targets",
+      "One foreground, four computers with up to four displays each",
+      "Distinct tracks and selection generations",
+      "Per display · 2 fps preview target · F6",
+      "Hot plug and OS focus"
+    ]
+  },
+  {
+    "id": "zoom",
+    "priority": "P0",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "显示缩放",
+      "现有适应与全屏，缺少数码缩放",
+      "共用几何换算，保存本地屏幕偏好",
+      "不增权 · 无像素读回 · 坐标重算",
+      "1:1、边缘、拖动、尺寸改变"
+    ],
+    "en": [
+      "Display scaling",
+      "Fit and fullscreen exist, zoom needed",
+      "Shared geometry, local display preferences",
+      "No grant · no readback · remap coordinates",
+      "1:1, edges, drag, resize"
+    ]
+  },
+  {
+    "id": "recovery",
+    "priority": "P0",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "断线恢复",
+      "现有断线结束，需安全恢复",
+      "冻结输入、重新认证与首帧门禁",
+      "不重放 · 有限重试 · 显式继续",
+      "抖动、切换接入点、信令重启"
+    ],
+    "en": [
+      "Recovery",
+      "Currently ends on disconnection",
+      "Freeze, authenticate and wait for a fresh frame",
+      "No replay · bounded retries · explicit resume",
+      "Roaming, outages and server restart"
+    ]
+  },
+  {
+    "id": "clipboard",
+    "priority": "P0",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "双向剪贴板",
+      "当前远端粘贴使用远端剪贴板",
+      "独立策略、按需交换和去重",
+      "默认关 · 限速 · 绑定前台目标",
+      "跨系统文字图片与敏感标记"
+    ],
+    "en": [
+      "Clipboard",
+      "Paste currently uses the remote clipboard",
+      "Separate policy and deduplication",
+      "Off by default · bounded traffic · foreground only",
+      "Cross-OS images, text, exclusion markers"
+    ]
+  },
+  {
+    "id": "queue",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/transfers.test.cjs",
+      "test/transfer-flow.cjs",
+      "test/agent-files.cjs"
+    ],
+    "zh": [
+      "单文件双向队列",
+      "按接收字节与摘要回执",
+      "隔离目录与独立数据通道",
+      "目录授权 · 让路输入 · 逐项回执",
+      "慢盘、大文件、真实跨网"
+    ],
+    "en": [
+      "Bidirectional queue",
+      "Received bytes and matching receipt",
+      "Scoped roots, separate channel",
+      "Folder grant · input priority · per-file receipt",
+      "Slow disk, large cross-network files"
+    ]
+  },
+  {
+    "id": "batch",
+    "priority": "P0",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "批量与文件夹",
+      "缺递归、拖入和多选",
+      "清单、限量枚举、目录逐层核验",
+      "不扩大目录 · 分批调度 · 汇总结果",
+      "长路径与文件系统差异"
+    ],
+    "en": [
+      "Batches and folders",
+      "Recursive, drag and selection needed",
+      "Bounded manifests, validate every directory",
+      "No wider scope · batching · aggregate status",
+      "Long paths, different filesystems"
+    ]
+  },
+  {
+    "id": "resume",
+    "priority": "P0",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "断点与冲突",
+      "现有重名拒绝、取消清理",
+      "身份、偏移、摘要与目的地复核",
+      "替换须批准 · 限制暂存 · 明确原因",
+      "磁盘不足、换盘、断网"
+    ],
+    "en": [
+      "Resume and conflicts",
+      "Current conflicts preserve originals",
+      "Recheck identity, offsets, hashes and destination",
+      "Confirm replacement · bounded staging · reasons",
+      "Low disk, changed volume, network loss"
+    ]
+  },
+  {
+    "id": "permissions",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/layout.cjs",
+      "test/native.test.cjs"
+    ],
+    "zh": [
+      "权限诊断",
+      "Mac 录屏引导与系统限制",
+      "按需申请，未知保持未知",
+      "不扩权 · 按需 · 恢复建议",
+      "两端系统权限变化"
+    ],
+    "en": [
+      "Permissions",
+      "Mac screen guidance and OS limits",
+      "On-demand checks with explicit unknowns",
+      "No escalation · on demand · recovery steps",
+      "Real permission changes"
+    ]
+  },
+  {
+    "id": "updater",
+    "priority": "P0",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "更新与回滚",
+      "现有安装脚本，缺应用内更新",
+      "渠道、摘要、签名与原子切换",
+      "机主批准 · 任务保护 · 可验证步骤",
+      "升级兼容性与失败恢复"
+    ],
+    "en": [
+      "Updates",
+      "Existing install scripts, in-app flow pending",
+      "Channel, digest, signer and atomic handoff",
+      "Owner approval · protect tasks · verified steps",
+      "Upgrade continuity and rollback"
+    ]
+  },
+  {
+    "id": "tools",
+    "priority": "P1",
+    "evidence": [
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
+    ],
+    "tests": [
+      "test/device-actions.cjs",
+      "test/device-desktop.cjs"
+    ],
+    "zh": [
+      "智能体接口",
+      "已有受限设备接口",
+      "主进程核验来源，签名握手",
+      "单独授权 · 按需 · 不可提权",
+      "真实 Skydive 与 macOS 权限"
+    ],
+    "en": [
+      "Agent interface",
+      "Restricted device API works",
+      "Main-process authority, signed origin",
+      "Scoped consent · on demand · no escalation",
+      "Real Skydive and OS permissions"
+    ]
+  },
+  {
+    "id": "focus",
+    "priority": "P1",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "结果与焦点",
+      "当前提供窗口类别和投递状态",
+      "按权限查询控件，不读敏感值",
+      "最少字段 · 按需 · 保留未确认",
+      "UIA、AX、焦点被抢"
+    ],
+    "en": [
+      "Focus and results",
+      "Window category and posting status exist",
+      "Query scoped focus metadata only",
+      "Minimal data · on demand · keep unconfirmed state",
+      "UIA, AX and focus theft"
+    ]
+  },
+  {
+    "id": "mcp",
+    "priority": "P1",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "结构化工具与交接",
+      "专用接口需版本化",
+      "最小工具集，按会话和来源校验",
+      "默认关闭 · 本地 · 不代批",
+      "真实客户工具及撤销"
+    ],
+    "en": [
+      "Structured tools and handoff",
+      "Versioning needed",
+      "Minimum API with session and caller checks",
+      "Opt-in · local · no approval tools",
+      "Real integrations and revocation"
+    ]
+  },
+  {
+    "id": "audio",
+    "priority": "P1",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "系统声音",
+      "音频默认关闭",
+      "系统回环与会话独立授权",
+      "不采麦克风 · 单向 · 本地静音",
+      "双向系统、输出设备、音画同步"
+    ],
+    "en": [
+      "System audio",
+      "Audio off",
+      "System loopback with separate consent",
+      "No microphone · one-way · local mute",
+      "Both OS directions, output and sync"
+    ]
+  },
+  {
+    "id": "window",
+    "priority": "P1",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "小窗与独立屏",
+      "当前单窗口预览",
+      "仅查看投影与本地置顶",
+      "获准屏幕 · 低帧 · 无额外控制",
+      "多显示器窗口移动"
+    ],
+    "en": [
+      "Secondary windows",
+      "Single-window previews exist",
+      "View-only projections and local pinning",
+      "Approved displays · low rate · no extra input",
+      "Moving between physical monitors"
+    ]
+  },
+  {
+    "id": "snapshot",
+    "priority": "P1",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "截图与历史",
+      "当前仅脱敏诊断",
+      "显式保存、元数据历史可清除",
+      "逐次请求 · 不持续记录 · 来源可查",
+      "隐私与文件权限"
+    ],
+    "en": [
+      "Screenshots and history",
+      "Redacted diagnostics only",
+      "Explicit saves and erasable metadata",
+      "Per action · no constant recording · source labels",
+      "Privacy and file permissions"
+    ]
+  },
+  {
+    "id": "local-lock",
+    "priority": "P1",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "客户端锁与超时",
+      "当前跟随系统锁、四小时上限",
+      "本地认证和到期提示",
+      "不可远程解锁 · 按需 · 明示暂停",
+      "Windows Hello 与 Mac 身份验证"
+    ],
+    "en": [
+      "Client lock and timeout",
+      "OS lock and four-hour limit exist",
+      "Local authentication and expiry warning",
+      "No remote unlock · on demand · visible pause",
+      "Windows Hello and Mac identity verification"
+    ]
+  },
+  {
+    "id": "optional",
+    "priority": "P1",
+    "evidence": [
+      "plan"
+    ],
+    "tests": [],
+    "zh": [
+      "唤醒与虚拟屏",
+      "研究阶段，不安装驱动",
+      "硬件支持和单独签名审查",
+      "明确配置 · 默认关闭 · 不越过锁屏",
+      "网卡、驱动、签名、卸载"
+    ],
+    "en": [
+      "Wake and virtual displays",
+      "Research only, no driver installation",
+      "Hardware support and signing review",
+      "Explicit setup · opt-in · no lock bypass",
+      "NIC, driver, signing, uninstall"
+    ]
+  },
+  {
+    "id": "benchmark",
+    "priority": "P0",
+    "evidence": [
+      "plan",
+      "source",
+      "auto",
+      "sim"
+    ],
+    "tests": [
+      "test/benchmark.test.cjs",
+      "test/latency.cjs"
+    ],
+    "zh": [
+      "基准与任务对照",
+      "已能记录合成反馈，缺匹配实机样本",
+      "固定任务、保留失败、按环境分组",
+      "专用设备 · 单软件独立运行 · 逐步核验",
+      "UU、Skydive 同条件对照"
+    ],
+    "en": [
+      "Controlled trials",
+      "Synthetic measurements, no matched physical samples",
+      "Fixed tasks, retain failures, group by environment",
+      "Dedicated devices · one tool at a time · verify",
+      "Matched UU and Skydive trials"
+    ]
+  }
+]

@@ -152,7 +152,7 @@ bash scripts/install.sh
 
 每台被控电脑同时只允许一名访客。应用运行、桌面解锁且授权有效时，已配对设备可以直接重连。后台在线和登录时启动都需主动启用。暂不支持音频或自动同步剪贴板。
 
-[版本记录](CHANGELOG.md) · [设计系统](docs/design.zh-CN.md) · [隐私与安全边界](docs/privacy.zh-CN.md)
+[版本记录](CHANGELOG.md) · [验收矩阵](docs/acceptance.zh-CN.md) · [设计系统](docs/design.zh-CN.md) · [隐私与安全边界](docs/privacy.zh-CN.md)
 
 ## 构建与验证
 
