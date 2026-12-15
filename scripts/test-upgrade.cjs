@@ -20,6 +20,9 @@ const key=win?'windows_x64':'macos_arm64'
 const old=require('../install.json')
 const current=require('../dist/install.json')
 assert.equal(current.version,require('../package.json').version)
+if(process.env.GITHUB_ACTIONS==='true' && old.version!==current.version){
+  assert.equal(process.env.LUMA_REQUIRE_LONG_TRANSFER,'true','A candidate upgrade requires the wall-clock transfer regression')
+}
 const root=win?path.join(process.env.LOCALAPPDATA,'Programs','LumaDesk'):path.join(process.env.HOME,'Applications','LumaDesk.app')
 const exe=path.join(root,win?'LumaDesk.exe':'Contents/MacOS/LumaDesk')
 assert(!fs.existsSync(root))

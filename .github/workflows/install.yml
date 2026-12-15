@@ -80,8 +80,8 @@ jobs:
           overwrite: true
 
   acceptance:
-    needs: assemble
-    if: always() && needs.assemble.result == 'success'
+    needs: [plan, assemble]
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.assemble.result == 'success'
     strategy:
       fail-fast: false
       matrix:

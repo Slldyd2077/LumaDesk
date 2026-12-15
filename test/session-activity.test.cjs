@@ -115,3 +115,13 @@ test('the release check rejects skipped, simulated, partial, wrong-architecture 
     assert.throws(()=>check(changed))
   }
 })
+
+test('both the installer and the publish gate depend directly on the release plan and matching receipts',()=>{
+  const yml=require('node:fs').readFileSync(join(__dirname,'../.github/workflows/install.yml'),'utf8').replaceAll('\r','')
+  const acceptance=yml.split('  acceptance:')[1].split('  long-transfer:')[0]
+  assert.match(acceptance,/needs: \[plan, assemble\]/)
+  assert.match(acceptance,/LUMA_REQUIRE_LONG_TRANSFER: .*needs\.plan\.outputs\.mode == 'build'/)
+  assert.match(acceptance,/if-no-files-found: error/)
+  assert.match(yml,/needs\.long-transfer\.result == 'success'/)
+  assert.match(yml,/required\.push\('build','long-transfer'\)/)
+})
