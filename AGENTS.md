@@ -52,3 +52,13 @@ The final stdout line is JSON. Exit 0 with `installed` or `already_installed` co
 For source changes, use the [contribution guide](CONTRIBUTING.md). Installer pins describe the published binaries and can lag the development version. Do not repoint them until release assets have been downloaded and checked.
 
 开发请看[贡献指南](CONTRIBUTING.md)。安装清单对应已发布的二进制文件，版本可以落后于开发分支。只有读回发布附件并完成校验后才能更新清单。
+
+### Product design · 产品设计
+
+Before implementing any new feature, review its host screen as a whole. Read [Design system](docs/design.md) or [设计系统](docs/design.zh-CN.md). Define the visual hierarchy, interaction flow, runtime cost and agent path together. Reuse semantic tokens and shared controls. Integrate or remove redundant actions instead of appending buttons, copy and dialogs. Keep stable automation IDs, keyboard behavior, authorization boundaries and the video coordinate system.
+
+每次新增功能前先复核所在页面。一起设计视觉层级、交互路径、性能开销和智能体操作方式。复用令牌与共享组件。合并重复入口，避免继续堆叠按钮、说明和弹窗。保留自动化定位、快捷键、权限边界和远控画面坐标。
+
+For each major feature, revisit composition, information order, spacing rhythm and task efficiency after implementation. Record before and after evidence, actual task outcomes, focus and geometry checks, measured cost and remaining gaps. Test Windows and macOS, both languages, themes, high DPI and compact windows. Use synthetic data for recordings. Never publish private captures, real invitations or credentials.
+
+每个重大功能完成后，再审一次整体构图、信息顺序、视觉节奏和操作效率。记录前后对照、真实任务结果、焦点与热区稳定性、实测开销和未验证项。覆盖 Windows、macOS、中英文、深浅色、高 DPI 与窄窗。用合成数据录制，不公开个人画面、真实邀请或凭据。

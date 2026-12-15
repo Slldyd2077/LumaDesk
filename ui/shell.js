@@ -4,6 +4,15 @@
   const publicServer = 'wss://0.peerjs.com'
   const copy = {
     language: ['中文', 'English'],
+    agentHelp: ['Keep text sharp and Esc on this computer.', '优先保留文字细节，Esc 留在本机。'],
+    pauseInput: ['Pause input','暂停输入'],
+    queueEmpty: ['No transfers yet', '暂无传输任务'],
+    presented: ['Presented', '呈现帧率'],
+    rtt: ['Network RTT', '网络往返'],
+    bitrateDown: ['Incoming', '接收码率'],
+    sending: ['Sending…', '发送中…'],
+    copyBusy: ['Copying…','复制中…'],
+    nameTooLong: ['Shorten the name to 32 characters.', '名称最多 32 个字符，请缩短后再试。'],
     identifyDisplays: ['Identify displays', '识别显示器'],
     watch: ['Pause input and watch','暂停输入，仅观看'],
     refreshVideo: ['Request a fresh frame','请求刷新画面'],
@@ -78,30 +87,30 @@
     username: ['Username', '用户名'],
     credential: ['Temporary password', '临时密码'],
     apply: ['Apply', '应用'],
-    connect: ['Remote desktop', '连接远程桌面'],
-    tagline: ['A shared workspace for you and your AI agent.', '和智能体一起，操作另一台电脑。'],
+    connect: ['Connect to a computer', '连接远程桌面'],
+    tagline: ['Use the link created in LumaDesk on the other computer.', '请使用对方在 LumaDesk 创建的链接。'],
     agent: ['Agent focus', '智能体专注'],
-    focusAgent: ['Prioritize text. Esc stays local. F6 pauses remote input.', '优先显示清晰文字，Esc 留在本机，F6 暂停远程输入。'],
+    focusAgent: ['Agent focus · Esc stays local, F6 pauses input', '智能体专注 · Esc 留在本机，F6 暂停输入'],
     remoteEsc: ['Send Escape to the remote computer', '向远端发送 Esc'],
     primaryDisplay: ['Main display', '主屏幕'],
     focused: ['Esc stays local · F6 pauses input', 'Esc 留在本机 · F6 暂停远程输入'],
     invite: ['One-time invitation', '一次性邀请'],
     placeholder: ['Paste invitation link', '粘贴邀请链接'],
     inviteTip: [
-      'Use the link created on the computer you want to control.',
-      '请使用对方在 LumaDesk 创建的邀请链接。'
+      'You’ll verify a six-digit code before connecting.',
+      '连接前请与对方核对六位数字。'
     ],
     invalid: ['This invitation is invalid or expired. Ask for a new link.', '邀请无效或已过期，请对方重新创建。'],
     via: ['Connect via ', '将通过以下服务器连接 '],
     join: ['Connect', '连接'],
     share: ['Share this computer', '共享这台电脑'],
     shareTip: [
-      'You approve each connection before anyone sees your screen.',
-      '每次连接都需要你允许，对方才能看到屏幕。'
+      'Your screen stays private until you approve the request.',
+      '对方需经你批准才能查看屏幕。'
     ],
     host: ['Create invitation', '创建邀请'],
-    scope: ['Sharing on the local network. For internet pairing, open Network.', '当前使用局域网共享。可在「网络设置」中切换到公网配对。'],
-    hosted: ['Sharing via ', '共享使用的服务器 '],
+    scope: ['LAN pairing · Approval required', '局域网配对 · 每次连接需确认'],
+    hosted: ['Pairing via ', '配对服务 '],
     preparing: ['Creating invitation…', '正在创建邀请…'],
     preparingTip: ['Your screen is still private.', '你的屏幕尚未共享。'],
     inviting: ['Invitation ready', '邀请已就绪'],
@@ -150,7 +159,7 @@
     sharing: ['Screen sharing is on', '正在共享屏幕'],
     sharingControl: ['Remote control is active', '对方正在控制这台电脑'],
     sharingTip: ['Your guest can see only the displays you selected. Remote input is off.', '对方只能查看你选中的屏幕，无法操作键鼠。'],
-    sharingControlTip: ['The other person can see your main screen and use your keyboard and mouse.', '对方能看到你的主屏幕，也能操作键盘和鼠标。'],
+    sharingControlTip: ['Your guest can see the selected displays and use your keyboard and mouse.', '对方能看到你选中的屏幕，并可操作本机键鼠。'],
     emergency: ['Stop immediately with ', '立即停止共享 '],
     viewing: ['Remote desktop', '远程桌面'],
     toolbar: ['Focus the toolbar with ', '切回本机工具栏 '],
@@ -205,7 +214,16 @@
     busy: ['Finish the current session before joining another.', '请先结束当前会话，再连接另一台电脑。']
   }
 
+  const {icon,describe:annotate,update}=LumaUI
   const video = $('video')
+  const platform=document.documentElement.dataset.platform
+  const osName=platform==='win32'?'Windows':'macOS'
+  $('build').textContent=osName
+  if(window.desk?.request) {
+    Promise.resolve(window.desk.request('version')).then(value=>{
+      if(typeof value==='string' && /^\d+\.\d+\.\d+$/.test(value)) $('build').textContent=osName+' · '+value
+    }).catch(()=>{})
+  }
   let buffered = false
   const network = { server: '', turn: '', username: '', credential: '' }
   let lang = navigator.language.startsWith('zh') ? 'zh' : 'en'
@@ -221,8 +239,7 @@
   let returnTo = 'invite'
 
   function label(id, text) {
-    $(id).setAttribute('aria-label', text)
-    $(id).title = text
+    annotate($(id),text)
   }
 
   function notice(text) {
@@ -232,7 +249,8 @@
   }
 
   function updateScope() {
-    $('network').toggleAttribute('data-custom', Boolean(network.server || network.turn))
+    $('network').toggleAttribute('data-custom', Boolean(network.server || network.turn || buffered))
+    $('network').title=t('network')+' · '+t(network.server===publicServer?'public':network.server?'custom':'lan')
     $('scope').textContent = network.server ? t('hosted') + network.server : t('scope')
   }
 
@@ -340,6 +358,8 @@
     const ok = n > 0 && n <= 4 && Array.from($('shareName').value).length <= 32
     $('approve').disabled = $('viewOnly').disabled = !ok
     $('displayHelp').textContent = t(n < 1 || n > 4 ? 'needDisplay' : info.single ? 'upgrade' : 'scopeHelp')
+    $('displayHelp').classList.toggle('invalid',n < 1 || n > 4)
+    $('shareNameHelp').textContent=t(Array.from($('shareName').value).length>32?'nameTooLong':'shareNameHelp')
     $('shareName').setAttribute('aria-invalid', String(Array.from($('shareName').value).length > 32))
     return ok
   }
@@ -359,7 +379,7 @@
       if (display.device) text.title = 'Windows DISPLAY' + display.device
       const resolution = document.createElement('small')
       resolution.textContent = display.width + ' × ' + display.height + (display.scale ? ' · '+display.scale+'%' : '')
-      row.append(input, text, resolution)
+      row.append(input,icon('monitor',16), text, resolution)
       $('displayChoices').appendChild(row)
     }
     validateSelection()
@@ -367,6 +387,7 @@
   $('identifyDisplays').onclick = () => actions.identify()
   $('shareName').oninput = validateSelection
   function permission(status) {
+    $('screenPermission').dataset.status=status
     $('permissionState').textContent = t(['denied','restricted','granted'].includes(status) ? status : 'unknown')
     $('openRecording').disabled = status === 'restricted'
     $('restartApp').disabled = status === 'restricted'
@@ -377,9 +398,9 @@
   $('checkRecording').onclick = () => actions.recheck()
   function translate() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
-    document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t) })
+    document.querySelectorAll('[data-t]').forEach(el => { update(el,t(el.dataset.t)) })
     label('access',t('performance'))
-    label('stats',t('performance'))
+    label('stats',t('performance')+' · '+t('rtt'))
     $('language').lang = lang === 'zh' ? 'en' : 'zh-CN'
     $('invite').placeholder = $('extraInvite').placeholder = t('placeholder')
     $('screens').setAttribute('aria-label', t('screenList'))
@@ -457,6 +478,7 @@
     if (!approving) $('folderConsent').hidden = true
     focusAgent(false)
     $('stats').textContent = ''
+    $('stats').title = t('performance')
     if (viewing) $('stats').after($('notice'))
     else document.body.append($('notice'))
     $('ticket').hidden = next !== 'inviting'
@@ -476,8 +498,15 @@
     $('approve').hidden = !approving || !data.canControl
     $('viewOnly').hidden = !approving
     $('hotkey').hidden = next !== 'sharing'
-    $('cancel').classList.toggle('danger', next === 'sharing')
-    $('indicator').setAttribute('d', next === 'error' ? 'M12 7v4m0 2v.1' : 'M9 10h6m-3-3v6')
+    $('cancel').classList.toggle('danger', next === 'sharing' || approving)
+    if (!viewing && next!=='home') {
+      const symbol=icon(({error:'warning',inviting:'link',approving:'shield',waiting:'clock',returning:'history',ended:'check',
+        sharing:'monitor',connecting:'transfer',preparing:'clock'})[next]||'monitor',24)
+      symbol.firstChild.id='indicator'
+      $('signal').replaceChildren(symbol)
+
+      $('session').setAttribute('aria-busy',String(['connecting','preparing'].includes(next)))
+    }
     if (next === 'home') {
       document.title = 'LumaDesk'
       parseInvite()
@@ -500,7 +529,11 @@
       if (!data.pending) video.focus()
       if (data.control && !data.pending) notice($('escapeHint').textContent)
     } else {
-      $('heading').focus()
+      $('heading').focus({preventScroll:true})
+      if(approving) {
+        document.querySelector('.sessionMain').scrollTop=0
+        document.querySelector('.sessionLayout').scrollTop=0
+      }
     }
   }
 
@@ -518,6 +551,10 @@
   }
   $('copy').onclick = async () => {
     const ticket = info.invite
+    const button=$('copy')
+    if (button.disabled || button.hasAttribute('aria-busy')) return
+    button.setAttribute('aria-busy','true')
+    update(button.querySelector('span'),t('copyBusy'))
     try {
       await actions.copy(ticket)
       if (ticket === info.invite) notice(t('copied'))
@@ -525,6 +562,9 @@
       if (ticket !== info.invite) return
       $('ticketValue').select()
       notice(t('copyFailed'))
+    } finally {
+      button.removeAttribute('aria-busy')
+      update(button.querySelector('span'),t('copy'))
     }
   }
   function approve(control) {
@@ -620,6 +660,9 @@
     $('map').textContent = value
     label('map',t('map')+' · '+value)
   }
+  $('keys').addEventListener('toggle',event=>{
+    $('shortcuts').setAttribute('aria-expanded',String(event.newState==='open'))
+  })
   $('watch').onclick = () => { $('keys').hidePopover(); releaseFocus() }
   $('refreshVideo').onclick = () => { $('keys').hidePopover(); actions.refresh(); video.focus() }
   $('literal').onclick = () => {
@@ -647,7 +690,26 @@
       video.focus()
     }
   })
+  // Swallow only a repeat press on the pixel where a local dialog was
+  // just dismissed. Never delay a deliberate press elsewhere on the video.
+  let lastLocal, dismissed
+  for (const modal of document.querySelectorAll('dialog')) {
+    modal.addEventListener('close',()=>{
+      if (lastLocal?.modal===modal && performance.now()-lastLocal.at<450) dismissed=lastLocal
+      lastLocal=null
+    })
+  }
   document.addEventListener('pointerdown', e => {
+    const modal=e.target.closest('dialog')
+    const repeat=dismissed
+    dismissed=null
+    lastLocal=modal?{modal,x:e.clientX,y:e.clientY,button:e.button,at:performance.now()}:null
+    if (repeat && e.target===video && e.button===repeat.button && performance.now()-repeat.at<350 &&
+        Math.hypot(e.clientX-repeat.x,e.clientY-repeat.y)<4) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      return
+    }
     if (!$('keys').matches(':popover-open') || $('keys').contains(e.target) || $('shortcuts').contains(e.target)) return
     $('keys').hidePopover()
     if ($('stage').contains(e.target)) {
@@ -659,6 +721,7 @@
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && $('keys').matches(':popover-open')) {
       e.preventDefault()
+      e.stopImmediatePropagation()
       $('keys').hidePopover()
       $('shortcuts').focus()
     }
@@ -673,7 +736,8 @@
           $('viewer').dataset.feed !== 'live' ? 'textPaused' : ''
     const multiple = !pathMode && info.platform === 'win32' && /[\r\n]/.test(value)
     $('lineHelp').hidden = !multiple
-    $('sendText').textContent = t(multiple ? 'sendLines' : 'send')
+    update($('sendText'),t(sending ? 'sending' : multiple ? 'sendLines' : 'send'))
+    $('typing').setAttribute('aria-busy',String(sending))
     $('textCount').textContent = value.length + ' / 4096'
     $('textError').textContent = error ? t(error) : ''
     $('text').setAttribute('aria-invalid', String(['badText','invalidText','invalidPath'].includes(error)))
@@ -702,7 +766,9 @@
     const id = ++attempt
     const value = $('text').value
     sending = $('text').readOnly = $('sendText').disabled = true
-    const status = await actions.text(value)
+    validateText()
+    let status
+    try { status = await actions.text(value) } catch { status='unconfirmed' }
     if (id !== attempt || !$('typing').open) return
     sending = $('text').readOnly = false
     validateText()

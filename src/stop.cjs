@@ -8,7 +8,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const describe = slot => {
     const operating = control && slot !== null
     const scope = operating ? '#' + slot : '#' + all
-    document.querySelector('strong').textContent =
+    const label=document.querySelector('strong')
+    label.title=label.textContent =
       (zh ? operating ? '正在控制 ' : '正在共享 ' : operating ? 'Controlling ' : 'Sharing ') + scope
   }
   describe(null)
@@ -16,5 +17,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.querySelector('kbd').textContent = process.platform === 'darwin' ? '⌘⌥⇧D' : 'Ctrl+Alt+Shift+D'
   const stop = document.querySelector('button')
   stop.textContent = zh ? '断开' : 'Stop'
+  stop.title=zh?'立即断开本次共享':'Stop this sharing session now'
+  stop.setAttribute('aria-label',stop.title)
   stop.addEventListener('click', () => ipcRenderer.send('session', 'stop'))
 })

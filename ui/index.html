@@ -9,84 +9,90 @@
 </head>
 <body data-state="home">
   <header id="top">
-    <h1 class="identity"><img src="mark.svg" alt="" width="32" height="32">LumaDesk</h1>
+    <h1 class="identity"><img src="mark.svg" alt="" width="28" height="28">LumaDesk</h1>
     <div class="tools">
-      <button id="lastDiagnostics" class="quiet" hidden data-t="lastDiagnostics"></button>
-      <button id="network" class="quiet" aria-haspopup="dialog">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h9m5 0h4M3 17h4m5 0h9"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg>
-        <span data-t="network"></span>
-      </button>
-      <button id="language" class="quiet">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18"/></svg>
-        <span data-t="language"></span>
-      </button>
+      <button id="lastDiagnostics" class="quiet" aria-haspopup="dialog" hidden><i data-icon="history"></i><span data-t="lastDiagnostics"></span></button>
+      <button id="network" class="quiet" aria-haspopup="dialog"><i data-icon="network"></i><span data-t="network"></span></button>
+      <button id="language" class="quiet"><i data-icon="globe"></i><span data-t="language"></span></button>
     </div>
   </header>
-
   <main id="desk">
     <section id="home">
       <div class="sheet">
         <form id="connect" autocomplete="off">
-          <div class="eyebrow" lang="en"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v12a3 3 0 0 0 3 3h13L4 5Zm13-3q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5Z"/></svg>Computer Use</div>
-          <h2 data-t="connect"></h2>
-          <p class="tagline" data-t="tagline"></p>
-          <label for="invite" data-t="invite"></label>
-          <div class="invite-field"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-2 7-3 3a5 5 0 0 1-7-7l3-3m5-1 3-3a5 5 0 0 1 7 7l-3 3"/></svg>
-          <input id="invite" required spellcheck="false" autocorrect="off" autocapitalize="off" dir="ltr" aria-describedby="inviteTip"></div>
-          <button id="join" class="primary" type="submit" disabled aria-describedby="inviteTip">
-            <span data-t="join"></span>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-          </button>
-          <p id="inviteTip" role="status"></p>
+          <div class="joinBody">
+            <div class="introGlyph"><i data-icon="monitor" data-size="24"></i></div>
+            <h2 data-t="connect"></h2>
+            <p class="tagline" data-t="tagline"></p>
+            <label for="invite" data-t="invite"></label>
+            <div class="joinLine">
+              <div class="invite-field">
+                <i data-icon="link"></i>
+                <input id="invite" required spellcheck="false" autocorrect="off" autocapitalize="off" dir="ltr" aria-describedby="inviteTip">
+              </div>
+              <button id="join" class="primary" type="submit" disabled aria-describedby="inviteTip">
+                <span data-t="join"></span><i data-icon="arrow" data-size="16"></i>
+              </button>
+            </div>
+            <p id="inviteTip" role="status"></p>
+          </div>
+          <div class="agentNote">
+            <i data-icon="agent" data-size="20"></i>
+            <div><h3 data-t="agent"></h3><p data-t="agentHelp"></p></div>
+            <span class="localShortcut"><kbd>F6</kbd><span data-t="pauseInput"></span></span>
+          </div>
         </form>
         <div class="local">
-          <img class="art" alt="" src="agent.svg" draggable="false">
-          <h2 data-t="share"></h2>
-          <p data-t="shareTip"></p>
-          <button id="host" aria-describedby="scope">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14V6q0-2 2-2h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2zm9 2v4m-4 0h8M9 10h6m-3-3v6"/></svg>
-            <span data-t="host"></span>
-          </button>
+          <div class="localBody">
+            <img class="art" alt="" src="agent.svg" width="312" height="204" draggable="false">
+            <h2 data-t="share"></h2>
+            <p data-t="shareTip"></p>
+            <button id="host" aria-describedby="scope">
+              <i data-icon="add" data-size="16"></i><span data-t="host"></span>
+            </button>
+          </div>
         </div>
+        <section id="recent" hidden>
+          <h2 data-t="recent"></h2>
+          <div id="recentRows"></div>
+          <p data-t="recentTip"></p>
+        </section>
       </div>
-      <section id="recent" class="sheet" hidden>
-        <h2 data-t="recent"></h2>
-        <div id="recentRows"></div>
-        <p data-t="recentTip"></p>
-      </section>
       <div class="footnote">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM9 12l2 2 4-5"/></svg>
-        <p id="scope"></p>
+        <i data-icon="shield" data-size="16"></i><p id="scope"></p>
+        <span id="build"></span>
       </div>
     </section>
-
     <section id="session" class="sheet" hidden aria-labelledby="heading">
-      <span id="signal" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M3 14V6q0-2 2-2h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2zm9 2v4m-4 0h8"/><path id="indicator" d="M8 10h8"/></svg>
-      </span>
-      <h2 id="heading" tabindex="-1"></h2>
-      <p id="guide"></p>
+      <div class="sessionLayout">
+        <div class="sessionContext">
+          <span id="signal" aria-hidden="true"><svg class="icon i24" viewBox="0 0 24 24"><path id="indicator" d="M4 12h16"/></svg></span>
+          <h2 id="heading" tabindex="-1"></h2>
+          <p id="guide" role="status"></p>
+          <div id="verify" hidden>
+            <p data-t="verify"></p>
+            <strong id="code" dir="ltr"></strong>
+            <p id="permission" hidden data-t="permission"></p>
+          </div>
+        </div>
+        <div class="sessionMain">
       <div id="ticket" hidden>
         <label class="sr" data-t="invite" for="ticketValue"></label>
         <input id="ticketValue" dir="ltr" readonly spellcheck="false">
         <button id="copy" class="primary">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15q-2 0-2-2V5q0-2 2-2h8q2 0 2 2"/></svg>
+          <i data-icon="copy"></i>
           <span data-t="copy"></span>
         </button>
         <p id="expiry"></p>
-      </div>
-      <div id="verify" hidden>
-        <p data-t="verify"></p>
-        <strong id="code" dir="ltr"></strong>
-        <p id="permission" hidden data-t="permission"></p>
       </div>
       <div id="approval" hidden>
         <label for="shareName" data-t="shareName"></label>
         <input id="shareName" autocomplete="off" spellcheck="false" aria-describedby="shareNameHelp">
         <p id="shareNameHelp" data-t="shareNameHelp"></p>
-        <fieldset id="displayScope" aria-describedby="displayHelp">
-          <legend data-t="displayScope"></legend>
-          <button id="identifyDisplays" type="button" data-t="identifyDisplays"></button>
+        <fieldset id="displayScope" aria-describedby="displayHelp" aria-labelledby="displayScopeName">
+          <legend><span id="displayScopeName" data-t="displayScope"></span>
+            <button id="identifyDisplays" type="button" data-t="identifyDisplays"></button>
+          </legend>
           <div id="displayChoices"></div>
           <p id="displayHelp" role="status"></p>
         </fieldset>
@@ -109,6 +115,8 @@
       </div>
       <p id="returnClock" hidden></p>
       <p id="hotkey" hidden></p>
+        </div>
+      </div>
       <div class="choices">
         <button id="cancel"></button>
         <button id="viewOnly" hidden data-t="viewOnly"></button>
@@ -119,45 +127,49 @@
 
   <section id="viewer" hidden>
     <div class="bar" role="group" aria-keyshortcuts="F6">
-      <button id="access" class="quiet" aria-haspopup="dialog"><span aria-hidden="true"></span><span id="accessText"></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg></button>
-      <button id="editTask" class="quiet" hidden><span id="target" dir="auto"></span></button>
+      <div class="connectionStrip">
+        <button id="access" class="quiet" aria-haspopup="dialog"><span aria-hidden="true"></span><span id="accessText"></span><i data-icon="pulse"></i></button>
+      <button id="editTask" class="quiet" hidden><span id="target" dir="auto"></span><i data-icon="edit" data-size="16"></i></button>
       <button class="quiet" id="stats" dir="auto" aria-haspopup="dialog"></button>
       <button id="resume" hidden data-t="resume"></button>
+      </div>
       <div class="tools">
         <button id="addDevice" class="quiet" hidden>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h14v9H3zM10 14v4m-4 0h7m3 0h6m-3-3v6"/></svg>
+          <i data-icon="device"></i>
           <span class="wide" data-t="add"></span>
         </button>
+        <span class="rule" aria-hidden="true"></span>
         <button id="focusAgent" class="quiet" aria-pressed="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v12a3 3 0 0 0 3 3h13L4 5Zm13-3q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5Z"/></svg>
-          <span class="wide" data-t="agent"></span>
+          <i data-icon="agent"></i>
+          <span class="agentLabel" data-t="agent"></span>
         </button>
-        <button id="remoteEsc" class="quiet" hidden>Esc ↗</button>
+        <button id="remoteEsc" class="quiet" hidden>Esc<i data-icon="arrow" data-size="16"></i></button>
         <button id="mode" class="quiet">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2zM6 15l3-3 2 2 4-5 3 4"/></svg>
+          <i data-icon="quality"></i>
           <span class="wide"></span>
         </button>
         <button id="map" class="quiet" aria-pressed="false">⌘ → Ctrl</button>
-        <button id="shortcuts" popovertarget="keys" class="quiet">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8"/></svg>
+        <button id="shortcuts" aria-controls="keys" aria-expanded="false" popovertarget="keys" class="quiet">
+          <i data-icon="keys"></i>
           <span class="wide" data-t="shortcuts"></span>
         </button>
         <button id="filesButton" class="quiet" aria-haspopup="dialog" hidden>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18V5h6l3 3h9v11H3zm5-5h8m-3-3 3 3-3 3"/></svg>
+          <i data-icon="transfer"></i>
           <span id="fileActionName" data-t="files"></span>
         </button>
         <button id="type" class="quiet" aria-haspopup="dialog">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8V5h14v3m-7-3v14m-4 0h8"/></svg>
-          <span class="wide" data-t="type"></span>
+          <i data-icon="text"></i>
+          <span class="typeLabel" data-t="type"></span>
         </button>
+        <span class="rule" aria-hidden="true"></span>
         <button id="fullscreen" class="quiet">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+          <i data-icon="full"></i>
         </button>
         <button id="endAll" class="quiet" hidden>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 2h2v10h-2zM7 5a9 9 0 1 0 10 0"/></svg>
+          <i data-icon="power"></i>
         </button>
         <button id="stop" class="danger">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></svg>
+          <i data-icon="stop"></i>
           <span class="wide" data-t="stop"></span>
         </button>
       </div>
@@ -188,7 +200,7 @@
   <aside id="notice" role="status"></aside>
 
   <dialog id="screenPermission" aria-labelledby="permissionTitle">
-    <h2 id="permissionTitle" data-t="recording"></h2>
+    <div class="dialogHeading"><i data-icon="lock" data-size="20"></i><h2 id="permissionTitle" data-t="recording"></h2></div>
     <p id="permissionState" role="status"></p>
     <ol><li data-t="stepSettings"></li><li data-t="stepRestart"></li><li data-t="stepInvite"></li></ol>
     <p data-t="noAudio"></p>
@@ -200,7 +212,7 @@
     </div>
   </dialog>
   <dialog id="fileDialog" aria-labelledby="fileTitle">
-    <h2 id="fileTitle"></h2>
+    <div class="dialogHeading"><i data-icon="transfer" data-size="20"></i><h2 id="fileTitle"></h2></div>
     <p id="fileInfo"></p>
     <div id="fileActions" role="group" aria-labelledby="fileTitle" hidden>
       <button id="sendFiles" type="button" aria-pressed="false" aria-controls="filePanes"></button>
@@ -209,23 +221,34 @@
     </div>
     <div class="fileBody">
       <div id="filePanes"></div>
-      <h3 id="queueTitle" hidden data-t="queue"></h3>
-      <ul id="fileQueue" aria-labelledby="queueTitle" tabindex="-1"></ul>
+      <section id="queueDock" aria-labelledby="queueTitle">
+        <div class="queueHeading">
+          <h3 id="queueTitle" data-t="queue"></h3>
+          <span id="queueSummary" role="status"></span>
+          <button id="clearJobs" class="quiet" hidden data-t="clearJobs"></button>
+        </div>
+        <ul id="fileQueue" aria-labelledby="queueTitle" tabindex="-1"></ul>
+        <p id="queueEmpty" data-t="queueEmpty"></p>
+      </section>
     </div>
-    <p id="fileMessage" role="status"></p>
     <div class="choices">
-      <button id="clearJobs" hidden data-t="clearJobs"></button>
+      <p id="fileMessage" role="status"></p>
       <button data-close data-t="closePanel"></button>
     </div>
   </dialog>
   <dialog id="diagnostics" aria-labelledby="diagnosticsTitle">
-    <h2 id="diagnosticsTitle" data-t="performance"></h2>
+    <div class="dialogHeading"><i data-icon="pulse" data-size="20"></i><h2 id="diagnosticsTitle" data-t="performance"></h2></div>
     <p id="linkVersions"></p>
     <strong id="linkSummary"></strong>
-    <p id="foregroundInfo"></p>
+    <div id="vitals">
+      <div><span data-t="presented"></span><strong id="vFps"></strong></div>
+      <div><span data-t="rtt"></span><strong id="vRtt"></strong></div>
+      <div><span data-t="bitrateDown"></span><strong id="vRate"></strong></div>
+    </div>
     <div class="perfBody" tabindex="0">
+      <p id="foregroundInfo"></p>
       <p data-t="timingHelp"></p>
-      <dl id="readings"></dl>
+      <div id="readings"></div>
       <h3 data-t="sizeChanges"></h3>
       <p id="sizeHistory"></p>
       <form id="diagnosticLimits" hidden>
@@ -239,8 +262,8 @@
       </form>
       <p data-t="saveHelp"></p>
     </div>
-    <p id="diagMessage" role="status"></p>
     <div class="choices">
+      <p id="diagMessage" role="status"></p>
       <button id="saveStats" data-t="saveStats" disabled></button>
       <button data-close class="primary" data-t="closePanel"></button>
     </div>
@@ -248,7 +271,7 @@
 
   <dialog id="settings" aria-labelledby="networkHeading">
     <form autocomplete="off">
-      <h2 id="networkHeading" data-t="network"></h2>
+      <div class="dialogHeading"><i data-icon="network" data-size="20"></i><h2 id="networkHeading" data-t="network"></h2></div>
       <div class="fields">
         <fieldset id="pairing">
           <legend data-t="pairing"></legend>
@@ -294,7 +317,7 @@
 
   <dialog id="addDialog" aria-labelledby="addTitle">
     <form id="joinExtra" autocomplete="off">
-      <h2 id="addTitle" data-t="addDevice"></h2>
+      <div class="dialogHeading"><i data-icon="device" data-size="20"></i><h2 id="addTitle" data-t="addDevice"></h2></div>
       <label for="extraInvite" data-t="invite"></label>
       <input id="extraInvite" dir="ltr" spellcheck="false" required aria-describedby="extraHelp" autofocus>
       <p id="extraHelp" role="status"></p>
@@ -309,7 +332,7 @@
   </dialog>
   <dialog id="taskDialog" aria-labelledby="taskTitle">
     <form id="editTaskForm" autocomplete="off">
-      <h2 id="taskTitle" data-t="editTask"></h2>
+      <div class="dialogHeading"><i data-icon="edit" data-size="20"></i><h2 id="taskTitle" data-t="editTask"></h2></div>
       <label for="taskName" data-t="taskName"></label>
       <input id="taskName" aria-describedby="taskHelp" autofocus>
       <p id="taskHelp" data-t="taskHelp"></p>
@@ -320,7 +343,7 @@
     </form>
   </dialog>
   <dialog id="incoming" aria-labelledby="incomingTitle">
-    <h2 id="incomingTitle" data-t="incoming"></h2>
+    <div class="dialogHeading"><i data-icon="link" data-size="20"></i><h2 id="incomingTitle" data-t="incoming"></h2></div>
     <p data-t="switchTip"></p>
     <div class="choices">
       <button id="stay" autofocus data-t="stay"></button>
@@ -330,13 +353,12 @@
   </dialog>
   <dialog id="typing" aria-labelledby="typeHeading">
     <form>
-      <h2 id="typeHeading" data-t="type"></h2>
+      <div class="dialogHeading"><i data-icon="text" data-size="20"></i><h2 id="typeHeading" data-t="type"></h2></div>
       <label for="text" data-t="text"></label>
-      <textarea id="text" rows="4" spellcheck="false" required autofocus aria-describedby="textCount textError pathHelp"></textarea>
+      <textarea id="text" rows="4" spellcheck="false" required autofocus aria-describedby="textCount textError pathHelp lineHelp"></textarea>
       <p id="pathHelp" hidden data-t="pathHelp"></p>
       <p id="lineHelp" hidden data-t="lineHelp"></p>
-      <p id="textCount" dir="auto"></p>
-      <p id="textError" role="alert"></p>
+      <div class="textFeedback"><p id="textError" role="alert"></p><p id="textCount" dir="auto"></p></div>
       <div class="choices">
         <button type="button" data-close data-t="cancel"></button>
         <button id="resumeText" type="button" data-t="resume" hidden></button>
@@ -344,6 +366,7 @@
       </div>
     </form>
   </dialog>
+  <script src="components.js"></script>
   <script src="shell.js"></script>
   <script src="protocol.js"></script>
   <script src="pair.js"></script>

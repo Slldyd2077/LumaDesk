@@ -1,0 +1,56 @@
+/* LumaDesk · shared primitives and semantic roles. Only this file owns theme colours. */
+:root {
+  color-scheme: light dark;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
+  --s10: 40px; --s12: 48px;
+  --r-key: 6px; --r-control: 8px; --r-field: 10px; --r-panel: 12px; --r-dialog: 18px;
+  --ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --caption: .75rem; --small: .8125rem; --body: .875rem; --section: 1rem; --title: 1.375rem;
+  --regular: 400; --medium: 500; --label: 550; --heading: 600;
+  --hit: 36px; --hit-lg: 40px; --hit-sm: 32px;
+  --t-hover: 120ms; --t-dialog: 180ms; --t-swap: 200ms;
+  --ease: cubic-bezier(.22,.75,.18,1);
+  --surface: #fff; --subtle: #f7f9fc; --sidebar: #f0f4fa; --panel: #fff;
+  --input: #fff; --ink: #15233b; --secondary: #465873; --muted: #5c6b81;
+  --line: #dde3ed; --edge: #c6d0df; --hover: #1227490d; --press: #1329501a;
+  --blue: #1646ae; --blue-hover: #103b9e; --blue-press: #11347f; --on-blue: #fff;
+  --accent: #164eb7; --selected: #e6efff; --selected-hover: #dae8ff;
+  --ring: #1f63db; --track: #e1e8f1; --success: #007554; --success-bg: #e5f7ef;
+  --warning: #955300; --warning-bg: #fff2d9; --danger: #b42635; --danger-bg: #ffedef;
+  --danger-fill: #b32035; --disabled: #64738a; --disabled-bg: #ebeff6;
+  --stage: #0c111b; --scrim: rgb(9 20 43 / .34);
+  --hairlight: rgb(255 255 255 / .8); --soft-shadow: 0 1px 2px rgb(19 38 68 / .08);
+  --float-shadow: inset 0 1px var(--hairlight), 0 0 0 1px rgb(12 34 73 / .1),
+    0 4px 14px rgb(9 24 45 / .08), 0 20px 60px -12px rgb(10 27 56 / .22);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #171d26; --subtle: #1b232e; --sidebar: #121923; --panel: #202833;
+    --input: #151c26; --ink: #eff4fd; --secondary: #c1cddd; --muted: #a2b0c5;
+    --line: #323d4d; --edge: #4b596e; --hover: #adccff14; --press: #adccff21;
+    --blue: #1d4fb7; --blue-hover: #255bc9; --blue-press: #173e97;
+    --accent: #a7cdff; --selected: #243b5b; --selected-hover: #2c486c;
+    --ring: #a2cbff; --track: #39485d; --success: #65d9ae; --success-bg: #193d35;
+    --warning: #f3bc6a; --warning-bg: #423322; --danger: #ff9a9f; --danger-bg: #472b34;
+    --danger-fill: #ac2639; --disabled: #91a0b6; --disabled-bg: #293340;
+    --scrim: rgb(3 8 16 / .54); --hairlight: rgb(255 255 255 / .09);
+    --soft-shadow: 0 1px 2px rgb(0 0 0 / .14);
+    --float-shadow: inset 0 1px var(--hairlight), 0 0 0 1px rgb(0 0 0 / .42),
+      0 4px 16px rgb(0 0 0 / .18), 0 24px 64px -16px rgb(0 0 0 / .55);
+  }
+}
+@media (prefers-contrast: more) {
+  :root { --edge: var(--secondary); --line: var(--muted); --muted: var(--secondary); }
+}
+@media (forced-colors:active) {
+  :root {
+    --surface:Canvas; --panel:Canvas; --sidebar:Canvas; --subtle:Canvas; --ink:CanvasText;
+    --line:ButtonBorder; --edge:ButtonBorder; --ring:Highlight; --accent:LinkText; --selected:SelectedItem;
+    --disabled:GrayText; --disabled-bg:Canvas; --float-shadow:none; --soft-shadow:none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-hover:0s; --t-dialog:0s; --t-swap:0s; }
+}

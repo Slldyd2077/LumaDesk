@@ -4,7 +4,30 @@ function createDiagnostics(ui, api, actions) {
   const $ = id => document.getElementById(id)
   const t = (en,zh) => ui.lang === 'zh' ? zh : en
   let current, recent
-  let frozen = false
+  const {icon,element,update}=LumaUI
+  const groups=[
+    {head:['Source & encoding','采集与编码'],icon:'monitor',rows:[0,1,2,5,6,7]},
+    {head:['Network & buffering','网络与缓冲'],icon:'pulse',rows:[3,4,8,9,10,11,23,25]},
+    {head:['Decode & display','解码与显示'],icon:'quality',rows:[12,13,14,15,16,17]},
+    {head:['Timing & input','反馈与输入'],icon:'pointer',rows:[18,19,20,21,22,24]}
+  ]
+  const sections=[]
+  let saving=false
+  function ensureSections() {
+    if (!sections.length) {
+      for(const group of groups) {
+        const block=element('section')
+        const title=element('h3')
+        const text=element('span')
+        title.append(icon(group.icon,16),text)
+        const list=element('dl')
+        block.append(title,list)
+        $('readings').append(block)
+        sections.push({list,text,...group})
+      }
+    }
+    for(const part of sections) update(part.text,t(...part.head))
+  }
   const fmt = (n, unit = '') => Number.isFinite(n) ? n.toFixed(n % 1 ? 1 : 0) + unit : '—'
   const tw = (a,b) => a && b ? a + ' × ' + b : '—'
   const reason = r => {
@@ -18,33 +41,39 @@ function createDiagnostics(ui, api, actions) {
     return values[r] ? t(...values[r]) : '—'
   }
   const accel = (v,name) => [name, v === true ? t('hardware','硬件') : v === false ? t('software','软件') : ''].filter(Boolean).join(' · ') || '—'
-  function row(title, value, id) {
+  function row(title, value, index) {
+    const id='perf-'+index
     let line = $(id)
     if (!line) {
       line = document.createElement('div')
       line.id = id
       line.append(document.createElement('dt'), document.createElement('dd'))
-      $('readings').append(line)
+      sections.find(group=>group.rows.includes(index)).list.append(line)
     }
     if (line.firstChild.textContent !== title) line.firstChild.textContent = title
     if (line.lastChild.textContent !== value) line.lastChild.textContent = value
   }
   function render() {
-    if (!$('diagnostics').open || frozen || !recent) return
+    if (!$('diagnostics').open || !recent) return
     const a = recent.samples.at(-1) || {}
     const ms = n => fmt(n,' ms')
     const fps = n => fmt(n,' fps')
     const pair = (x,y) => x + ' / ' + y
     const version = (os,v) => (os === 'darwin' ? 'Mac' : os === 'win32' ? 'Windows' : '—') + ' ' + (v || '—')
-    $('linkVersions').textContent = version(recent.viewerOS,recent.viewer) + ' → ' + version(recent.hostOS,recent.host)
-    $('linkSummary').textContent = [a.route,a.codec,fps(a.presentedFps),tw(a.receivedWidth,a.receivedHeight)].filter(Boolean).join(' · ')
+    ensureSections()
+    update($('linkVersions'),version(recent.viewerOS,recent.viewer) + ' → ' + version(recent.hostOS,recent.host))
+    update($('linkSummary'),recent.samples.length ? [a.route,a.codec,tw(a.receivedWidth,a.receivedHeight)].filter(Boolean).join(' · ')
+      : current ? t('Waiting for a sample…','等待采样…') : t('No samples','暂无样本'))
+    update($('vFps'),fps(a.presentedFps))
+    update($('vRtt'),ms(a.networkRttMs))
+    update($('vRate'),fmt(a.receiveMbps,' Mbps'))
     const windowStates = {
       desktop:t('Desktop or taskbar','桌面或任务栏'),explorer:t('File Explorer on this display','当前屏幕的资源管理器'),
       window:t('App window on this display','当前屏幕的应用窗口'),elsewhere:t('Window on another display','前台窗口位于其他屏幕'),
       minimized:t('Minimized','已最小化')
     }
-    $('foregroundInfo').textContent = current?.remote === 'win32' ?
-      t('Foreground · ','前台窗口 · ') + (Object.hasOwn(windowStates,current.focusState) ? windowStates[current.focusState] : '—') : ''
+    update($('foregroundInfo'),current?.remote === 'win32' ?
+      t('Foreground · ','前台窗口 · ') + (Object.hasOwn(windowStates,current.focusState) ? windowStates[current.focusState] : '—') : '')
     const entries = [
       ['Capture size · FPS','采集尺寸 · 帧率',tw(a.sourceWidth,a.sourceHeight)+' · '+fps(a.sourceFps)],
       ['Encode size · FPS','编码尺寸 · 帧率',tw(a.encodedWidth,a.encodedHeight)+' · '+fps(a.encodedFps)],
@@ -71,9 +100,10 @@ function createDiagnostics(ui, api, actions) {
       ['Input to next frame','输入后下一帧',ms(a.nextFrameMs)],
       ['Playout request','播放请求',a.fastPlayout === true ? t('Low latency','低延迟') :
         a.fastPlayout === false ? t('Standard','标准') : '—'],
-      ['Elapsed · samples','已用时间 · 样本数',fmt((a.ageMs || 0)/1000,' s')+' · '+recent.samples.length]
+      ['Elapsed · samples','已用时间 · 样本数',fmt(a.ageMs/1000,' s')+' · '+recent.samples.length],
+      ['Encoder target · estimate','编码目标 · 带宽估计',pair(fmt(a.targetMbps,' Mbps'),fmt(a.availableMbps,' Mbps'))]
     ]
-    entries.forEach(([en,zh,value],i) => row(t(en,zh),value,'perf-'+i))
+    entries.forEach(([en,zh,value],i) => row(t(en,zh),value,i))
     const changes = []
     for (let i = recent.samples.length-1; i>0 && changes.length<5; i--) {
       const [x,y] = [recent.samples[i-1],recent.samples[i]]
@@ -81,8 +111,8 @@ function createDiagnostics(ui, api, actions) {
       changes.push(fmt(y.ageMs/1000,'s')+' · '+tw(x.receivedWidth,x.receivedHeight)+' → '+
         tw(y.receivedWidth,y.receivedHeight)+' · '+reason(y.reason)+' / '+reason(y.adjustment))
     }
-    $('sizeHistory').textContent = changes.join('\n') || t('No resolution changes recorded.','暂未记录到分辨率变化。')
-    $('saveStats').disabled = !recent.samples.length
+    update($('sizeHistory'),changes.join('\n') || t('No resolution changes recorded.','暂未记录到分辨率变化。'))
+    $('saveStats').disabled = saving || !recent.samples.length
   }
   function show() {
     if (!recent) return
@@ -91,13 +121,20 @@ function createDiagnostics(ui, api, actions) {
     $('limitMbps').value = current?.selected?.profile?.mbps || ''
     $('limitFps').value = current?.selected?.profile?.fps || ''
     $('diagMessage').textContent = ''
-    frozen = false
     $('diagnostics').showModal()
+    $('diagnostics').querySelector('.perfBody').scrollTop=0
     render()
   }
   $('access').onclick = $('stats').onclick = $('lastDiagnostics').onclick = show
   $('saveStats').onclick = async () => {
-    const result = await api.request('save-stats', VideoStats.report(recent)).catch(() => 'error')
+    if (saving || !recent?.samples.length) return
+    const selected=recent
+    saving=$('saveStats').disabled=true
+    $('diagMessage').textContent=t('Saving…','正在保存…')
+    const result = await api.request('save-stats', VideoStats.report(selected)).catch(() => 'error')
+    saving=false
+    $('saveStats').disabled=!recent?.samples.length
+    if (selected!==recent || !$('diagnostics').open) return
     $('diagMessage').textContent = result === 'saved' ? t('Saved.','已保存。') :
       result === 'error' ? t('Could not save the report.','报告保存失败。') : ''
   }
@@ -106,8 +143,13 @@ function createDiagnostics(ui, api, actions) {
     const mbps = Number($('limitMbps').value) || null
     const fps = Number($('limitFps').value) || null
     if (!current?.selected || !current.diagnostics || current.ordered.readyState !== 'open') return
+    try {
+      current.ordered.send(JSON.stringify({type:'profile',mbps,fps,generation:current.generation,slot:current.selected.slot}))
+    } catch {
+      $('diagMessage').textContent=t('Request failed. Check the connection.','请求未送达，请检查连接。')
+      return
+    }
     current.selected.profile = {mbps,fps}
-    current.ordered.send(JSON.stringify({type:'profile',mbps,fps,generation:current.generation,slot:current.selected.slot}))
     $('diagMessage').textContent = t('Requested. The next samples show the applied limits.','已请求调整，后续样本会显示生效的上限。')
   }
   return {

@@ -192,14 +192,7 @@ function panel(device,i){
   box.dataset.device=device.platform
   box.setAttribute('aria-label',device.name)
   const machine=make('div',undefined,'machine')
-  const icon=make('span',undefined,'icon')
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
-  svg.setAttribute('viewBox','0 0 28 28')
-  svg.setAttribute('aria-hidden','true')
-  const path=document.createElementNS(svg.namespaceURI,'path')
-  path.setAttribute('d',i===0?'M4 20V6h20v14zM1 23h26':'M2 19V4h24v15zM14 19v5m-6 0h12')
-  svg.append(path)
-  icon.append(svg)
+  const icon=LumaUI.icon(i===0?'laptop':'monitor',24)
   const name=make('div')
   name.append(make('h2',device.name),make('small',device.platform==='win32'?'Windows':'macOS'))
   machine.append(icon,name,status(device.locked?'locked':device.online?'online':'offline'))
@@ -222,6 +215,12 @@ function panel(device,i){
     if(!existing) box.append(setup(i,device))
   }
   if (!device.online) box.append(make('p',t('Offline. Reconnect manually when online.','设备离线，恢复后可手动连接。')))
+  for(const el of box.querySelectorAll('button')) {
+    const action=el.dataset.action
+    const other=state.devices[1-i].name
+    const subject=el.closest('.grant')?.querySelector('h3')?.textContent
+    LumaUI.describe(el,[el.textContent,device.name,subject || (action==='request'?other:'')].filter(Boolean).join(' · '))
+  }
   return box
 }
 function render(next){

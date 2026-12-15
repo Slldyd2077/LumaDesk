@@ -37,6 +37,10 @@ async function check(browser, [width, height, locale, colorScheme]) {
   const call = () => page.evaluate(() => calls.at(-1))
   const focused = () => page.evaluate(() => document.activeElement.id)
   const inspect = async name => {
+    if(output) await page.evaluate(async()=>{
+      const animations=document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity)
+      await Promise.all(animations.map(a=>a.finished.catch(()=>{})))
+    })
     const overflow = await page.evaluate(() => {
       const { scrollWidth, clientWidth } = document.documentElement
       const missed = Array.from(document.querySelectorAll('button,input,textarea,video,dialog,h2')).filter(el => {

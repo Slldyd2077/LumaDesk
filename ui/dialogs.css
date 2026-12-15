@@ -1,0 +1,93 @@
+/* Native modality keeps background controls inert. Only the surface fades:
+   neither hit testing nor a real operation waits for an exit transition. */
+dialog,[popover] {
+  padding:0; border:1px solid var(--line); color:var(--ink); background:var(--panel);
+  border-radius:var(--r-dialog); box-shadow:var(--float-shadow); overscroll-behavior:contain;
+}
+dialog {
+  --pad:var(--s6); width:min(456px,calc(100% - 32px)); padding:var(--pad);
+  max-height:calc(100dvh - 40px); overflow:auto;
+}
+/* Only the scrim fades out. A closed dialog immediately leaves layout.
+   The separate layer never intercepts controls or the remote video. */
+dialog::backdrop { background:transparent; }
+body::after { content:""; position:fixed; inset:0; background:var(--scrim); z-index:5;
+  pointer-events:none; opacity:0; transition:opacity var(--t-dialog) var(--ease); }
+body:has(> dialog[open])::after { opacity:1; }
+#incoming::backdrop { background:var(--scrim); }
+@keyframes veil { from {opacity:0} to {opacity:1} }
+.dialogHeading { display:flex; gap:10px; align-items:center; margin-bottom:var(--s4); }
+.dialogHeading .icon { color:var(--accent); }
+.dialogHeading h2 { min-width:0; font-size:18px; letter-spacing:-.015em; text-align:start; }
+dialog :is(input[type=password],input:not([type]),textarea) { margin-block:6px; }
+dialog label:not(:has(input)),dialog legend { display:block; color:var(--secondary); }
+dialog label:not(:has(input)) { margin-top:var(--s4); }
+dialog :is(p,ol) { font-size:var(--small); }
+dialog p { color:var(--muted); }
+dialog p[role=alert] { color:var(--danger); }
+dialog :is([aria-invalid=true]+p,#extraHelp:has(+ input[aria-invalid=true])) { color:var(--danger); }
+dialog form { min-width:0; }
+dialog .choices { position:sticky; bottom:calc(-1 * var(--pad)); margin:var(--s5) 0 calc(-1 * var(--pad));
+  background:var(--panel); padding:var(--s4) 0 var(--pad); border-top:1px solid var(--line); }
+dialog .choices button { min-width:76px; }
+#settings { width:min(500px,calc(100% - 28px)); }
+#settings form { display:flex; flex-direction:column; max-height:calc(100dvh - 44px - var(--pad) * 2); }
+#settings .fields { min-height:0; padding:var(--s1); margin:-4px; overflow:auto; overscroll-behavior:contain; }
+#settings .choices { position:static; margin-top:var(--s4); padding-bottom:0; margin-bottom:0; }
+#settings .choices button { min-height:var(--hit-lg); }
+#settings #validation:not(:empty) { margin-top:var(--s2); }
+#pairing > div { display:grid; grid-template-columns:.8fr 1.25fr 1fr; padding:3px; margin-block:var(--s2) var(--s3);
+  background:var(--sidebar); border-radius:var(--r-field); border:1px solid var(--line); }
+#pairing label { position:relative; display:flex; align-items:stretch; min-width:0; }
+#pairing :is(input,span) { cursor:pointer; }
+#pairing input { margin:0; position:absolute; width:100%; height:100%; opacity:0; }
+#pairing span { display:grid; place-items:center; flex:1; min-height:var(--hit-sm); padding-inline:var(--s1); border-radius:7px;
+  font-size:var(--small); color:var(--secondary); text-align:center; font-weight:var(--medium); }
+#pairing input:hover+span { background:var(--hover); }
+#pairing input:checked+span { color:var(--accent); background:var(--panel); box-shadow:var(--soft-shadow); }
+#pairing input:focus-visible+span { outline:2px solid var(--ring); outline-offset:-1px; }
+#networkTip { color:var(--secondary); }
+#bufferOption { margin-top:var(--s4); }
+#bufferOption label { align-items:flex-start; min-height:24px; }
+#bufferOption p { padding-inline-start:var(--s6); }
+#settings details { margin-top:var(--s4); border-top:1px solid var(--line); padding-top:var(--s2); }
+#settings details[open] summary { color:var(--accent); }
+#turnTip { margin-block:var(--s1); }
+.account { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 var(--s3); }
+#incoming .choices,#screenPermission .choices { justify-content:flex-start; }
+#incoming .choices button,#screenPermission .choices button { flex:1 0 auto; padding-inline:var(--s3); }
+#incoming { width:min(520px,100% - 24px); }
+#incoming #review { color:var(--danger); }
+#screenPermission { width:min(564px,100% - 24px); }
+#screenPermission li { margin:var(--s3) 0; padding-inline-start:var(--s1); }
+#screenPermission ol { padding-inline-start:var(--s5); line-height:1.55; margin-block:var(--s4); }
+#permissionState { color:var(--warning); font-weight:var(--medium); }
+#screenPermission[data-status=granted] #permissionState { color:var(--success); }
+#screenPermission #openRecording { flex-grow:2; }
+#typing { width:min(540px,calc(100% - 24px)); }
+#text { min-height:96px; line-height:1.6; max-height:40vh; padding:var(--s3); }
+#text[readonly] { color:var(--secondary); }
+#sendText { min-width:92px; }
+#pathHelp,#lineHelp { font-size:var(--caption); margin-top:var(--s2); }
+#lineHelp { color:var(--warning); }
+.textFeedback { display:flex; align-items:flex-start; gap:var(--s3); margin-block-start:var(--s2); }
+#textError { max-height:4.8em; overflow-y:auto; }
+#textCount { font-size:var(--caption); font-variant-numeric:tabular-nums; white-space:nowrap; margin-left:auto; }
+@media(max-width:520px) {
+  dialog,#settings { --pad:var(--s4); width:calc(100% - 20px); max-height:calc(100dvh - 24px); }
+  .account { grid-template-columns:1fr; }
+  .dialogHeading { gap:var(--s2); margin-bottom:var(--s3); }
+  .dialogHeading h2 { font-size:var(--section); }
+  #pairing span { font-size:var(--caption); min-height:36px; }
+  dialog .choices { margin-top:var(--s3); padding-top:var(--s3); }
+  dialog .choices button { padding-inline:var(--s2); min-width:60px; }
+  #screenPermission .choices { position:static; }
+  #settings .fields { scroll-padding-block-end:var(--s3); }
+}
+@media(max-height:480px) {
+  dialog { --pad:var(--s4); }
+  .dialogHeading { margin-bottom:var(--s3); }
+  #settings .choices { margin-top:var(--s2); }
+  dialog .choices { margin-top:var(--s3); padding-top:var(--s3); }
+}
+@media(forced-colors:active) { #pairing input:checked+span { outline:2px solid Highlight; outline-offset:-2px; } }

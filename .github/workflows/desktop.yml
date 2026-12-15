@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      design_only:
+        description: Validate desktop UI and performance on synthetic content only
+        type: boolean
+        default: false
       performance_only:
         description: Run only Windows synthetic frame and latency checks
         type: boolean
@@ -26,6 +30,61 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  design:
+    name: Interface review · ${{ matrix.os }}
+    if: inputs.design_only == true
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-26]
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:native
+      - run: npm test
+      - run: npx --no-install playwright install --only-shell chromium
+      - name: Export the 0.3.3 design baseline
+        shell: bash
+        run: |
+          mkdir -p dist/checks dist/ui-before
+          git archive 78c53269b21067bb124764ed686cf3ee4b4af153 ui | tar -x -C dist/ui-before
+      - run: npm run test:ui
+        env:
+          LUMA_ASSERTIONS: dist/checks/controls.json
+      - run: npm run test:layout
+      - run: npm run test:agent-files
+      - run: node test/compat.cjs
+      - run: npm run test:ui-performance
+        env:
+          LUMA_BEFORE: dist/ui-before
+          LUMA_MEASURE: dist/checks/renderer.json
+      - run: npm run test:devices
+      - run: npm run test:multi
+      - run: npm run test:paired-rtc
+      - run: npm run e2e
+      - run: npm run e2e
+        env:
+          LUMA_FILES_TEST: '1'
+          LUMA_TRANSFER_SIZE: '33554457'
+      - run: npm run e2e
+        env:
+          LUMA_RETURN_TEST: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-metrics-${{ matrix.os }}
+          path: dist/checks/*.json
+          retention-days: 14
+
   review:
     name: Device simulation and file UI · ${{ matrix.os }}
     if: inputs.review_only == true || inputs.performance_only == true
@@ -70,7 +129,7 @@ jobs:
           retention-days: 14
 
   windows:
-    if: inputs.review_only != true && inputs.performance_only != true
+    if: inputs.review_only != true && inputs.performance_only != true && inputs.design_only != true
     name: Windows x64 · install and exercise
     runs-on: windows-2025
     timeout-minutes: 24

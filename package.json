@@ -1,7 +1,7 @@
 {
   "name": "lumadesk",
   "productName": "LumaDesk",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Remote desktop for people and computer use agents",
   "license": "Apache-2.0",
   "author": "LumaDesk contributors",
@@ -20,6 +20,8 @@
     "e2e": "node test/session.cjs",
     "test:quiet-display": "node test/quiet-display.cjs",
     "test:latency": "node test/latency.cjs",
+    "test:ui": "node test/ui-acceptance.cjs",
+    "test:ui-performance": "node test/ui-measure.cjs",
     "test:layout": "node test/layout.cjs",
     "review:devices": "electron review/devices/run.cjs",
     "test:paired-rtc": "node test/paired-rtc.cjs",

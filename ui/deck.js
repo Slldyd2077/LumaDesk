@@ -18,7 +18,10 @@ function createDeck(ui, actions) {
     const detail = document.createElement('small')
     labels.append(device, detail)
     const index = document.createElement('kbd')
-    tile.append(preview, labels, index)
+    const activeMonitor=LumaUI.element('i',undefined,'activeMonitor')
+    activeMonitor.append(LumaUI.icon('monitor',24))
+    activeMonitor.setAttribute('aria-hidden','true')
+    tile.append(preview,activeMonitor,labels,index)
     tile.addEventListener('click', () => {
       if (pending) return
       if (selected === item) actions.resume()
@@ -62,16 +65,16 @@ function createDeck(ui, actions) {
       tile.setAttribute('aria-pressed', String(item === active))
       tile.dataset.slot = String(item.slot)
       const name = item.owner.label
-      device.textContent = name
+      LumaUI.update(device,item.task ? name+' · '+item.task : name)
       const screen = tr('Display ', '屏幕 ') + item.slot + (item.label ? ' · '+item.label : '')
       const primary = item.primary ? tr(' · Main',' · 主屏') : ''
       const text = item.task || (item.owner.control ? tr('Control','控制') : tr('View only','仅查看'))
-      detail.textContent = screen + primary
+      LumaUI.update(detail,screen+primary)
       const sub = labelsFor(tile)
-      sub.textContent = item.width+'×'+item.height+(item.scale ? ' · '+item.scale+'%' : '')+(item.task?' · '+text:'')
+      LumaUI.update(sub,item.width+'×'+item.height+(item.scale ? ' · '+item.scale+'%' : ''))
       index.hidden = i >= 9
-      index.textContent = String(i+1)
-      tile.title = [name,detail.textContent,sub.textContent,item.device ? 'Windows DISPLAY'+item.device : '',
+      LumaUI.update(index,String(i+1))
+      tile.title = [name,detail.textContent,text,sub.textContent,item.device ? 'Windows DISPLAY'+item.device : '',
         i<9 ? 'F6 → '+(i+1) : ''].filter(Boolean).join(' · ')
       tile.setAttribute('aria-label', tile.title)
       const stream = multiple && item !== active ? item.stream : null

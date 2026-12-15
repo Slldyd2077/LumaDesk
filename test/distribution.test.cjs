@@ -26,7 +26,7 @@ test('English and Chinese install instructions link to the pinned release and ag
   }
 })
 test('local links and artwork in both languages resolve from the document', () => {
-  for (const name of ['docs/device-trust.md','docs/device-trust.zh-CN.md','review/devices/README.md','docs/agent-files.md','docs/agent-files.zh-CN.md','AGENTS.md','SECURITY.md','README.md','README.zh-CN.md','CONTRIBUTING.md',
+  for (const name of ['docs/design.md','docs/design.zh-CN.md','docs/device-trust.md','docs/device-trust.zh-CN.md','review/devices/README.md','docs/agent-files.md','docs/agent-files.zh-CN.md','AGENTS.md','SECURITY.md','README.md','README.zh-CN.md','CONTRIBUTING.md',
     'docs/features.md','docs/features.zh-CN.md','docs/retest.md','docs/retest.zh-CN.md','docs/field-note.md','docs/field-note.zh-CN.md',
     'docs/latency.md','docs/latency.zh-CN.md','docs/comparison.md','docs/comparison.zh-CN.md','docs/pairing.md','docs/pairing.zh-CN.md']) {
     for (const [,raw] of read(name).matchAll(/(?:\]\(|(?:href|src)=")([^")#\s]+)/g)) {
@@ -34,4 +34,18 @@ test('local links and artwork in both languages resolve from the document', () =
       assert.ok(existsSync(path.resolve(top,path.dirname(name),raw)),name + ' → ' + raw)
     }
   }
+})
+
+test('the package includes every local style module and UI resource; tokens remain the single theme source',()=>{
+  const pack=read('scripts/package.cjs')
+  for(const name of require('node:fs').readdirSync(path.join(top,'ui'))) {
+    if(!/\.(css|html|js|svg)$/.test(name)) continue
+    assert.ok(pack.includes("'ui/"+name+"'"),'Missing from package: '+name)
+    if(!name.endsWith('.css'))continue
+    const css=read('ui/'+name)
+    assert.doesNotMatch(css,/transition\s*:\s*all\b|backdrop-filter\s*:|filter\s*:\s*blur/)
+    if(name!=='tokens.css')assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i,name)
+  }
+  assert.equal(read('ui/style.css').split('\n').filter(line=>line.startsWith('@import')).length,7)
+  assert.ok(!pack.includes('review/devices'))
 })

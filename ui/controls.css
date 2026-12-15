@@ -1,0 +1,89 @@
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html { font:100%/1.45 var(--ui); color:var(--ink); background:var(--surface); font-optical-sizing:auto; }
+body { margin:0; font-size:var(--body); }
+:where(h1,h2,h3,h4,p,dl,dt,dd,fieldset,legend,ul,ol,figure) { margin:0; padding:0; }
+h1,h2,h3,h4 { font-weight:var(--heading); line-height:1.3; }
+h2 { font-size:var(--title); letter-spacing:-.025em; text-wrap:balance; }
+h3 { font-size:var(--section); letter-spacing:-.01em; }
+h4 { font-size:var(--body); }
+:lang(zh):is(h1,h2,h3) { letter-spacing:0; }
+small, .help { font-size:var(--caption); }
+p,small { line-height:1.55; color:var(--muted); overflow-wrap:anywhere; }
+p { font-size:var(--small); }
+label, legend { font-weight:var(--label); font-size:var(--small); }
+fieldset { border:0; min-inline-size:0; }
+svg { flex:none; display:block; }
+.icon { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+.icon.i16 { width:16px; height:16px; }
+.icon.i20 { width:20px; height:20px; }
+.icon.i24 { width:24px; height:24px; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+kbd { display:inline-flex; align-items:center; justify-content:center; color:var(--secondary);
+  background:var(--subtle); border:1px solid var(--line); border-block-end-color:var(--edge);
+  border-radius:var(--r-key); min-height:22px; padding:0 6px; font:var(--medium) var(--caption)/1.4 var(--ui);
+  font-variant-numeric:tabular-nums; white-space:nowrap; }
+button,summary,input,textarea { font:inherit; color:inherit; }
+button, summary { cursor:pointer; user-select:none; -webkit-user-select:none; }
+button {
+  display:inline-flex; align-items:center; justify-content:center; gap:var(--s2);
+  min-height:var(--hit); padding:0 var(--s3); margin:0; border-radius:var(--r-control);
+  font-weight:var(--medium); font-size:var(--small); line-height:1.3; color:var(--ink);
+  border:1px solid var(--edge); background:var(--input); box-shadow:var(--soft-shadow);
+}
+button:enabled:hover { background:var(--subtle); transition:background-color var(--t-hover) var(--ease),color var(--t-hover) var(--ease); }
+button:enabled:active { background:var(--press); box-shadow:none; transition-duration:0s; }
+button.quiet, .iconButton { background:transparent; border-color:transparent; box-shadow:none; color:var(--secondary); }
+button.quiet:enabled:hover, .iconButton:enabled:hover { color:var(--ink); background:var(--hover); }
+button.quiet:enabled:active, .iconButton:enabled:active { background:var(--press); }
+button.primary { color:var(--on-blue); background:var(--blue); font-weight:var(--label); border-color:transparent; }
+button.primary:enabled:hover { background:var(--blue-hover); }
+button.primary:enabled:active { background:var(--blue-press); }
+button.danger { color:var(--danger); border-color:transparent; background:transparent; box-shadow:none; }
+button.danger:enabled:hover { background:var(--danger-bg); color:var(--danger); }
+button.danger:enabled:active { background:var(--press); }
+button[aria-pressed=true]:enabled { background:var(--selected); color:var(--accent); border-color:transparent; box-shadow:none; }
+button[aria-pressed=true]:enabled:hover { background:var(--selected-hover); color:var(--accent); }
+button:disabled, button.primary:disabled { color:var(--disabled); background:var(--disabled-bg); border-color:transparent;
+  box-shadow:none; cursor:default; }
+button.quiet:disabled, button.iconButton:disabled { background:transparent; color:var(--muted); opacity:.6; }
+button.iconButton { width:var(--hit-sm); min-height:var(--hit-sm); padding:0; }
+:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+:where(input:not([type=checkbox],[type=radio]),textarea) {
+  display:block; width:100%; min-width:0; min-height:var(--hit); padding:var(--s2) var(--s3);
+  border:1px solid var(--edge); border-radius:var(--r-control);
+  background:var(--input); font-size:var(--body); line-height:1.45; color:var(--ink); caret-color:var(--accent);
+}
+textarea { resize:vertical; max-height:40dvh; }
+input::placeholder,textarea::placeholder { color:var(--muted); opacity:1; }
+:where(input:not([type=checkbox],[type=radio]),textarea):focus { outline:2px solid var(--ring); outline-offset:-1px; }
+:where(input,textarea)[aria-invalid=true] { outline:2px solid var(--danger); outline-offset:-1px; }
+input[type=checkbox],input[type=radio] { margin:0; accent-color:var(--blue); width:16px; height:16px; flex:none; cursor:pointer; }
+label:has(input[type=checkbox]) { display:flex; gap:var(--s2); align-items:flex-start; cursor:pointer; font-weight:var(--medium); }
+label input[type=checkbox] { margin-top:2px; }
+label:has(:disabled) { cursor:default; }
+details > summary { display:flex; align-items:center; gap:var(--s2); list-style:none; min-height:var(--hit);
+  font-size:var(--small); color:var(--secondary); font-weight:var(--medium); border-radius:var(--r-key); }
+details > summary::-webkit-details-marker { display:none; }
+details > summary::before { content:""; width:6px; height:6px; flex:none; margin:0 3px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
+details[open] > summary::before { transform:rotate(45deg); }
+details > summary:hover { color:var(--accent); }
+.choices,.tools { display:flex; align-items:center; gap:var(--s2); }
+.choices { justify-content:flex-end; flex-wrap:wrap; }
+.choices button { min-height:var(--hit); padding-inline:var(--s4); }
+[role=alert]:empty, [role=status]:empty:not(#fileMessage) { display:none; }
+[role=alert] { font-size:var(--small); color:var(--danger); overflow-wrap:anywhere; }
+#notice:not(:empty) { font-size:var(--small); line-height:1.45; pointer-events:none; }
+body > #notice:not(:empty) { position:fixed; z-index:3; left:50%; bottom:var(--s5);
+  transform:translateX(-50%); max-width:min(95vw,520px); width:max-content;
+  border-radius:var(--r-field); box-shadow:var(--float-shadow); padding:var(--s3) var(--s4);
+  overflow-wrap:anywhere; color:var(--ink); background:var(--panel); }
+@media (forced-colors:active) {
+  button,button.quiet { border:1px solid ButtonText; }
+  button:disabled { border-color:GrayText; }
+  button[aria-pressed=true] { outline:2px solid Highlight; outline-offset:-2px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  *, *::after,*::before { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+}
