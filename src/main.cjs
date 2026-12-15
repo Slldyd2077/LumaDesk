@@ -37,7 +37,7 @@ const preferences = {
   webSecurity: true, backgroundThrottling: false, devTools: !app.isPackaged
 }
 let win, localServer, active, keyboard, pending, offeredDisplays, devices, tray
-let liveViewer=false, away=false, leaving=false, background=false, language='en', scene='home'
+let liveViewer=false, ownerPanel=false, leaving=false, background=false, language='en', scene='home'
 let generation = 0, viewing = false, agentFocus = false, reservation
 const displays = {
   pixels: display => process.platform === 'win32' && !rehearsal ?
@@ -58,7 +58,7 @@ function links(args) {
   else {
     if (viewing) keyboard = false
     win.webContents.send('link', raw)
-    if (!active && !viewing) win.show()
+    if (!active && !viewing && !ownerPanel) win.show()
   }
 }
 app.on('open-url', (e, url) => { e.preventDefault(); links([url]) })
@@ -184,11 +184,20 @@ async function chooseFolder(request) {
     return {name:root.name,token:root.token,path:response.filePaths[0]}
   } catch { return {error:'access'} }
 }
+function currentGrant(s) {
+  if(!s || s!==active)return false
+  if(!s.persistent)return true
+  try{
+    const owner=devices.directory.session(s.persistent.id)
+    return !devices.locked && !devices.sleep && owner===s.persistent && owner.host &&
+      permission(owner.row,owner.origin,true).control===s.control
+  }catch{return false}
+}
 async function fileOperation(data) {
   const s = active
-  const root = s && s.id === data.id && s.control ? s.folder : !s && viewing ? localRoots.get(data.id) : null
+  const root = currentGrant(s) && s.id === data.id && s.control ? s.folder : !s && viewing ? localRoots.get(data.id) : null
   if (!root || !data.request || typeof data.request !== 'object') return {error:'denied'}
-  const current = () => s ? active === s && s.folder === root &&
+  const current = () => s ? currentGrant(s) && s.folder === root &&
     (data.request.op !== 'reveal' || s.route.matches(data.slot,data.generation))
     : viewing && localRoots.get(data.id) === root
   return root.query(data.request,current, file => {
@@ -257,7 +266,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
     }) })
     s.watchdog = setInterval(() => {
       const now = Date.now()
-      if (s.persistent && (devices.locked || devices.sleep || devices.io.locked() ||
+      if (s.persistent && (!currentGrant(s) || devices.locked || devices.sleep || devices.io.locked() ||
           !devices.io.permitted(control) || !unchanged(s.grants,displays))) {
         stop()
         return
@@ -286,12 +295,12 @@ function protectCapture() {
   // Never grant general media access or persist a permission across requests.
   session.defaultSession.setPermissionCheckHandler(() => false)
   session.defaultSession.setPermissionRequestHandler((sender, permission, callback, details) => {
-    callback(sender === win.webContents && permission === 'display-capture' && !!active?.capture?.length &&
+    callback(sender === win.webContents && permission === 'display-capture' && currentGrant(active) && !!active?.capture?.length &&
       details.isMainFrame && details.requestingUrl === pathToFileURL(html).href)
   })
   session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
     const s = active
-    if (!s?.capture?.length || request.frame !== win.webContents.mainFrame ||
+    if (!currentGrant(s) || !s.capture?.length || request.frame !== win.webContents.mainFrame ||
         request.audioRequested || !request.videoRequested) return callback({})
     const { display } = s.capture.shift()
     // Rehearsals can capture only the synthetic local test page itself.
@@ -299,7 +308,7 @@ function protectCapture() {
     try {
       const list = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
       const source = matchSource(display, list, displays)
-      callback(source && active === s ? { video: source } : {})
+      callback(source && currentGrant(s) ? { video: source } : {})
     } catch { callback({}) }
   })
 }
@@ -421,10 +430,10 @@ function boot() {
       case 'approve': return approve(data)
       case 'select': {
         const s = active
-        if (!s || s.id !== data.id || (!rehearsal && s.capture.length) ||
+        if (!currentGrant(s) || s.id !== data.id || (!rehearsal && s.capture.length) ||
             !unchanged(s.grants, displays)) throw Error('Invalid session')
         const route = await s.route.select(data.slot, data.generation)
-        if (active !== s) throw Error('Session ended')
+        if (!currentGrant(s)) throw Error('Session ended')
         if (s.bar) s.bar.webContents.send('display', {slot: data.slot, control: s.control})
         return route
       }
@@ -443,6 +452,7 @@ function boot() {
       scene=data?.state
       language=data?.lang==='zh'?'zh':'en'
     }
+    if (action === 'owner-panel') ownerPanel=data===true
     if (action === 'remote-active') liveViewer=data===true
     if (action === 'disarm') stop(false, data?.prior)
     if (action === 'paired' && active) { localServer?.close(); localServer = null }
@@ -458,7 +468,7 @@ function boot() {
       else win.minimize()
     }
     if (action === 'release' && active?.id === data && active) active.route.release()
-    if (action === 'input' && active && active.id === data.id &&
+    if (action === 'input' && currentGrant(active) && active.id === data.id &&
         active.route.send(data.event) && active && data.event.type !== 'release') active.last = Date.now()
   })
   for (const name of ['display-removed', 'display-metrics-changed', 'display-added']) {
@@ -531,7 +541,7 @@ function setupDevices(wc){
   devices=new DesktopDevices({
     safeStorage,profile:app.getPath('userData'),version:app.getVersion(),locked,permitted:allowed,
     network:()=>({address:rehearsal?'127.0.0.1':privateAddress(),online:rehearsal||net.isOnline()}),
-    busy:()=>!!(active||viewing||localServer||offeredDisplays||!['home','ended','error'].includes(scene)),
+    busy:()=>!!(active||viewing||ownerPanel||localServer||offeredDisplays||!['home','ended','error'].includes(scene)),
     sharing:()=>!!active,remoteActive:()=>liveViewer,
     canDial:()=>!active && !localServer && ['home','viewing','ended','error'].includes(scene),
     control:canControl,inventory:readDisplays,identify:snapshot=>identify({snapshot}),
@@ -543,11 +553,11 @@ function setupDevices(wc){
       const result=await dialog.showOpenDialog(win,{properties:['openDirectory','noResolveAliases','dontAddToRecent']})
       return result.canceled?null:result.filePaths[0]
     },
-    confirm:async({lang,title,detail,action})=>{
-      if(active || liveViewer || locked() || win.isDestroyed())return false
+    confirm:async({lang,title,detail,action,restricting=false})=>{
+      if(active || (!restricting && liveViewer) || locked() || win.isDestroyed())return false
       const {response}=await dialog.showMessageBox(win,{type:'warning',title:'LumaDesk',message:title,
         detail,buttons:[lang==='zh'?'取消':'Cancel',action],cancelId:0,defaultId:0,noLink:true})
-      return response===1 && !active && !liveViewer && !locked()
+      return response===1 && !active && (restricting || !liveViewer) && !locked()
     },
     address:()=>localServer?.address,
     activate:async({s,lang,scope,screens,folder})=>{

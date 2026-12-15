@@ -5,14 +5,14 @@ const {remote}=require('./grant.cjs')
 const transport=require('./transport.cjs')
 const period=7000,lease=22000
 const allowed=['available','busy','paused','locked','asleep','permission','display','version','folder']
-const routeOf=(key)=>C.mac(key,'route',2).slice(0,22)
+const routeOf=(key,epoch)=>C.mac(key,'route',epoch).slice(0,22)
 function keys(identity,row){
   const peer=remote(row)
   const secret=C.agree(identity.box,peer.box,row.grantId,'presence')
   const direction=pub=>C.expand(secret,C.hash('sender',pub),'datagram')
   try {
     const tx=direction(row.local),rx=direction(peer.sign)
-    return {rx,tx,from:routeOf(rx),to:routeOf(tx)}
+    return {rx,tx}
   }finally{secret.fill(0)}
 }
 class Presence {
@@ -40,18 +40,27 @@ class Presence {
       return
     }
     const link={row,peer,keys:keys(this.identity,row),sent:0,seen:new Map(),probes:new Map(),next:0,
-      phase:'unknown',start:null,last:null,remote:null,lastHint:0,probeAt:0}
+      phase:'unknown',start:null,last:null,remote:null,lastHint:0,probeAt:0,checks:new Map()}
     this.links.set(row.grantId,link)
-    this.routes.set(link.keys.from,link)
+    this.rotate(link)
     if(!this.channels.has(peer.server)){
       this.channels.set(peer.server,{server:peer.server,key:C.transportKey(this.identity,peer.server),
         attempt:0,connected:false,next:0})
     }
   }
+  rotate(link){
+    const epoch=Math.floor(this.now()/300000)
+    if(link.epoch===epoch)return
+    for(const route of link.tags||[])this.routes.delete(route)
+    link.epoch=epoch
+    link.tags=[this.boot,epoch-1,epoch,epoch+1].map(n=>routeOf(link.keys.rx,n))
+    for(const tag of link.tags)this.routes.set(tag,link)
+  }
   forget(grant){
     const l=this.links.get(grant)
     if(!l)return
-    this.routes.delete(l.keys.from)
+    for(const finish of l.checks.values())finish('revoked')
+    for(const tag of l.tags)this.routes.delete(tag)
     l.keys.rx.fill(0);l.keys.tx.fill(0)
     this.links.delete(grant)
     const name=l.peer.server
@@ -65,6 +74,7 @@ class Presence {
     if(link.row.tomb)return
     if(link.phase===value && link.remote===detail)return
     link.phase=value;link.remote=detail
+    if(['network','service','offline'].includes(value))for(const finish of link.checks.values())finish(value)
     this.onState(link.row,value,detail,link.last)
   }
   each(channel,cb){
@@ -129,7 +139,9 @@ class Presence {
     const ch=this.channels.get(link.peer.server)
     if(!ch?.connected)return false
     const frame={b:this.boot,n:++link.sent,t:this.now(),m:body}
-    const payload=link.keys.to+'.'+C.seal(link.keys.tx,link.keys.to,frame).toString('base64url')
+    const boot=!link.row.tomb && link.phase==='online' && (link.respondedTo||link.peerBoot)
+    const tag=routeOf(link.keys.tx,boot||Math.floor(this.now()/300000))
+    const payload=tag+'.'+C.seal(link.keys.tx,tag,frame).toString('base64url')
     if(!ch.socket.send(link.peer.inbox,payload))return false
     this.stats.sent++
     this.stats.bytesOut+=payload.length
@@ -153,6 +165,24 @@ class Presence {
     const starting=link.phase!=='online' && now-link.start<4000
     const idle=link.last && now-link.last<120000 ? 2100 : 25000
     link.next=now+(starting ? 1000 : link.phase==='offline'?idle:period)
+    return nonce
+  }
+  checkNow(grant){
+    const link=this.links.get(grant)
+    C.check(link && !link.row.tomb,'revoked')
+    const ch=this.channels.get(link.peer.server)
+    if(!ch.connected){this.check(grant);return {status:ch.network?'service':'network'}}
+    C.check(!link.checks.size,'busy')
+    return new Promise(resolve=>{
+      const sent=this.now()
+      const finish=status=>{
+        clearTimeout(timer);link.checks.delete(sent)
+        resolve({status,elapsed:this.now()-sent})
+      }
+      const timer=setTimeout(()=>finish('unknown'),5200)
+      link.checks.set(sent,finish)
+      this.probe(link)
+    })
   }
   check(grant){
     const link=this.links.get(grant)
@@ -166,13 +196,15 @@ class Presence {
     const link=this.routes.get(wire.slice(0,22))
     if(!link || link.peer.server!==ch.server)return
     const now=this.now()
-    if(!link.window || now-link.window>=1000){link.window=now;link.requests=0}
-    if(++link.requests>40)return
+    if(!ch.window || now-ch.window>=1000){ch.window=now;ch.budget=0}
+    if(++ch.budget>2048)return
     try {
-      const {b,n,t,m}=C.open(link.keys.rx,link.keys.from,Buffer.from(wire.slice(23),'base64url'))
+      const {b,n,t,m}=C.open(link.keys.rx,wire.slice(0,22),Buffer.from(wire.slice(23),'base64url'))
       if(typeof b!=='string'||!/^[\w-]{16}$/.test(b)||!Number.isSafeInteger(n)||n<1||
         !Number.isSafeInteger(t)||Math.abs(t-now)>120000||typeof m?.k!=='string')return
       if(n<=(link.seen.get(b)||0))return
+      if(!link.window || now-link.window>=1000){link.window=now;link.requests=0}
+      if(++link.requests>40)return
       link.seen.set(b,n)
       if(link.seen.size>8)link.seen.delete(link.seen.keys().next().value)
       this.stats.received++
@@ -186,17 +218,20 @@ class Presence {
       }
       if(m.k==='probe'){
         if(typeof m.nonce!=='string'||!/^[\w-]{22}$/.test(m.nonce))return
-        const state=this.status(link.row)
-        this.send(grant,{k:'pong',echo:m.nonce,state})
+        // A peer can restart without sending a goodbye. Reply on the new
+        // authenticated boot route before adopting its online lease.
         const fresh=link.respondedTo!==b
         link.respondedTo=b
+        const state=this.status(link.row)
+        this.send(grant,{k:'pong',echo:m.nonce,state})
         if(fresh || ((link.phase!=='online'||link.remote==='asleep'||link.remote==='locked') && now-link.probeAt>500))this.probe(link)
       } else if(m.k==='pong'){
         const sent=link.probes.get(m.echo)
         if(sent===undefined || now-sent>12000 || !allowed.includes(m.state))return
         link.probes.clear()
-        link.peerBoot=b;link.last=now;link.next=now+period
+        link.peerBoot=link.respondedTo=b;link.last=now;link.next=now+period
         this.phase(link,'online',m.state)
+        for(const [started,finish] of link.checks)if(sent>=started)finish(m.state==='available'?'online':m.state)
       } else if(m.k==='bye' || m.k==='state'){
         if(link.peerBoot!==b || link.phase!=='online')return
         if(m.k==='bye'){
@@ -204,6 +239,7 @@ class Presence {
           this.phase(link,'offline')
         } else if(allowed.includes(m.state)) {
           this.phase(link,'online',m.state)
+        for(const [started,finish] of link.checks)if(sent>=started)finish(m.state==='available'?'online':m.state)
         }
       } else {
         this.onRecord(link.row,m)
@@ -221,6 +257,7 @@ class Presence {
     this.refresh()
     const now=this.now()
     for(const l of this.links.values()){
+      this.rotate(l)
       const ch=this.channels.get(l.peer.server)
       if(!ch?.connected)continue
       if(!l.row.tomb && l.start!==null && l.phase!=='offline' && now-Math.max(l.start,l.last||0)>=lease){
@@ -240,7 +277,10 @@ class Presence {
     for(const l of this.links.values())if(!l.row.tomb)this.send(l.row.grantId,{k:'bye'})
     this.stopped=true;clearInterval(this.timer)
     for(const c of this.channels.values())c.socket?.close()
-    for(const l of this.links.values()){l.keys.rx.fill(0);l.keys.tx.fill(0)}
+    for(const l of this.links.values()){
+      for(const finish of l.checks.values())finish('closed')
+      l.keys.rx.fill(0);l.keys.tx.fill(0)
+    }
     this.routes.clear();this.channels.clear();this.links.clear()
   }
 }

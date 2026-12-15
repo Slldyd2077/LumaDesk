@@ -124,7 +124,7 @@ class DesktopDevices {
     }else check(!control && !agent && !find && !transfer && !slots.length,'scope')
     check(incoming || !p.other || p.other.scope,'scope')
     const message=p.propose({name,type,rights,folder:this.chosen})
-    return {message,review:p.review()}
+    return {message,reveal:p.locked?p.reveal():null}
   }
   review(message){
     const p=this.current()
@@ -191,7 +191,9 @@ class DesktopDevices {
     if(op==='list')return this.snapshot()
     if(op==='cancel-pair'){this.abort();return true}
     if(op==='disconnect'){
+      const s=[...this.directory.sessions.values()].find(x=>x.id===data.id)
       this.directory.disconnected(data.id,data.why)
+      if(s?.host)this.io.cut(s)
       return true
     }
     if(op==='result')return this.answer(data)
@@ -203,6 +205,11 @@ class DesktopDevices {
       case 'folder':return this.choose()
       case 'identify':this.current();return this.io.identify(this.displays)
       case 'proposal':return this.propose(data)
+      case 'commitment':{
+        const p=this.current()
+        p.lock(data)
+        return p.mine?p.reveal():null
+      }
       case 'review':return this.review(data)
       case 'approve':return this.approve(data)
       case 'accept':this.current().accept(data);return true
@@ -223,8 +230,8 @@ class DesktopDevices {
       case 'preference':d.preference(data.id,data.slot,data.quality);return true
       case 'check':{
         const r=d.record(data.id)
-        if(!r.revoked)d.bus.check(r.grantId)
-        return true
+        check(!r.revoked,'revoked')
+        return d.bus.checkNow(r.grantId)
       }
       case 'network':d.bus?.refresh();return true
       case 'pause':d.pause(data.id,true);return true
@@ -243,14 +250,17 @@ class DesktopDevices {
       case 'remove': {
         const r=d.record(data.id)
         const remove=op==='remove'
-        if(this.io.sharing() || this.io.remoteActive())throw Error('busy')
+        if(this.io.sharing() || this.confirming || this.pair)throw Error('busy')
         const name=r.alias||G.remote(r).name
         const detail=(r.revoked?(zh?'移除这条设备记录。':'Remove this device record.'):
           (zh?'终止会话并解除双向授权。以后需要双方重新配对。':'End the session and revoke access in both directions. Pair again to reconnect.'))+
           '\n\n'+name+'\n'+C.fingerprint(G.remote(r).sign)
         const title=remove?(zh?'移除设备':'Remove device'):(zh?'解除配对':'Unpair device')
-        const ok=await this.io.confirm({lang:data.lang,title,detail,action:title})
-        check(ok && !this.io.sharing() && !this.io.remoteActive() && d.record(data.id)===r,'canceled')
+        this.confirming=true
+        let ok=false
+        try{ok=await this.io.confirm({lang:data.lang,title,detail,action:title,restricting:true})}
+        finally{this.confirming=false}
+        check(ok && !this.io.sharing() && d.record(data.id)===r,'canceled')
         d.revoke(data.id,remove)
         return true
       }

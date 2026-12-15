@@ -9,9 +9,14 @@ const C=require('../src/devices/crypto.cjs')
 const {Pair}=require('../src/devices/grant.cjs')
 const {Directory}=require('../src/devices/directory.cjs')
 const {open:openTransport}=require('../src/devices/transport.cjs')
+function newGrantStore(){
+  const items=new Map()
+  return {set:(id,value)=>items.set(id,Buffer.from(value)),read:ids=>new Map(ids.map(id=>[id,items.get(id)])),
+    remove:id=>items.delete(id)}
+}
 function vault(key=C.nonce()){
   const bytes=Buffer.from(key,'base64url')
-  return {protect:async v=>C.seal(bytes,'test-vault',v),recover:async v=>C.open(bytes,'test-vault',v)}
+  return {grants:newGrantStore(),protect:async v=>C.seal(bytes,'test-vault',v),recover:async v=>C.open(bytes,'test-vault',v)}
 }
 const screen={slot:1,label:'Panel',width:1920,height:1080,scale:100,key:C.nonce()}
 const rights=(options={})=>({screens:[screen],control:false,find:false,transfer:false,agent:false,folder:null,...options})
@@ -23,7 +28,9 @@ function exchange(left,right,{server='lan',allow=rights(),reverse=null,name='Des
   const l=a.propose({name,type:'desktop',rights:allow})
   const r=b.propose({name:'Viewer',type:'macbook',rights:reverse})
   if(initial)return [a,b,l,r]
-  a.receive(r);b.receive(l)
+  a.lock(r);b.lock(l)
+  const leftCard=a.reveal(),rightCard=b.reveal()
+  a.receive(rightCard);b.receive(leftCard)
   const ra=a.review(),rb=b.review()
   const one=a.approve(rb.code),two=b.approve(ra.code)
   a.accept(two);b.accept(one)

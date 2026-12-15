@@ -12,6 +12,7 @@ function systemVault(safeStorage) {
     C.check(['darwin','win32'].includes(process.platform) && await safeStorage.isAsyncEncryptionAvailable(),'vault')
   }
   return {
+    grants:require('./keyring.cjs').grants(),
     async protect(s) { await requireVault(); return safeStorage.encryptStringAsync(s) },
     async recover(buf) { await requireVault();return (await safeStorage.decryptStringAsync(buf)).result }
   }
@@ -41,6 +42,8 @@ class DeviceStore {
   #vault
   #identity
   #pending
+  #keys=new Map()
+  #recordKey
   #locked=false
   constructor(dir,vault) {
     this.#dir=dir
@@ -60,8 +63,9 @@ class DeviceStore {
     try{
       db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=1500; PRAGMA secure_delete=ON; PRAGMA synchronous=FULL;')
       const version=db.prepare('PRAGMA user_version').get().user_version
-      C.check(version===0||version===1,'schema')
+      C.check(version===0||version===1||version===2,'schema')
       if(version===0)db.exec('BEGIN IMMEDIATE; CREATE TABLE devices (key TEXT PRIMARY KEY, payload BLOB NOT NULL) STRICT; CREATE TABLE preferences (id INTEGER PRIMARY KEY CHECK (id=1), value TEXT NOT NULL) STRICT; PRAGMA user_version=1; COMMIT;')
+      if(version<2)db.exec('BEGIN IMMEDIATE; CREATE TABLE revoked (grantId TEXT NOT NULL PRIMARY KEY) STRICT; PRAGMA user_version=2; COMMIT;')
       if(process.platform!=='win32')fs.chmodSync(this.#path,0o600)
       this.#db=db
       return db
@@ -84,12 +88,29 @@ class DeviceStore {
       const data=JSON.parse(await this.#vault.recover(fs.readFileSync(this.#keyfile)))
       C.check(data?.v===1 && C.token(data.data),'vault')
       const id={sign:C.key(data.sign,'ed25519',true),box:C.key(data.box,'x25519',true),data:Buffer.from(data.data,'base64url')}
+      this.#recordKey=C.expand(id.data,C.hash('context',C.pub(id.sign)),'records')
       const rows=saved.map(row=>{
-        const r=C.open(id.data,'record/1/'+row.key,Buffer.from(row.payload))
+        const r=C.open(this.#recordKey,'record/2/'+row.key,Buffer.from(row.payload))
         C.check(this.#rowKey(r)===row.key && r.local===C.pub(id.sign),'integrity')
         return r
       })
       this.#identity=id
+      const active=rows.filter(r=>!r.tomb && !r.revoked)
+      if(active.length){
+        const anchors=this.#vault.grants.read(active.map(r=>r.grantId))
+        const revoked=this.#db.prepare('SELECT 1 FROM revoked WHERE grantId=?')
+        for(const r of active){
+          const value=anchors.get(r.grantId)
+          if(!value || revoked.get(r.grantId)){
+            // Restoring an older SQLite file cannot restore a deleted grant.
+            r.revoked=true;r.paused=true;r.folder=null
+            continue
+          }
+          const keys=C.open(this.#recordKey,'grant/2/'+r.grantId,value)
+          r.paused=r.paused||keys.paused
+          this.#remember(r,keys)
+        }
+      }
       return {rows,prefs}
     }catch(e){
       this.#locked=true
@@ -114,7 +135,39 @@ class DeviceStore {
         fs.linkSync(tmp,this.#keyfile)
       }finally { fs.rmSync(tmp,{force:true}) }
       this.#identity=id
+      this.#recordKey=C.expand(id.data,C.hash('context',C.pub(id.sign)),'records')
     } catch {throw Error('vault')} finally {this.#pending=false}
+  }
+  #remember(row,keys) {
+    const card=row.grant[row.role]
+    const call=C.key(keys.call,'ed25519',true)
+    const agent=keys.agent?C.key(keys.agent,'ed25519',true):null
+    C.check(C.pub(call)===card.call && (!agent || C.pub(agent)===card.agent) &&
+      typeof keys.paused==='boolean' && keys.folder===C.hash('local-folder',row.folder),'integrity')
+    this.#keys.set(row.grantId,{call,agent})
+  }
+  install(row,call,agent) {
+    const id=row.grantId
+    C.check(!this.#db.prepare('SELECT 1 FROM revoked WHERE grantId=?').get(id),'revoked')
+    const fields={call:C.encode(call),agent:agent?C.encode(agent):null,
+      paused:row.paused,folder:C.hash('local-folder',row.folder)}
+    this.#vault.grants.set(id,C.seal(this.#recordKey,'grant/2/'+id,fields))
+    this.#remember(row,fields)
+  }
+  suspended(row,value) {
+    const keys=this.keys(row)
+    this.install({...row,paused:value},keys.call,keys.agent)
+  }
+  keys(row) {
+    const keys=this.#keys.get(row.grantId)
+    C.check(keys && !row.revoked,'revoked')
+    return keys
+  }
+  erase(row) {
+    this.#keys.delete(row.grantId)
+    // Deny locally even when an interrupted keychain operation must be retried.
+    this.#db.prepare('INSERT OR IGNORE INTO revoked(grantId) VALUES(?)').run(row.grantId)
+    this.#vault.grants.remove(row.grantId)
   }
   savePrefs(prefs){
     this.#database().prepare('INSERT OR REPLACE INTO preferences(id,value) VALUES(1,?)').run(JSON.stringify(preferences(prefs)))
@@ -134,7 +187,7 @@ class DeviceStore {
       for(const row of put){
         const key=this.#rowKey(row)
         C.check(row.local===C.pub(this.#identity.sign),'identity')
-        set.run(key,C.seal(this.#identity.data,'record/1/'+key,row))
+        set.run(key,C.seal(this.#recordKey,'record/2/'+key,row))
       }
       db.exec('COMMIT')
     }catch {db.exec('ROLLBACK');throw Error('storage')}
@@ -142,6 +195,8 @@ class DeviceStore {
   close(){
     this.#db?.close()
     this.#db=undefined
+    this.#keys.clear()
+    this.#recordKey?.fill(0)
     this.#identity?.data.fill(0)
     this.#identity=undefined
   }

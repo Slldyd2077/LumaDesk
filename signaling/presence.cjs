@@ -7,7 +7,16 @@ const C=require('../src/devices/crypto.cjs')
 // prevents another client from registering an existing inbox.
 function mailboxes(capacity) {
   const peers=new Map()
-  return function connect(socket) {
+  const bySource=new Map()
+  return function connect(socket,source) {
+    const count=bySource.get(source)||0
+    if(count>=Math.min(32,capacity))return socket.close(1008)
+    bySource.set(source,count+1)
+    socket.once('close',()=>{
+      const next=bySource.get(source)-1
+      if(next)bySource.set(source,next)
+      else bySource.delete(source)
+    })
     const challenge=C.nonce()
     let id,deadline=Date.now()+9000,windowAt=Date.now(),sent=0
     socket.send(JSON.stringify({challenge}))

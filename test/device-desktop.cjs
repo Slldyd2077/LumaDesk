@@ -104,6 +104,7 @@ function lab(){
     const C=require('../src/devices/crypto.cjs')
     const {DeviceStore}=require('../src/devices/store.cjs')
     return new DeviceStore(join(base,id,'device-library'),{
+      grants:require('./device-test-ring.cjs')(join(base,id,'test-credentials')),
       protect:async v=>C.seal(secret,'temporary-profile',v),
       recover:async b=>C.open(secret,'temporary-profile',b)
     })

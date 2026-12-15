@@ -8,6 +8,8 @@ const DeviceView=(()=>{
     add:['Add device','添加设备'],pair:['Pair a computer','配对新电脑'],temporary:['Temporary assistance','临时远程协助'],
     oneTime:['Use invitation','使用临时邀请'],moreOffline:['Waiting for a verified reply','等待已验证的响应'],
     thisSide:['Paused on this computer','本机已暂停'],otherSide:['Paused by the other owner','对方已暂停'],
+    noResponse:['No fresh response yet. The last known state is shown.','尚未收到新回应，保留上次状态。'],
+    linkInfo:['Last session diagnostics','上次连接诊断'],
     needsHost:['The other owner must allow a connection in at least one direction.','双方至少需要选择一个连接方向。'],
     existing:['Connected','已连接'],localGrant:['Granted here','本机授权'],snapshot:['Check now','立即检查'],
     tempHelp:['An invitation grants access once. Approval is required on the other computer.','使用一次性邀请，每次连接都由被控端确认。'],

@@ -12,13 +12,14 @@ const windows = process.platform === 'win32'
 const dist = join(root, 'dist')
 const name = pkg.productName
 const helper = windows ? 'native/bin/input.exe' : 'native/bin/input'
+const vaultHelper=windows?'native/bin/trust.exe':'native/bin/trust'
 const run = (program, args) => execFileSync(program, args, { cwd: root, stdio: 'inherit', windowsHide: true })
 
 // Build the runtime from a positive list. Never point packager at a developer's checkout.
 function stage(dir) {
   const files = [
-    'package.json', 'LICENSE', 'native/index.cjs', 'native/keys.cjs', helper, 'signaling/server.cjs',
-    'src/devices/crypto.cjs', 'src/devices/store.cjs', 'src/devices/grant.cjs', 'src/devices/transport.cjs',
+    'package.json', 'LICENSE', 'native/index.cjs', 'native/keys.cjs', helper, vaultHelper, 'signaling/server.cjs',
+    'src/devices/crypto.cjs', 'src/devices/keyring.cjs', 'src/devices/store.cjs', 'src/devices/grant.cjs', 'src/devices/transport.cjs',
     'src/devices/presence.cjs', 'src/devices/handshake.cjs', 'src/devices/directory.cjs',
     'src/devices/policy.cjs', 'src/devices/runtime.cjs', 'signaling/presence.cjs',
     'ui/devices.css', 'ui/device-view.js', 'ui/devices.js',
@@ -129,6 +130,7 @@ async function main() {
       // Local development signature. Distribution requires a separate Developer ID and notarization.
       const sign = target => run('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', target])
       sign(join(runtime, helper))
+      sign(join(runtime, vaultHelper))
       run('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', '--timestamp=none', app])
       run('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', app])
     }

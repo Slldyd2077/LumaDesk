@@ -18,6 +18,8 @@ if (process.platform === 'darwin') {
     const arch = process.arch === 'arm64' ? 'arm64' : 'x86_64'
     build('/usr/bin/swiftc', ['-O', '-target', arch + '-apple-macosx13.0',
       '-module-cache-path', cache, 'Input.swift', '-o', 'bin/input'])
+    build('/usr/bin/swiftc', ['-O', '-target', arch + '-apple-macosx13.0',
+      '-module-cache-path', cache, 'Trust.swift', '-o', 'bin/trust'])
   } finally {
     rmSync(cache, { recursive: true, force: true })
   }
@@ -28,6 +30,7 @@ if (process.platform === 'darwin') {
   if (!compiler) throw new Error('The .NET Framework 4.x compiler is required')
   build(compiler, ['/nologo', '/optimize+', '/platform:anycpu', '/target:exe',
     '/r:System.Runtime.Serialization.dll', '/out:bin/input.exe', 'Input.cs'])
+  build(compiler, ['/nologo','/optimize+','/platform:anycpu','/out:bin/trust.exe','Trust.cs'])
 } else {
   throw new Error('Input is supported on macOS and Windows')
 }

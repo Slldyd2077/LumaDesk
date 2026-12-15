@@ -93,7 +93,10 @@ class Directory {
     await this.store.adopt(pair.identity)
     pair.alive()
     check(guard() && !this.closed,'expired')
-    this.store.write({put:[row]})
+    this.store.install(row,pair.call,G.remote(row).scope?.agent?pair.agent:null)
+    try{this.store.write({put:[row]})}
+    catch(e){this.store.erase(row);throw e}
+    pair.call=pair.agent=null
     const old=this.rows.get(row.id)
     this.dirty.delete(old)
     this.rows.set(row.id,row)
@@ -138,7 +141,7 @@ class Directory {
     const r=this.record(id)
     check(!r.revoked && typeof value==='boolean','revoked')
     if(value) {r.paused=true;this.stop(r,'paused')}
-    try{this.update(r,{paused:value})}
+    try{this.store.suspended(r,value);this.update(r,{paused:value})}
     catch(e){this.failed=true;this.changed(id);throw e}
     this.bus.announce(r.grantId)
     this.bus.check(r.grantId)
@@ -151,7 +154,7 @@ class Directory {
       const notice=G.notice(this.store.identity,r)
       r.revoked=true;r.folder=null
       this.dirty.delete(r)
-      try{this.store.write({put:[notice,...(remove?[]:[r])],remove:remove?[r]:[]})}
+      try{this.store.erase(r);this.store.write({put:[notice,...(remove?[]:[r])],remove:remove?[r]:[]})}
       catch(e){this.failed=true;this.changed(id);throw e}
       this.notices.set(notice.grantId,notice)
       this.bus.add(notice)
@@ -178,6 +181,7 @@ class Directory {
       if(!row.tomb){
         row.paused=true;row.revoked=true;row.folder=null
         this.stop(row,'revoked',false)
+        this.store.erase(row)
         this.update(row,{revoked:true,paused:true,folder:null})
       }
       this.bus.send(grant,{k:'revoked',proof:C.signature(this.store.identity.sign,'revoked',grant)})
@@ -194,7 +198,7 @@ class Directory {
       return
     }
     if(row.revoked||this.rows.get(row.id)!==row||this.failed)return
-    const identity=this.store.identity
+    const identity=this.store.keys(row)
     let p=this.pending.get(row.id)
     const reply=(hash,why)=>this.bus.send(grant,{k:'refused',hash,why})
     if(m.k==='dial'){
@@ -255,7 +259,7 @@ class Directory {
     check(this.bus.connected(r.grantId),phase==='online'?'offline':phase)
     check(detail==='available',detail)
     this.failures.delete(id)
-    const p=H.outgoing(this.store.identity,r,origin,this.now())
+    const p=H.outgoing(this.store.keys(r),r,origin,this.now())
     this.sendPending(p)
     return {connecting:true}
   }

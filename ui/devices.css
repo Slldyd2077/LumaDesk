@@ -85,7 +85,7 @@
 #deviceSwitcher { padding-bottom:var(--s3); border-bottom:1px solid var(--line); }
 #deviceSwitcher h3,#preferences h3 { font-size:var(--body); margin-bottom:var(--s2); }
 #activeDevices { max-height:min(244px,36vh); overflow:auto; overscroll-behavior:contain; }
-#deviceSwitcher #activeDevices .deviceRow { grid-template-areas:"device status connect"; grid-template-columns:minmax(0,1fr) 116px 92px; padding:var(--s2); }
+#deviceSwitcher #activeDevices .deviceRow { grid-template-areas:"device status connect more"; grid-template-columns:minmax(0,1fr) 108px 92px 32px; padding:var(--s2); }
 #deviceSwitcher .deviceTime { display:none; }
 #deviceSwitcher .deviceRow[data-status=connected] { background:var(--selected); }
 #switchMessage { margin-top:var(--s2); }
@@ -178,7 +178,7 @@
   #deviceHome { padding:var(--s5) var(--s3); }
   #deviceHome.compact .deviceRow,#deviceSwitcher #activeDevices .deviceRow {
     grid-template-columns:minmax(0,1fr) auto 32px;grid-template-areas:"device device more" "status connect connect"; }
-  #deviceSwitcher #activeDevices .deviceRow { grid-template-areas:"device device device" "status connect connect"; }
+
   #pairScreens label { grid-template-columns:auto auto minmax(0,1fr); }
   #pairScreens small { grid-column:3; }
   #deviceScopes,.editingDevice { grid-template-columns:minmax(0,1fr); }

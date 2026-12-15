@@ -33,7 +33,7 @@ function scope(v) {
   return v
 }
 function checkProposal(card) {
-  exact(card,['v','role','binding','server','nonce','name','type','platform','version','sign','box','inbox','scope'])
+  exact(card,['v','role','binding','server','nonce','name','type','platform','version','sign','box','inbox','call','agent','scope'])
   check(card.v===2 && roles.includes(card.role),'version')
   check(token(card.nonce) && token(card.binding) && clean(card.name) && names.includes(card.type) &&
     ['darwin','win32'].includes(card.platform),'identity')
@@ -42,6 +42,9 @@ function checkProposal(card) {
   C.key(card.sign,'ed25519')
   C.key(card.box,'x25519')
   C.key(card.inbox,'ed25519')
+  C.key(card.call,'ed25519')
+  C.key(card.agent,'ed25519')
+  check(new Set([card.sign,card.call,card.agent,card.inbox]).size===4,'identity')
   scope(card.scope)
 }
 function validateGrant(grant){
@@ -88,6 +91,7 @@ class Pair {
     check(roles.includes(role) && token(binding) && Number.isSafeInteger(expires) &&
       expires<=now()+310000 && expires>now(),'expired')
     this.identity=identity||C.generateIdentity()
+    this.call=C.generate();this.agent=C.generate()
     Object.assign(this,{role,binding,server,expires,platform,version,now})
   }
   alive(){
@@ -98,16 +102,32 @@ class Pair {
     check(!this.mine,'busy')
     const {identity,role,binding,server,platform,version}=this
     const card={v:2,role,binding,server,platform,version,nonce:C.nonce(),name,type,
-      sign:C.pub(identity.sign),box:C.pub(identity.box),inbox:C.pub(C.transportKey(identity,server)),scope:rights}
+      sign:C.pub(identity.sign),box:C.pub(identity.box),call:C.pub(this.call),agent:C.pub(this.agent),inbox:C.pub(C.transportKey(identity,server)),scope:rights}
     checkProposal(card)
     check(!rights?.find || (folder && rights.folder===folder.name),'folder')
     this.folder=rights?.find?folder:null
     this.mine=structuredClone(card)
-    return {card,proof:C.signature(identity.sign,'proposal',card)}
+    // Neither card (particularly its random nonce) may be shown before
+    // the other side has committed to a single immutable proposal.
+    return {digest:C.hash('proposal-lock',card)}
+  }
+  lock(commitment){
+    this.alive()
+    exact(commitment,['digest'])
+    check(!this.locked && token(commitment.digest),'replayed')
+    this.locked=commitment.digest
+  }
+  reveal(){
+    this.alive()
+    check(this.locked && this.mine && !this.opened,'consent')
+    this.opened=true
+    return {card:structuredClone(this.mine),proof:C.signature(this.identity.sign,'proposal',this.mine)}
   }
   receive({card,proof}){
     this.alive()
-    check(!this.other && card?.role===opposite(this.role),'direction')
+    check(this.opened && this.mine && this.locked && !this.other,'consent')
+    check(card?.role===opposite(this.role),'direction')
+    check(C.hash('proposal-lock',card)===this.locked,'identity')
     checkProposal(card)
     check(card.server===this.server && card.binding===this.binding &&
       card.sign!==C.pub(this.identity.sign),'identity')
@@ -121,7 +141,7 @@ class Pair {
     const grant={[role]:this.mine,[opposite(role)]:this.other}
     const id=this.id=validateGrant(grant)
     this.grant=grant
-    const code=String(Buffer.from(C.hash('compare',id),'base64url').readUInt32BE(0)%1000000).padStart(6,'0')
+    const code=String(Buffer.from(C.hash('compare',id),'base64url').readUIntBE(0,6)%100000000).padStart(8,'0')
     return {code,id,role,local:short(this.mine),peer:short(this.other),server:this.server,expires:this.expires}
   }
   approve(code){

@@ -19,7 +19,7 @@ async function listen({ host = '127.0.0.1', port = 0, onlyRoom, capacity = 256, 
   const hub = new WebSocketServer({ server, maxPayload: 65536, perMessageDeflate: false })
   hub.on('connection', (socket, request) => {
     socket.on('error', () => socket.terminate())
-    if (inbox && request.url==='/v2/presence') return inbox(socket)
+    if (inbox && request.url==='/v2/presence') return inbox(socket,request.socket.remoteAddress)
     const match = request.url.match(/^\/v1\/(host|guest)\/([a-f0-9]{64})$/)
     if (!match || (onlyRoom && match[2] !== onlyRoom)) return socket.close(1008)
     const [, role, id] = match

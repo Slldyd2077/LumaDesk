@@ -22,6 +22,7 @@ delete process.env.LUMA_ISOLATED_KEY
 const store=require(join(root,'devices/store.cjs'))
 if(process.env.LUMA_TEST_OS_VAULT!=='1'){
   store.systemVault=()=>({
+    grants:require('./device-test-ring.cjs')(join(app.getPath('userData'),'test-credentials')),
     protect:async s=>C.seal(key,'temporary-profile',s),
     recover:async b=>C.open(key,'temporary-profile',b)
   })

@@ -149,7 +149,7 @@ function createDeviceUI(ui,api,actions) {
     button.onclick=connect
     el.dataset.device=r.id
     el.append(main,tag,age,button)
-    if(!compact)el.append(more)
+    el.append(more)
     return {el,main,art,title,meta,detail,tag,age,button,more,compact}
   }
   function paint(r){
@@ -267,9 +267,11 @@ function createDeviceUI(ui,api,actions) {
     $('revokeDevice').hidden=r.revoked
     $('recheckDevice').disabled=r.revoked
     $('rePair').hidden=!r.revoked
-    $('agentConnect').hidden=!r.remote?.agent || r.revoked
     $('agentConnect').disabled=!r.canConnect
     $('deviceNetwork').disabled=state!=='home'
+    $('pauseDevice').disabled=r.paused && state!=='home'
+    $('rePair').disabled=state!=='home'
+    $('agentConnect').hidden=state!=='home'||!r.remote?.agent||r.revoked
     update($('deviceDates'),t('paired')+' · '+time(r.pairedAt)+'\n'+t('lastSession')+' · '+time(r.lastConnected)+'\n'+t('lastSeen')+' · '+time(r.lastOnline))
     update($('pinDevice'),t(r.pinned?'unpin':'pin'))
     const same=order.filter(id=>model.get(id)?.pinned===r.pinned)
@@ -308,10 +310,11 @@ function createDeviceUI(ui,api,actions) {
   act('moveDown',()=>move(1),'deviceInfoNote')
   act('recheckDevice',async()=>{
     update($('deviceInfoNote'),t('checking'))
-    await call('check',{id:selected})
     const current=selected
-    setTimeout(()=>{if(current===selected && $('deviceInfoNote').textContent===t('checking') && model.has(current))
-      update($('deviceInfoNote'),status(model.get(current)))},3500)
+    const result=await call('check',{id:current})
+    if(current!==selected||!$('deviceInfo').open)return
+    const label=result.status==='unknown'?t('noResponse'):t(result.status==='network'?'localDown':result.status==='display'?'changed':result.status)
+    update($('deviceInfoNote'),label+(Number.isFinite(result.elapsed)?' · '+result.elapsed+' ms':''))
   },'deviceInfoNote')
   act('deviceNetwork',()=>{$('deviceInfo').close();$('network').click()})
   act('pauseDevice',async()=>{
@@ -487,8 +490,8 @@ function createDeviceUI(ui,api,actions) {
     $('pairNext').hidden=true
     $('pairSetup').hidden=true
     update($('pairNotice'),t('waitScope'))
-    await post(c.s,'proposal',result.message)
-    review(c,result.review)
+    await post(c.s,'commitment',result.message)
+    if(result.reveal)await post(c.s,'proposal',result.reveal)
   },'pairError')
   async function commit(c){
     if(c!==context || !c.proof || !c.accepted || c.s.committing)return
@@ -530,7 +533,10 @@ function createDeviceUI(ui,api,actions) {
     const c=context
     if(!c||c.s!==s)throw Error('expired')
     try{
-      if(msg.step==='proposal'){
+      if(msg.step==='commitment'){
+        const reveal=await call('commitment',msg.data)
+        if(reveal)await post(c.s,'proposal',reveal)
+      }else if(msg.step==='proposal'){
         review(c,await call('review',msg.data))
       }else if(msg.step==='proof'){
         await call('accept',msg.data)
@@ -607,6 +613,8 @@ function createDeviceUI(ui,api,actions) {
     if(type==='error')ui.notice(error(data.error))
   }
   api.on('devices',onDevice)
+  const modalWatch=new MutationObserver(()=>api.post('owner-panel',!!document.querySelector('dialog[open]')))
+  for(const el of document.querySelectorAll('dialog'))modalWatch.observe(el,{attributeFilter:['open']})
   for(const name of ['online','offline'])window.addEventListener(name,()=>call('network').catch(()=>{}))
   $('addDialog').addEventListener('close',()=>update($('switchMessage'),''))
   load().catch(e=>message(e))

@@ -259,6 +259,7 @@
       s.expiresAt = expiresAt
       s.cipher = await Luma.channel(secret, host)
       const room = await Luma.room(secret)
+      if(trusted)trusted.secret=null
       if (session !== s) return
       s.embedded = host && (returning ? returning.lan : !data.server)
       s.buffered = host && (returning || data).buffered === true
@@ -356,7 +357,10 @@
       if (Array.from(calls).some(other => other !== s && other.label === s.label)) s.label += ' · ' + s.nonce.slice(-4).toUpperCase()
       s.surfaces = (s.multi ? Surfaces.parse(msg.screens) :
         [{slot:1, primary:true, width:0, height:0}]).map(item => ({...item, owner:s, task:s.task}))
-      if(s.trusted)for(const item of s.surfaces)item.mode=s.trusted.quality
+      if(s.trusted)for(const item of s.surfaces){
+        item.agent=s.trusted.origin==='agent'
+        item.mode=item.agent?'detail':s.trusted.quality
+      }
       s.turn = msg.turn
       ui.set('connecting')
       try { peer(s) } catch { return end(s, s.turn ? 'relay' : 'negotiation') }
