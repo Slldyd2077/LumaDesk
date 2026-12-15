@@ -1,0 +1,1459 @@
+[
+  {
+    "group": "probe",
+    "commit": "f0c63b6",
+    "run": "https://github.com/Slldyd2077/LumaDesk/actions/runs/49541306174",
+    "samples": [
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/H264",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1152,
+          "fps": 60
+        },
+        "minWidth": 1152,
+        "maxWidth": 1152,
+        "width": 1152,
+        "height": 720,
+        "seconds": 12.129,
+        "firstPictureMs": 2834,
+        "meanEncodeMs": 18.95,
+        "encodedFps": 3.3,
+        "decodedFps": 3.3,
+        "presentedFps": 3.2,
+        "callbacksFps": 3.2,
+        "dropped": 0,
+        "meanJitterMs": 226.93,
+        "videoMbps": 4.54,
+        "frameGapMs": {
+          "samples": 38,
+          "p50": 297.1,
+          "p95": 438.7,
+          "p99": 483.6
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.7,
+          "p95": 6,
+          "p99": 6.9
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 357.9,
+          "p95": 622.3,
+          "p99": 789
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 371,
+          "p95": 628,
+          "p99": 796.4
+        },
+        "trial": "H264-1152-60"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/H264",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 48
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 11.284,
+        "firstPictureMs": 2947,
+        "meanEncodeMs": 21.69,
+        "encodedFps": 4.2,
+        "decodedFps": 4.2,
+        "presentedFps": 4.3,
+        "callbacksFps": 4.1,
+        "dropped": 0,
+        "meanJitterMs": 144.32,
+        "videoMbps": 3.3,
+        "frameGapMs": {
+          "samples": 45,
+          "p50": 281.9,
+          "p95": 454.3,
+          "p99": 559.1
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.7,
+          "p95": 5.9,
+          "p99": 6.9
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 353.3,
+          "p95": 628.8,
+          "p99": 691.5
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 360.6,
+          "p95": 637.4,
+          "p99": 696.2
+        },
+        "trial": "H264-1280-48"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/H264",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 60
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 12.515,
+        "firstPictureMs": 2837,
+        "meanEncodeMs": 20.57,
+        "encodedFps": 4.1,
+        "decodedFps": 4.1,
+        "presentedFps": 4.1,
+        "callbacksFps": 4,
+        "dropped": 0,
+        "meanJitterMs": 140.99,
+        "videoMbps": 3.01,
+        "frameGapMs": {
+          "samples": 49,
+          "p50": 219.5,
+          "p95": 562.4,
+          "p99": 655.7
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.6,
+          "p95": 6,
+          "p99": 7.1
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 426.2,
+          "p95": 587.7,
+          "p99": 637.5
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 435,
+          "p95": 594.1,
+          "p99": 642.2
+        },
+        "trial": "H264-1280-60"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/H264",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1600,
+          "fps": 60
+        },
+        "minWidth": 1600,
+        "maxWidth": 1600,
+        "width": 1600,
+        "height": 1000,
+        "seconds": 14.659,
+        "firstPictureMs": 3368,
+        "meanEncodeMs": 47.77,
+        "encodedFps": 2.7,
+        "decodedFps": 2.7,
+        "presentedFps": 2.7,
+        "callbacksFps": 2.7,
+        "dropped": 0,
+        "meanJitterMs": 237.23,
+        "videoMbps": 3.37,
+        "frameGapMs": {
+          "samples": 39,
+          "p50": 359.9,
+          "p95": 688.7,
+          "p99": 797.6
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.7,
+          "p95": 5.7,
+          "p99": 7.2
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 512.4,
+          "p95": 1039.6,
+          "p99": 1219.4
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 525.4,
+          "p95": 1044.7,
+          "p99": 1234.3
+        },
+        "trial": "H264-1600-60"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1152,
+          "fps": 60
+        },
+        "minWidth": 1152,
+        "maxWidth": 1152,
+        "width": 1152,
+        "height": 720,
+        "seconds": 5.147,
+        "firstPictureMs": 2508,
+        "meanEncodeMs": 11.24,
+        "encodedFps": 24.5,
+        "decodedFps": 24.5,
+        "presentedFps": 24.5,
+        "callbacksFps": 22.9,
+        "dropped": 0,
+        "meanJitterMs": 10.71,
+        "videoMbps": 4.82,
+        "frameGapMs": {
+          "samples": 117,
+          "p50": 46.6,
+          "p95": 78.6,
+          "p99": 93.9
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.6,
+          "p95": 7.1,
+          "p99": 7.9
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 42.4,
+          "p95": 83.7,
+          "p99": 97.4
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 60.1,
+          "p95": 106.3,
+          "p99": 133.4
+        },
+        "trial": "VP8-1152-60"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 48
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.143,
+        "firstPictureMs": 2132,
+        "meanEncodeMs": 12.45,
+        "encodedFps": 40.2,
+        "decodedFps": 40.2,
+        "presentedFps": 38.7,
+        "callbacksFps": 36.2,
+        "dropped": 0,
+        "meanJitterMs": 8.18,
+        "videoMbps": 5.17,
+        "frameGapMs": {
+          "samples": 185,
+          "p50": 16.5,
+          "p95": 48.9,
+          "p99": 62.7
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.8,
+          "p95": 7.2,
+          "p99": 8.3
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 48.5,
+          "p95": 85,
+          "p99": 96.1
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 62.3,
+          "p95": 101.1,
+          "p99": 104.2
+        },
+        "trial": "VP8-1280-48"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 60
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 7.27,
+        "firstPictureMs": 2351,
+        "meanEncodeMs": 11.04,
+        "encodedFps": 7.3,
+        "decodedFps": 7.4,
+        "presentedFps": 7.4,
+        "callbacksFps": 7.4,
+        "dropped": 0,
+        "meanJitterMs": 57.66,
+        "videoMbps": 1.25,
+        "frameGapMs": {
+          "samples": 53,
+          "p50": 140.3,
+          "p95": 250.1,
+          "p99": 267.6
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.4,
+          "p95": 6.6,
+          "p99": 7.6
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 148.1,
+          "p95": 272.5,
+          "p99": 274.3
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 157.6,
+          "p95": 275.2,
+          "p99": 283.4
+        },
+        "trial": "VP8-1280-60"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1600,
+          "fps": 60
+        },
+        "minWidth": 1600,
+        "maxWidth": 1600,
+        "width": 1600,
+        "height": 1000,
+        "seconds": 5.47,
+        "firstPictureMs": 2457,
+        "meanEncodeMs": 19.01,
+        "encodedFps": 22,
+        "decodedFps": 22,
+        "presentedFps": 22.1,
+        "callbacksFps": 21,
+        "dropped": 0,
+        "meanJitterMs": 8.75,
+        "videoMbps": 4.2,
+        "frameGapMs": {
+          "samples": 114,
+          "p50": 46.7,
+          "p95": 94,
+          "p99": 95.7
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.8,
+          "p95": 6.1,
+          "p99": 7.5
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 60.2,
+          "p95": 99.6,
+          "p99": 131.7
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 72.6,
+          "p95": 139,
+          "p99": 141.1
+        },
+        "trial": "VP8-1600-60"
+      }
+    ]
+  },
+  {
+    "group": "mirror",
+    "commit": "3d53774",
+    "run": "https://github.com/Slldyd2077/LumaDesk/actions/runs/49543210205",
+    "samples": [
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 48,
+          "hint": "detail"
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 4.9,
+        "firstPictureMs": 2649,
+        "meanEncodeMs": 7.33,
+        "encodedFps": 41,
+        "decodedFps": 41.2,
+        "presentedFps": 38.8,
+        "callbacksFps": 35.1,
+        "dropped": 0,
+        "meanJitterMs": 4.96,
+        "videoMbps": 4.87,
+        "frameGapMs": {
+          "samples": 171,
+          "p50": 16.5,
+          "p95": 47.7,
+          "p99": 67.8
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.5,
+          "p95": 3.7,
+          "p99": 5.1
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 37.3,
+          "p95": 48.7,
+          "p99": 68.9
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 56,
+          "p95": 79.9,
+          "p99": 91.1
+        },
+        "trial": "01-VP8-1280-48-detail"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 48,
+          "hint": "motion"
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 4.864,
+        "firstPictureMs": 2424,
+        "meanEncodeMs": 7.87,
+        "encodedFps": 35.4,
+        "decodedFps": 35.4,
+        "presentedFps": 33.1,
+        "callbacksFps": 31.5,
+        "dropped": 0,
+        "meanJitterMs": 3.03,
+        "videoMbps": 4.24,
+        "frameGapMs": {
+          "samples": 152,
+          "p50": 30.8,
+          "p95": 61.4,
+          "p99": 78.5
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.5,
+          "p95": 3.4,
+          "p99": 5.1
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 35.4,
+          "p95": 60,
+          "p99": 84.2
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 55.3,
+          "p95": 79.3,
+          "p99": 94.9
+        },
+        "trial": "02-VP8-1280-48-motion"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1440,
+          "fps": 48,
+          "hint": "motion"
+        },
+        "minWidth": 1440,
+        "maxWidth": 1440,
+        "width": 1440,
+        "height": 900,
+        "seconds": 5.177,
+        "firstPictureMs": 2320,
+        "meanEncodeMs": 10.95,
+        "encodedFps": 19.8,
+        "decodedFps": 19.8,
+        "presentedFps": 19.9,
+        "callbacksFps": 18.2,
+        "dropped": 0,
+        "meanJitterMs": 10.1,
+        "videoMbps": 3.78,
+        "frameGapMs": {
+          "samples": 93,
+          "p50": 47.5,
+          "p95": 109.1,
+          "p99": 141.1
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.7,
+          "p95": 3.6,
+          "p99": 4.6
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 45.2,
+          "p95": 98.3,
+          "p99": 107.3
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 63.3,
+          "p95": 108.9,
+          "p99": 122.5
+        },
+        "trial": "03-VP8-1440-48-motion"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1440,
+          "fps": 48,
+          "hint": "detail"
+        },
+        "minWidth": 1440,
+        "maxWidth": 1440,
+        "width": 1440,
+        "height": 900,
+        "seconds": 5.792,
+        "firstPictureMs": 2223,
+        "meanEncodeMs": 10.75,
+        "encodedFps": 17,
+        "decodedFps": 17.2,
+        "presentedFps": 17.4,
+        "callbacksFps": 16.7,
+        "dropped": 0,
+        "meanJitterMs": 19.9,
+        "videoMbps": 3.43,
+        "frameGapMs": {
+          "samples": 96,
+          "p50": 47.2,
+          "p95": 140.8,
+          "p99": 156.8
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.6,
+          "p95": 4.3,
+          "p99": 13.7
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 76,
+          "p95": 126.5,
+          "p99": 126.8
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 94.9,
+          "p95": 140.2,
+          "p99": 152.2
+        },
+        "trial": "04-VP8-1440-48-detail"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 40,
+          "hint": "detail"
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.024,
+        "firstPictureMs": 2557,
+        "meanEncodeMs": 7.5,
+        "encodedFps": 39.8,
+        "decodedFps": 39.8,
+        "presentedFps": 34.6,
+        "callbacksFps": 31.9,
+        "dropped": 0,
+        "meanJitterMs": 7.68,
+        "videoMbps": 5.11,
+        "frameGapMs": {
+          "samples": 159,
+          "p50": 17.9,
+          "p95": 62.6,
+          "p99": 83.9
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.6,
+          "p95": 2.9,
+          "p99": 4.2
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 41.9,
+          "p95": 66.1,
+          "p99": 66.5
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 59.4,
+          "p95": 88.3,
+          "p99": 102.3
+        },
+        "trial": "05-VP8-1280-40-detail"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 60,
+          "hint": "detail"
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 4.902,
+        "firstPictureMs": 2506,
+        "meanEncodeMs": 7.54,
+        "encodedFps": 39.6,
+        "decodedFps": 39.6,
+        "presentedFps": 37.9,
+        "callbacksFps": 34.5,
+        "dropped": 0,
+        "meanJitterMs": 6.78,
+        "videoMbps": 4.93,
+        "frameGapMs": {
+          "samples": 168,
+          "p50": 16.3,
+          "p95": 61.8,
+          "p99": 64.2
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.7,
+          "p95": 3.9,
+          "p99": 4.9
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 28.2,
+          "p95": 79.1,
+          "p99": 105.8
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 45.2,
+          "p95": 92.2,
+          "p99": 112.2
+        },
+        "trial": "06-VP8-1280-60-detail"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 60,
+          "hint": "detail"
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.006,
+        "firstPictureMs": 2226,
+        "meanEncodeMs": 7.41,
+        "encodedFps": 37.6,
+        "decodedFps": 36.6,
+        "presentedFps": 35.6,
+        "callbacksFps": 33,
+        "dropped": 0,
+        "meanJitterMs": 9.11,
+        "videoMbps": 4.69,
+        "frameGapMs": {
+          "samples": 164,
+          "p50": 17,
+          "p95": 62,
+          "p99": 78.7
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.5,
+          "p95": 2.7,
+          "p99": 4.4
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 32.7,
+          "p95": 79.2,
+          "p99": 107.6
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 47.6,
+          "p95": 107.5,
+          "p99": 134.2
+        },
+        "trial": "07-VP8-1280-60-detail"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 40,
+          "hint": "detail"
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.123,
+        "firstPictureMs": 1972,
+        "meanEncodeMs": 7.92,
+        "encodedFps": 39.3,
+        "decodedFps": 39.3,
+        "presentedFps": 37.7,
+        "callbacksFps": 33.6,
+        "dropped": 0,
+        "meanJitterMs": 7.57,
+        "videoMbps": 5.11,
+        "frameGapMs": {
+          "samples": 171,
+          "p50": 17.1,
+          "p95": 48.1,
+          "p99": 64
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.6,
+          "p95": 4.1,
+          "p99": 10.7
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 40.3,
+          "p95": 78.7,
+          "p99": 82.3
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 71,
+          "p95": 106.8,
+          "p99": 109.3
+        },
+        "trial": "08-VP8-1280-40-detail"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1440,
+          "fps": 48,
+          "hint": "detail"
+        },
+        "minWidth": 1440,
+        "maxWidth": 1440,
+        "width": 1440,
+        "height": 900,
+        "seconds": 5.303,
+        "firstPictureMs": 2409,
+        "meanEncodeMs": 11.45,
+        "encodedFps": 20.7,
+        "decodedFps": 20.9,
+        "presentedFps": 20.9,
+        "callbacksFps": 20.4,
+        "dropped": 0,
+        "meanJitterMs": 13.84,
+        "videoMbps": 4.25,
+        "frameGapMs": {
+          "samples": 107,
+          "p50": 46.9,
+          "p95": 81.6,
+          "p99": 109.2
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.5,
+          "p95": 3.5,
+          "p99": 4.4
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 53.2,
+          "p95": 99.5,
+          "p99": 102.8
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 73.6,
+          "p95": 107.3,
+          "p99": 109.6
+        },
+        "trial": "09-VP8-1440-48-detail"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1440,
+          "fps": 48,
+          "hint": "motion"
+        },
+        "minWidth": 1440,
+        "maxWidth": 1440,
+        "width": 1440,
+        "height": 900,
+        "seconds": 5.582,
+        "firstPictureMs": 2551,
+        "meanEncodeMs": 11.24,
+        "encodedFps": 19.5,
+        "decodedFps": 19.5,
+        "presentedFps": 19.3,
+        "callbacksFps": 18.1,
+        "dropped": 0,
+        "meanJitterMs": 11.38,
+        "videoMbps": 3.5,
+        "frameGapMs": {
+          "samples": 100,
+          "p50": 47.3,
+          "p95": 94,
+          "p99": 108.9
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.6,
+          "p95": 3.1,
+          "p99": 4.9
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 68.4,
+          "p95": 110.4,
+          "p99": 116.1
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 93.4,
+          "p95": 120.3,
+          "p99": 126.5
+        },
+        "trial": "10-VP8-1440-48-motion"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 48,
+          "hint": "motion"
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 4.788,
+        "firstPictureMs": 2569,
+        "meanEncodeMs": 8.24,
+        "encodedFps": 33.1,
+        "decodedFps": 33.1,
+        "presentedFps": 32.8,
+        "callbacksFps": 32,
+        "dropped": 0,
+        "meanJitterMs": 1.27,
+        "videoMbps": 3.87,
+        "frameGapMs": {
+          "samples": 152,
+          "p50": 17.9,
+          "p95": 62.1,
+          "p99": 79.4
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.8,
+          "p95": 4.5,
+          "p99": 13.1
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 28.2,
+          "p95": 50.5,
+          "p99": 73.2
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 43.3,
+          "p95": 70,
+          "p99": 110.3
+        },
+        "trial": "11-VP8-1280-48-motion"
+      },
+      {
+        "version": "0.3.2",
+        "viewerVersion": "0.3.2",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 48,
+          "hint": "detail"
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.085,
+        "firstPictureMs": 1629,
+        "meanEncodeMs": 7.92,
+        "encodedFps": 42.1,
+        "decodedFps": 41.5,
+        "presentedFps": 38,
+        "callbacksFps": 35.4,
+        "dropped": 0,
+        "meanJitterMs": 8.2,
+        "videoMbps": 4.8,
+        "frameGapMs": {
+          "samples": 179,
+          "p50": 16.2,
+          "p95": 48,
+          "p99": 63
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.6,
+          "p95": 4.1,
+          "p99": 4.9
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 36.5,
+          "p95": 97.9,
+          "p99": 115.5
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 60.9,
+          "p95": 126.3,
+          "p99": 141.4
+        },
+        "trial": "12-VP8-1280-48-detail"
+      }
+    ]
+  },
+  {
+    "group": "adaptive",
+    "commit": "0af6a11",
+    "run": "https://github.com/Slldyd2077/LumaDesk/actions/runs/49544111528",
+    "samples": [
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.261,
+        "firstPictureMs": 2571,
+        "meanEncodeMs": 8.13,
+        "encodedFps": 42,
+        "decodedFps": 42,
+        "presentedFps": 41.1,
+        "callbacksFps": 38.2,
+        "dropped": 0,
+        "meanJitterMs": 3.47,
+        "videoMbps": 5.31,
+        "frameGapMs": {
+          "samples": 200,
+          "p50": 16,
+          "p95": 47.5,
+          "p99": 63.1
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.7,
+          "p95": 3.9,
+          "p99": 5
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 27.8,
+          "p95": 44.7,
+          "p99": 48.1
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 47.3,
+          "p95": 63.2,
+          "p99": 63.8
+        },
+        "trial": "01-2560-detail"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 1920,
+        "sourceHeight": 1080,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 720,
+        "seconds": 5.391,
+        "firstPictureMs": 1981,
+        "meanEncodeMs": 6.63,
+        "encodedFps": 42.1,
+        "decodedFps": 42.1,
+        "presentedFps": 40.4,
+        "callbacksFps": 38.2,
+        "dropped": 0,
+        "meanJitterMs": 3.17,
+        "videoMbps": 3.58,
+        "frameGapMs": {
+          "samples": 205,
+          "p50": 16.1,
+          "p95": 48.4,
+          "p99": 65.7
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.6,
+          "p95": 1.6,
+          "p99": 2.4
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 28.5,
+          "p95": 74.3,
+          "p99": 79.4
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 49.3,
+          "p95": 87.2,
+          "p99": 90.5
+        },
+        "trial": "02-1920-detail"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "cores": 4,
+        "mode": "motion",
+        "codec": "video/VP8",
+        "sourceWidth": 1920,
+        "sourceHeight": 1080,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 720,
+        "seconds": 5.275,
+        "firstPictureMs": 2049,
+        "meanEncodeMs": 6.59,
+        "encodedFps": 40.7,
+        "decodedFps": 40.7,
+        "presentedFps": 38.5,
+        "callbacksFps": 35.5,
+        "dropped": 0,
+        "meanJitterMs": 2.67,
+        "videoMbps": 3.57,
+        "frameGapMs": {
+          "samples": 186,
+          "p50": 16.1,
+          "p95": 50.4,
+          "p99": 78.1
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.6,
+          "p95": 1.8,
+          "p99": 2.2
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 22.8,
+          "p95": 61.8,
+          "p99": 68
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 44.3,
+          "p95": 75.2,
+          "p99": 95.2
+        },
+        "trial": "03-1920-motion"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "cores": 4,
+        "mode": "motion",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.535,
+        "firstPictureMs": 2379,
+        "meanEncodeMs": 7.7,
+        "encodedFps": 44.3,
+        "decodedFps": 43.4,
+        "presentedFps": 40.7,
+        "callbacksFps": 37.4,
+        "dropped": 0,
+        "meanJitterMs": 7.5,
+        "videoMbps": 5.8,
+        "frameGapMs": {
+          "samples": 206,
+          "p50": 16.1,
+          "p95": 61.7,
+          "p99": 66.3
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.6,
+          "p95": 3.9,
+          "p99": 4.5
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 34.8,
+          "p95": 67.2,
+          "p99": 75.7
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 50.3,
+          "p95": 110.8,
+          "p99": 124.4
+        },
+        "trial": "04-2560-motion"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "cores": 4,
+        "mode": "motion",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.423,
+        "firstPictureMs": 2532,
+        "meanEncodeMs": 7.62,
+        "encodedFps": 42,
+        "decodedFps": 41.9,
+        "presentedFps": 38,
+        "callbacksFps": 35.8,
+        "dropped": 0,
+        "meanJitterMs": 5.6,
+        "videoMbps": 4.96,
+        "frameGapMs": {
+          "samples": 193,
+          "p50": 16.3,
+          "p95": 48,
+          "p99": 78.1
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.6,
+          "p95": 3.6,
+          "p99": 4
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 34.2,
+          "p95": 66.1,
+          "p99": 66.9
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 50.3,
+          "p95": 82.6,
+          "p99": 89.3
+        },
+        "trial": "05-2560-motion"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "cores": 4,
+        "mode": "motion",
+        "codec": "video/VP8",
+        "sourceWidth": 1920,
+        "sourceHeight": 1080,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 720,
+        "seconds": 5.49,
+        "firstPictureMs": 1902,
+        "meanEncodeMs": 6.44,
+        "encodedFps": 40.7,
+        "decodedFps": 40.8,
+        "presentedFps": 36.6,
+        "callbacksFps": 33.7,
+        "dropped": 0,
+        "meanJitterMs": 5.38,
+        "videoMbps": 3.67,
+        "frameGapMs": {
+          "samples": 184,
+          "p50": 16.1,
+          "p95": 62.6,
+          "p99": 93.1
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.6,
+          "p95": 2.2,
+          "p99": 2.5
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 34.2,
+          "p95": 58.5,
+          "p99": 76.5
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 55.3,
+          "p95": 81.2,
+          "p99": 103.5
+        },
+        "trial": "06-1920-motion"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 1920,
+        "sourceHeight": 1080,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 720,
+        "seconds": 5.466,
+        "firstPictureMs": 1922,
+        "meanEncodeMs": 6.78,
+        "encodedFps": 42.6,
+        "decodedFps": 42.8,
+        "presentedFps": 39.9,
+        "callbacksFps": 36.2,
+        "dropped": 0,
+        "meanJitterMs": 3.97,
+        "videoMbps": 3.59,
+        "frameGapMs": {
+          "samples": 197,
+          "p50": 16.1,
+          "p95": 62,
+          "p99": 92.6
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.7,
+          "p95": 1.7,
+          "p99": 2.4
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 35.6,
+          "p95": 73.8,
+          "p99": 76.3
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 57.4,
+          "p95": 103.3,
+          "p99": 110.3
+        },
+        "trial": "07-1920-detail"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.527,
+        "firstPictureMs": 2346,
+        "meanEncodeMs": 7.83,
+        "encodedFps": 43.7,
+        "decodedFps": 43.9,
+        "presentedFps": 41.1,
+        "callbacksFps": 38.7,
+        "dropped": 0,
+        "meanJitterMs": 5.23,
+        "videoMbps": 5.77,
+        "frameGapMs": {
+          "samples": 213,
+          "p50": 16.1,
+          "p95": 62.1,
+          "p99": 77
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.7,
+          "p95": 4,
+          "p99": 5
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 34.1,
+          "p95": 73.2,
+          "p99": 80
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 49.4,
+          "p95": 103.7,
+          "p99": 127.1
+        },
+        "trial": "08-2560-detail"
+      }
+    ]
+  }
+]

@@ -77,3 +77,22 @@ Two packaged clients on one Apple silicon Mac used separate profiles and a real 
 All A and B trials retained the source size. C used 0.3.2 at both ends. D used a 0.3.0 viewer with a 0.3.2 host in Motion and reached a long edge of 1600 pixels. C and D are separate in the data. These are small samples on shared hardware, with background workloads uncontrolled. Real capture, physical input, Skydive and matched two-machine UU comparisons remain untested.
 
 On a Windows VM the 1920 × 1080 source delivered 26.0 presented fps with a median marker delay of 61.2 ms. The 2560 × 1600 source delivered 17.7 fps and ended at 1600 × 1000 with a median of 107.4 ms. Both missed the 30 fps goal. This run used a visible synthetic viewer on the VM. If callback throttling is detected, the harness excludes the presentation latency. Do not compare these results to the earlier hidden-window measurement.
+
+## 0.3.3 development branch · Motion on Windows
+
+[All 28 trial summaries](benchmarks/2026-12-15-windows-motion.json) · [Device simulation and file UI](https://github.com/Slldyd2077/LumaDesk/actions/runs/49544111528)
+
+Two isolated Electron instances shared one Windows VM with four logical processors. Real WebRTC carried a synthetic scrolling document. Every trial used a fresh connection. Presented fps counts frames the video element submitted to the compositor.
+
+1. [Eight exploratory trials](https://github.com/Slldyd2077/LumaDesk/actions/runs/49541306174/job/152530931276) compared VP8 and H.264 with a 2560 × 1600 source. The Windows job succeeded. A separate macOS job did not acquire a runner. VP8 at 1280 × 800 delivered 38.7 fps with a 48 fps ceiling and as little as 7.4 fps at 60.
+2. [Twelve fixed trials](https://github.com/Slldyd2077/LumaDesk/actions/runs/49543210205) repeated six VP8 settings in mirrored order. With a 48 fps ceiling and a `detail` content hint, 1280 × 800 delivered 38.0 and 38.8 fps, while 1440 × 900 delivered 17.4 and 20.9. Results across VMs do not establish a universal resolution threshold.
+3. [Eight adaptive runs](https://github.com/Slldyd2077/LumaDesk/actions/runs/49544111528/job/152540752585) left codec and scaling to the app. Each run contained 120 pointer movements and 20 wheel markers. Two source sizes and both quality modes ran in forward then reverse order. All negotiated VP8. The ranges below are extrema of per-run statistics over four runs per row.
+
+| Scrolling source | Delivered picture | Presented fps | Wheel-to-marker P50 | P95 |
+| --- | --- | ---: | ---: | ---: |
+| 1920 × 1080 | 1280 × 720 | 36.6–40.4 | 44.3–57.4 ms | 75.2–103.3 ms |
+| 2560 × 1600 | 1280 × 800 | 38.0–41.1 | 47.3–50.3 ms | 63.2–110.8 ms |
+
+A Windows host reporting one to four logical processors and a source long edge of at least 1600 pixels starts with a 1280-pixel long edge and 48 fps ceiling unless the encoder reports efficient operation. Detail requests higher resolution after two still intervals. Motion keeps the smaller picture. A manual frame-rate setting disables this extra scaling. Congestion control still applies. Background previews are unchanged. Check moving text for reduced legibility.
+
+Install Playwright Chromium and run `npm run test:quiet-display` to check actual received sizes during movement, stillness and resumed input. This local Chromium test simulates the Windows hardware profile. Physical capture, application processing and monitor scanout remain unmeasured. The results cannot establish a real-device minimum, UU performance or Skydive task success.

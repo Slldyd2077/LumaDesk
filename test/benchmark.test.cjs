@@ -69,3 +69,27 @@ test('local measurements use one computer and no network', () => {
   assert.throws(() => summarize(csv(baseline.replace('windows', 'macos'))), /local baseline/);
   assert.throws(() => summarize(csv(baseline.replace('local,local', 'lan,local'))), /local baseline/);
 });
+
+test('the adaptive Windows table matches every reported run in both languages', () => {
+  const records = require('../docs/benchmarks/2026-12-15-windows-motion.json')
+  assert.deepEqual(records.map(group=>group.samples.length),[8,12,8])
+  const automatic = records.find(group=>group.group==='adaptive').samples
+  const range = values => [Math.min(...values),Math.max(...values)].map(n=>n.toFixed(1)).join('–')
+  for (const width of [1920,2560]) {
+    const samples = automatic.filter(x=>x.sourceWidth===width)
+    assert.equal(samples.length,4)
+    for (const x of samples) {
+      assert.equal(x.fixedProbe,undefined)
+      assert.equal(x.wheelToVideoMs.samples,20)
+      assert.ok(x.callbacksFps>30 && x.presentedFps>30)
+      assert.equal(x.width,1280)
+    }
+    const fields = [range(samples.map(x=>x.presentedFps)),range(samples.map(x=>x.wheelToVideoMs.p50)),
+      range(samples.map(x=>x.wheelToVideoMs.p95))]
+    for (const file of ['latency.zh-CN.md','latency.md']) {
+      const md=readFileSync(join(__dirname,'../docs',file),'utf8')
+      const row=md.split('\n').find(line=>line.startsWith('| '+width+' × ') && line.includes('| 1280 × ') && line.includes(fields[0]))
+      assert.ok(row && fields.every(value=>row.includes(value)))
+    }
+  }
+})
