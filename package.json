@@ -20,6 +20,8 @@
     "e2e": "node test/session.cjs",
     "test:latency": "node test/latency.cjs",
     "test:layout": "node test/layout.cjs",
+    "review:devices": "electron review/devices/run.cjs",
+    "test:devices": "node test/device-ui.cjs",
     "test:agent-files": "node test/agent-files.cjs",
     "test:multi": "node test/multi.cjs"
   },

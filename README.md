@@ -125,6 +125,8 @@ Check the host for **3 AEI** and an exact match. To measure Skydive’s success 
 
 </details>
 
+**[Device pairing design and lab](docs/device-trust.md)** · Review mutual consent, restart, one-click connection and revocation on simulated devices. Real devices still use invitations.
+
 ### Find and transfer files
 
 The host can share a single folder for filename searches. Compare the path, size and modification time, then reveal the match in the file manager without opening it.

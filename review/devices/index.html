@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LumaDesk · Device simulator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="../../ui/mark.svg" width="36" height="36" alt="">LumaDesk</div>
+    <div><span id="badge">模拟设备</span><button id="language" type="button">English</button></div>
+  </header>
+  <main>
+    <h1 id="title"></h1>
+    <p id="intro"></p>
+    <div id="steps"></div>
+    <p id="feedback" role="status"></p>
+    <div id="devices"></div>
+    <p id="limit"></p>
+  </main>
+  <dialog id="confirm" aria-labelledby="heading" aria-describedby="warning">
+    <h2 id="heading"></h2>
+    <p id="warning"></p>
+    <div class="actions"><button type="button" id="keep" autofocus></button><button type="button" id="remove" class="danger"></button></div>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>

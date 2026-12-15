@@ -11,6 +11,9 @@ const { setTimeout: delay } = require('node:timers/promises')
 const profiles = mkdtempSync(join(tmpdir(), 'lumadesk-perf-'))
 const apps = []
 const size = Number(process.env.LUMA_WIDTH || 1920)
+const probeEdge = Number(process.env.LUMA_PROBE_EDGE || 0)
+const probeRate = Number(process.env.LUMA_PROBE_RATE || 60)
+assert.ok([0,1152,1280,1440,1600,1920,2560].includes(probeEdge) && [40,48,60].includes(probeRate))
 const height = Number(process.env.LUMA_HEIGHT || size*9/16)
 const cap = Number(process.env.LUMA_MBPS || 0)
 const fps = Number(process.env.LUMA_FPS || 0)
@@ -55,7 +58,7 @@ async function launch(role) {
     }
     for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => log.push(name))
   })
-  await page.evaluate(({ role, size, height, codec }) => {
+  await page.evaluate(({ role, size, height, codec, probeEdge, probeRate }) => {
     const now = () => performance.timeOrigin + performance.now()
     const marks = window.trial = { received: [], sent: [], dispatch: [], painted: [], frames: [] }
     let marker = 0
@@ -102,6 +105,20 @@ async function launch(role) {
         return dc
       }
     }
+    if (role==='host' && probeEdge) {
+      // Controlled experiment only. Suppress adaptation so a scale change
+      // mid-run cannot be mistaken for a codec improvement.
+      const settings={maxBitrate:16000000,maxFramerate:probeRate,scaleResolutionDownBy:Math.max(1,size/probeEdge)}
+      window.Quality.initial=()=>({...settings})
+      window.Quality.tune=async (sender,_pc,_mode,state)=>{
+        if(state.applied) return
+        const params=sender.getParameters()
+        params.degradationPreference='maintain-resolution'
+        Object.assign(params.encodings[0],settings)
+        await sender.setParameters(params)
+        state.applied=settings
+      }
+    }
     if (codec !== 'auto') {
       // Force a family only for controlled experiments and confirm negotiation.
       window.Quality.prefer = async transceiver => {
@@ -136,7 +153,7 @@ async function launch(role) {
       }, 16)
       return stream
     }
-  }, { role, size, height, codec })
+  }, { role, size, height, codec, probeEdge, probeRate })
   return page
 }
 
@@ -301,7 +318,8 @@ async function run() {
     maxWidth:Math.max(...shown.map(frame => frame[2])),
     wheelToVideoMs:summary(vData.presented.map((at,i) => at-vData.painted[i])),
     viewerVersion:await apps[1].evaluate(({app}) => app.getVersion()),
-    buffered, metrics:vData.metrics,
+    buffered, fixedProbe:probeEdge?{edge:probeEdge,fps:probeRate}:undefined,
+    cores:await h.evaluate(()=>navigator.hardwareConcurrency),metrics:vData.metrics,
     hostDisplayEvents: await apps[0].evaluate(() => globalThis.rehearsalSignals),
     version: await apps[0].evaluate(({app}) => app.getVersion()), platform: process.platform,
     sourceWidth:size,sourceHeight:height,requestedMbps:cap,requestedFps:fps,mode,codec: to.codec, encoder: to.encoder, firstPictureMs,

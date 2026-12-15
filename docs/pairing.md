@@ -2,6 +2,8 @@
 
 [简体中文](pairing.zh-CN.md) · [Home](../README.md)
 
+Long-term pairing is available in the [simulation review](device-trust.md). Live sessions still follow the invitation flow below.
+
 ## Pick a route
 
 Only the host needs to choose a pairing service. The link carries its address. The guest can inspect it before connecting.
