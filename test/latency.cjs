@@ -32,6 +32,9 @@ function summary(samples) {
 
 async function launch(role) {
   const args = ['--user-data-dir=' + join(profiles, role), '--disable-renderer-backgrounding']
+  const ciWindow = process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true' &&
+    process.env.RUNNER_ENVIRONMENT === 'github-hosted' && role === 'viewer'
+  if (ciWindow) args.push('--disable-background-timer-throttling','--disable-backgrounding-occluded-windows')
   const binary = process.env['LUMA_'+role.toUpperCase()+'_EXECUTABLE'] || process.env.LUMA_EXECUTABLE
   const executablePath = binary || require('electron')
   if (!binary) args.push(join(__dirname, '..'))
@@ -40,6 +43,9 @@ async function launch(role) {
   const page = await app.firstWindow({ timeout: 20000 })
   await page.waitForFunction(() => window.shell && window.desk)
   assert.ok(await app.evaluate(() => Array.isArray(globalThis.lumaTraces)), 'dry run required')
+  // A hidden Windows runner can invoke video callbacks only once a second.
+  // Show only the synthetic viewer on the disposable hosted VM, never locally.
+  if (ciWindow) await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].showInactive())
   await app.evaluate(({screen, powerMonitor}) => {
     const log = globalThis.rehearsalSignals = []
     for (const name of ['display-added', 'display-removed','display-metrics-changed']) {
@@ -307,6 +313,12 @@ async function run() {
     dropped: after.dropped-before.dropped, decoded: after.decoded-before.decoded,
     attempts: count, schedulerMs: summary(local), channelMs: summary(transport),
     pointerToHostMs: summary(overall), wheelToDecodeMs: summary(vData.frames.map((at,i) => at-vData.painted[i]))
+  }
+  // Never attribute callback throttling to network or rendering latency.
+  output.callbackLimited = output.callbacksFps < 0.6 * output.presentedFps
+  if (output.callbackLimited) {
+    output.throttledMarkerMs = output.wheelToVideoMs
+    output.wheelToVideoMs = null
   }
   if (process.env.LUMA_EXPECT_DELAY) {
     const expected = process.env.LUMA_EXPECT_DELAY === 'low'

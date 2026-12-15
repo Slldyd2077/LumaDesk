@@ -35,8 +35,8 @@ const Quality = (() => {
   // source can stay at native resolution without a 30 -> 48 fps transition.
   const profiles = {
     detail:      [[16000000,60,Infinity],[12000000,48,2560],[8000000,40,1920],[3500000,24,1440]],
-    interactive: [[16000000,60,Infinity],[12000000,54,1920],[8000000,48,1600],[3500000,32,1280]],
-    motion:      [[18000000,60,1920],[12000000,60,1600],[8000000,48,1440],[3500000,32,1280]]
+    interactive: [[16000000,60,Infinity],[12000000,54,1920],[8000000,48,1600],[3500000,40,1280]],
+    motion:      [[18000000,60,1920],[12000000,60,1600],[8000000,48,1440],[3500000,40,1280]]
   }
   function limits(mode, level, edge, profile = {}) {
     if (mode === 'preview') return {
@@ -173,7 +173,11 @@ const Quality = (() => {
     const underLoad = (reason === 'cpu' || reason === 'bandwidth') && shortfall && !idle
     const busy = !idle && enough && (!Number.isFinite(metrics.encodedFps) ||
       metrics.encodedFps < Math.min(45, fps * 0.85))
-    const limited = severe || underLoad || loss >= 0.025 || (enough && queueMs >= 50) ||
+    // If the encoder alone consumes multiple frame periods under motion,
+    // spending another two intervals per rung leaves a long stale backlog.
+    const overloaded = !idle && !metrics.starting && fps >= 40 && metrics.encodedFrames >= 4 &&
+      metrics.sourceFps >= 30 && metrics.encodedFps < 24 && encodeMs >= 32
+    const limited = severe || overloaded || underLoad || loss >= 0.025 || (enough && queueMs >= 50) ||
       (busy && encodeMs >= 850 / fps)
     // Static desktops can have very low bandwidth estimates and no encoded
     // frames. Neither alone establishes congestion or recovery.
@@ -181,11 +185,11 @@ const Quality = (() => {
       !(loss >= 0.01 || queueMs >= 25 || rttMs >= 300 || encodeMs >= 700 / fps)
     state.bad = limited ? (state.bad || 0) + 1 : 0
     state.good = healthy ? (state.good || 0) + 1 : 0
-    if (severe || state.bad >= 2) {
+    if (severe || overloaded || state.bad >= 2) {
       state.adjustment = loss >= 0.025 ? 'loss' : queueMs >= 50 ? 'queue' : underLoad ? reason : 'encode'
-      state.level = Math.min(3, state.level + 1)
+      state.level = overloaded && encodeMs >= 50 ? 3 : Math.min(3, state.level + 1)
       state.bad = 0
-    } else if (state.good >= 4) {
+    } else if (state.good >= 4 && !(state.level>0 && encodeMs>=500/fps)) {
       state.adjustment = state.level > 0 ? 'recover' : 'steady'
       state.level = Math.max(0, state.level - 1)
       state.good = 0

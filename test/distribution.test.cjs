@@ -26,7 +26,7 @@ test('English and Chinese install instructions link to the pinned release and ag
   }
 })
 test('local links and artwork in both languages resolve from the document', () => {
-  for (const name of ['AGENTS.md','SECURITY.md','README.md','README.zh-CN.md','CONTRIBUTING.md',
+  for (const name of ['docs/agent-files.md','docs/agent-files.zh-CN.md','AGENTS.md','SECURITY.md','README.md','README.zh-CN.md','CONTRIBUTING.md',
     'docs/features.md','docs/features.zh-CN.md','docs/retest.md','docs/retest.zh-CN.md','docs/field-note.md','docs/field-note.zh-CN.md',
     'docs/latency.md','docs/latency.zh-CN.md','docs/comparison.md','docs/comparison.zh-CN.md','docs/pairing.md','docs/pairing.zh-CN.md']) {
     for (const [,raw] of read(name).matchAll(/(?:\]\(|(?:href|src)=")([^")#\s]+)/g)) {

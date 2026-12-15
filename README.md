@@ -129,6 +129,8 @@ Check the host for **3 AEI** and an exact match. To measure Skydive’s success 
 
 The host can share a single folder for filename searches. Compare the path, size and modification time, then reveal the match in the file manager without opening it.
 
+**[Send or receive with an agent](docs/agent-files.md)** · In the 0.3.2 candidate, click **Transfer** or press **F6** followed by **F**. Select a direction and check the destination before using the button beside a file.
+
 For transfers, the host grants separate permission and the viewer chooses a local folder. A transfer completes after the file is saved and both SHA-256 digests match. Switching displays pauses the queue. Transfers cannot resume after disconnection.
 
 > [!IMPORTANT]

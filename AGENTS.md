@@ -39,6 +39,14 @@ The final stdout line is JSON. Exit 0 with `installed` or `already_installed` co
 4. 读取最后一行 JSON。退出码为 0 且状态为 `installed` 或 `already_installed` 才算安装成功。`verified` 只代表文件通过校验。下载受限时检查仓库权限或改用离线文件。大小或哈希不符时停止。只有用户要求升级且程序已退出，才使用上表中的升级选项。
 5. 告知用户平台、版本、安装结果和签名限制。不要自行结束会话、启动共享、传递邀请或授予系统权限。连接请求始终由被控电脑的主人亲自批准。
 
+## Sending and receiving · 文件收发
+
+[Agent transfer guide](docs/agent-files.md) · [智能体收发指南](docs/agent-files.zh-CN.md)
+
+0.3.2 candidate · Open **Transfer** or **F6**, then **F**. Verify the active device, direction, exact source path and destination folder. Wait for **Saved and verified** and the SHA-256 receipt. A transfer never authorizes opening, running or installing the file. If permission is missing, stop and ask the host.
+
+0.3.2 候选版 · 点「收发」或先按 F6 再按 F。核对设备、方向、源文件相对路径和目标文件夹。等待「已保存并校验」并核对 SHA-256 回执。传输完成不代表获准打开、运行或安装文件。权限不足时请停下，由被控人决定。
+
 ## Development · 开发
 
 For source changes, use the [contribution guide](CONTRIBUTING.md). Installer pins describe the published binaries and can lag the development version. Do not repoint them until release assets have been downloaded and checked.

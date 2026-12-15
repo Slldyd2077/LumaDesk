@@ -144,7 +144,7 @@
         </button>
         <button id="filesButton" class="quiet" aria-haspopup="dialog" hidden>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18V5h6l3 3h9v11H3zm5-5h8m-3-3 3 3-3 3"/></svg>
-          <span class="wide" data-t="files"></span>
+          <span id="fileActionName" data-t="files"></span>
         </button>
         <button id="type" class="quiet" aria-haspopup="dialog">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8V5h14v3m-7-3v14m-4 0h8"/></svg>
@@ -202,10 +202,15 @@
   <dialog id="fileDialog" aria-labelledby="fileTitle">
     <h2 id="fileTitle"></h2>
     <p id="fileInfo"></p>
+    <div id="fileActions" role="group" aria-labelledby="fileTitle" hidden>
+      <button id="sendFiles" type="button" aria-pressed="false" aria-controls="filePanes"></button>
+      <button id="receiveFiles" type="button" aria-pressed="false" aria-controls="filePanes"></button>
+      <button id="jumpQueue" type="button" aria-controls="fileQueue" disabled></button>
+    </div>
     <div class="fileBody">
       <div id="filePanes"></div>
       <h3 id="queueTitle" hidden data-t="queue"></h3>
-      <ul id="fileQueue"></ul>
+      <ul id="fileQueue" aria-labelledby="queueTitle" tabindex="-1"></ul>
     </div>
     <p id="fileMessage" role="status"></p>
     <div class="choices">

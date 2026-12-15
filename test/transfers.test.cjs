@@ -118,3 +118,17 @@ test('no clobber on concurrent destination creation or bad digest, disconnect cl
   }
   assert.deepEqual(await fs.readdir(there),['trial-2.bin'])
 })
+
+test('a repeated agent action cannot enqueue a second transfer to the same destination', () => {
+  const wait = () => new Promise(()=>{})
+  const q = new Queue(wait,wait,()=>{})
+  const item={id:'a',relative:'source/报告 2.txt',size:4}
+  assert.ok(q.enqueue(true,item,null,'Folder'))
+  assert.equal(q.enqueue(true,{...item,id:'new'},null,'Folder'),false)
+  assert.equal(q.enqueue(false,item,null,'Local'),true)
+  assert.equal(q.enqueue(true,item,'sub','Folder / sub'),true)
+  assert.equal(q.jobs.length,3)
+  assert.equal(q.jobs[0].destination,'Folder')
+  assert.equal(q.jobs[2].destination,'Folder / sub')
+  q.close()
+})
