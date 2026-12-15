@@ -4,6 +4,9 @@
 const {join}=require('node:path')
 const {spawnSync}=require('node:child_process')
 const {mkdirSync,writeFileSync}=require('node:fs')
+// The first Electron resolution can print an installer progress line to
+// stdout on a clean runner. Resolve it before collecting any trial's JSON.
+require('electron')
 const dir=join(__dirname,'../dist/probes')
 mkdirSync(dir,{recursive:true})
 const cases=[
@@ -24,7 +27,9 @@ for(const [index,[width,rate,hint]] of cases.entries()) {
     writeFileSync(join(dir,variant+'.json'),JSON.stringify({variant,failed:true}))
     continue
   }
-  const stats=JSON.parse(run.stdout)
+  const stats=JSON.parse(run.stdout.trim().split(/\r?\n/).at(-1))
+  if (stats.fixedProbe?.edge!==width || stats.fixedProbe?.fps!==rate || stats.fixedProbe?.hint!==hint ||
+      stats.wheelToDecodeMs?.samples!==20) throw Error('Unexpected probe result: '+variant)
   writeFileSync(join(dir,variant+'.json'),JSON.stringify(stats,null,2))
   console.log(variant,stats.cores,'cores',stats.presentedFps,'fps',stats.width,'px',
     stats.meanEncodeMs,'ms encode',stats.wheelToVideoMs?.p50,stats.wheelToVideoMs?.p95,'ms P50/P95')
