@@ -67,6 +67,18 @@ valid() {
 report() {
   printf '{"status":"%s","version":"%s","platform":"macos_arm64","launched":false}\n' "$1" "$version"
 }
+require_stopped() {
+  local pids pid running
+  # A separate copy may be running under another installation path.
+  # Never replace an active executable, including aliases or hard links.
+  pids=$(/usr/bin/pgrep -x LumaDesk) || { [ "$?" -eq 1 ] || fail close_app; }
+  for pid in $pids; do
+    running=$(/bin/ps -ww -p "$pid" -o comm=) || fail close_app
+    [[ "$running" = /* && -f "$running" ]] || fail close_app
+    if [[ "$running" -ef "$app/Contents/MacOS/LumaDesk" ]]; then fail close_app; fi
+  done
+  return 0
+}
 previous=''
 if [ "$operation" != verify ]; then
   if [ ! -e "$app" ] && [ -e /Applications/LumaDesk.app ]; then app=/Applications/LumaDesk.app; fi
@@ -78,14 +90,7 @@ if [ "$operation" != verify ]; then
     [ "$app" = "$app_dir/LumaDesk.app" ] || fail system_install
     [[ "$previous" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail invalid_existing_install
     /usr/bin/awk -v o="$previous" -v n="$version" 'BEGIN { split(o,a,"[.]"); split(n,b,"[.]"); for (i=1;i<=3;i++) if (+a[i]!=+b[i]) exit !(+a[i]<+b[i]); exit 1 }' || fail downgrade
-    # A separate copy may be running under another installation path.
-    # Never replace an active executable, including aliases or hard links.
-    pids=$(/usr/bin/pgrep -x LumaDesk) || { [ "$?" -eq 1 ] || fail close_app; }
-    for pid in $pids; do
-      running=$(/bin/ps -ww -p "$pid" -o comm=) || fail close_app
-      [[ "$running" = /* && -f "$running" ]] || fail close_app
-      if [[ "$running" -ef "$app/Contents/MacOS/LumaDesk" ]]; then fail close_app; fi
-    done
+    require_stopped
   elif [ "$operation" = status ]; then fail not_installed
   fi
 fi
@@ -111,7 +116,7 @@ valid "$bundle" && [ "$(app_version "$bundle")" = "$version" ] || fail invalid_b
 if [ -n "$previous" ]; then
   backup="$app_dir/LumaDesk-$previous.backup"
   [ ! -e "$backup" ] && [ ! -L "$backup" ] || fail existing_backup
-  if /usr/bin/pgrep -x LumaDesk >/dev/null; then fail close_app; fi
+  require_stopped
   /bin/mv "$app" "$backup" || fail backup_failed
 fi
 if [ -e "$app" ] || [ -L "$app" ] || ! /bin/mv -n "$bundle" "$app" || [ -e "$bundle" ]; then
