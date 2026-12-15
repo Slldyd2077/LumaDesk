@@ -97,6 +97,10 @@ function routeInputs({ grants, control, open }) {
         if(control)current={slot,helper:open(grants.find(g=>g.slot===slot).display,slot,epoch)}
       }
     },
+    assist(packet,epoch) {
+      if(!this.matches(packet.slot,epoch)||!current.helper.assist)return Promise.resolve({error:'expired'})
+      return current.helper.assist(packet)
+    },
     checkWindow() { current?.helper.checkWindow?.() },
     matches(slot,epoch) {
       return !closed && !switching && !!current && current.slot === slot && generation === epoch

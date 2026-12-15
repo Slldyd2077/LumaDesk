@@ -111,7 +111,7 @@ class DesktopDevices {
       return {path:info.path,name:info.name}
     }finally{this.choosing=false}
   }
-  propose({name,type,incoming,control,agent,find,transfer,slots,clipboard}){
+  propose({name,type,incoming,control,agent,find,transfer,slots,clipboard,inspection}){
     const p=this.current()
     check([incoming,control,agent,find,transfer].every(x=>typeof x==='boolean') && Array.isArray(slots),'scope')
     let rights=null
@@ -123,6 +123,7 @@ class DesktopDevices {
       rights={screens,control,agent,find,transfer,folder:find?this.chosen.name:null}
       const clip=require('../../ui/exchange-policy.js').grant(clipboard)
       if(clip.mode!=='off')rights.clipboard=clip
+      if(inspection!==undefined)rights.inspection=inspection
     }else check(!control && !agent && !find && !transfer && !slots.length,'scope')
     check(incoming || !p.other || p.other.scope,'scope')
     const message=p.propose({name,type,rights,folder:this.chosen})

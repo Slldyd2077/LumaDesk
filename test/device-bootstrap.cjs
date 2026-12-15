@@ -80,7 +80,12 @@ dialog.showMessageBox=async(_win,opts)=>{
 dialog.showOpenDialog=async()=>({canceled:!stats.folder,filePaths:stats.folder?[stats.folder]:[]})
 const input=require(join(source,'native/index.cjs'))
 const openInput=input.createInput
-input.createInput=(...args)=>{stats.inputStarts++;return openInput(...args)}
+input.createInput=(...args)=>{
+  stats.inputStarts++
+  const current=openInput(...args)
+  if(process.env.LUMA_FOCUS_FIXTURE==='1')current.assist=require('./focus-fixture.cjs').synthetic(stats)
+  return current
+}
 const scope=require(join(root,'folder.cjs'))
 const openFolder=scope.openFolder
 scope.openFolder=async(...args)=>{

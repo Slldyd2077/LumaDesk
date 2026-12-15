@@ -18,9 +18,15 @@ sealed class Packet {
     [DataMember(EmitDefaultValue = false)] public int? units;
     [DataMember(EmitDefaultValue = false)] public long? receipt;
     [DataMember(EmitDefaultValue = false)] public bool? drag;
+    [DataMember(EmitDefaultValue = false)] public string job,op,target,combo;
+    [DataMember(EmitDefaultValue = false)] public long? until;
+    [DataMember(EmitDefaultValue = false)] public int slot;
+    [DataMember(EmitDefaultValue = false)] public int[] rects,codes;
+    [DataMember(EmitDefaultValue = false)] public string[] apps;
+    [DataMember(EmitDefaultValue = false)] public bool verify;
 }
 
-static class Input {
+static partial class Input {
     [StructLayout(LayoutKind.Sequential)]
     struct Mouse {
         public int x, y, data;
@@ -281,6 +287,8 @@ static class Input {
     }
 
     static void Accept(Packet p) {
+        if(p.type=="assist"){Assist(p);return;}
+        if(p.type=="release"){lastFocus=null;knownWindows.Clear();}
         long started=p.receipt.HasValue?System.Diagnostics.Stopwatch.GetTimestamp():0;
         if ((p.type == "text" || (p.type == "key" && p.down == true)) && !HasFocus()) {
             clicked = false;

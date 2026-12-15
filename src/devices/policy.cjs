@@ -51,6 +51,7 @@ function scopeText(scope,zh){
   if(!scope)return zh?'不允许连接':'No access'
   return [scope.control?(zh?'键鼠控制':'Keyboard & mouse'):(zh?'仅查看':'View only'),
     (zh?'屏幕 ':'Displays ')+scope.screens.map(d=>d.slot+' '+d.label).join(', '),
+    require('../../ui/inspection.js').describe(scope.inspection,zh),
     scope.agent?(zh?'独立智能体':'Independent agents'):'',
     scope.clipboard?(zh?'该机剪贴板 · ':'Clipboard on this computer · ')+require('../../ui/exchange-policy.js').label(scope.clipboard.mode,zh)+
       (scope.clipboard.automatic?(zh?'（允许重复读取与同步）':' (repeated access and sync allowed)'):(zh?'（每次读取需本机同意）':' (approve each read locally)'))+

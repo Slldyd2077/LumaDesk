@@ -25,6 +25,7 @@ function createDeviceUI(ui,api,actions) {
   const route=v=>v==='lan'||!v||v.startsWith('ws:')?t('lan'):v+' · '+t('public')
   const service=s=>s.startsWith('ws:')?'lan':s
   const scope=rights=>rights ? [rights.control?t('access'):t('view'),rights.agent?t('independent'):'',
+    Inspection.describe(rights.inspection,ui.lang==='zh'),
     rights.clipboard?Exchange.label(rights.clipboard.mode,ui.lang==='zh'):'',
     rights.find?(rights.transfer?t('sendFiles'):t('searchFiles'))+' · '+rights.folder:''].filter(Boolean).join(' · '):t('none')
   const fail=e=>e?.message||'unavailable'
@@ -412,6 +413,7 @@ function createDeviceUI(ui,api,actions) {
     const data=await call('begin',{host:s.host,binding:await Luma.binding(s.secret,s.nonce),server:context.server,expiresAt:s.expiresAt})
     if(context?.s!==s)return
     context.info=data
+    context.inspection=Inspection.consent($('inspectGrant'),api.platform,ui.lang==='zh')
     $('pairMyName').value=data.name
     for(const id of ['pairControl','pairAgent','pairFind','pairTransfer'])$(id).checked=false
     $('pairIncoming').checked=false
@@ -436,7 +438,7 @@ function createDeviceUI(ui,api,actions) {
   act('pairInstead',async()=>{
     const s=actions.current()
     if(!s?.host||!s.canPair||s.approved||s.enrolling)return
-    await post(s,'begin')
+    await actions.send(s,{kind:'device',step:'begin',inspectVersion:s.hasInspection?1:0})
     await begin(s)
   })
   const checked=()=>Array.from($('pairScreens').querySelectorAll('input:checked'),el=>Number(el.value))
@@ -444,6 +446,7 @@ function createDeviceUI(ui,api,actions) {
     const incoming=$('pairIncoming').checked
     $('pairPermissions').hidden=!incoming
     update($('pairDirection'),t(incoming?'direction':'shareOff'))
+    context?.inspection?.enable(!!context?.s?.hasInspection && incoming && $('pairControl').checked)
     $('pairFind').disabled=!incoming||!$('pairControl').checked
     if($('pairFind').disabled)$('pairFind').checked=false
     $('pairStorage').hidden=!$('pairFind').checked
@@ -501,6 +504,7 @@ function createDeviceUI(ui,api,actions) {
       control:incoming&&$('pairControl').checked,agent:incoming&&$('pairAgent').checked,
       find:incoming&&$('pairFind').checked,transfer:incoming&&$('pairTransfer').checked}
     if(incoming && c.s.hasExchange)data.clipboard=actions.exchange.settings('pair')
+    if(incoming && c.inspection?.read())data.inspection=c.inspection.read()
     const result=await call('proposal',data)
     if(c!==context)return
     c.proposed=true

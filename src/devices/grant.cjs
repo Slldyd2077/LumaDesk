@@ -28,6 +28,10 @@ function scope(v) {
     const clip=require('../../ui/exchange-policy.js').grant(v.clipboard)
     check(clip.mode!=='off' && clip.mode===v.clipboard.mode && clip.automatic===v.clipboard.automatic,'scope')
   }
+  if(Object.hasOwn(v,'inspection')){
+    fields.push('inspection')
+    check(v.control && require('../../ui/inspection.js').valid(v.inspection),'scope')
+  }
   exact(v,fields)
   check(Array.isArray(v.screens) && v.screens.length>=1 && v.screens.length<=4,'scope')
   v.screens.forEach(display)
@@ -52,6 +56,7 @@ function checkProposal(card) {
   C.key(card.agent,'ed25519')
   check(new Set([card.sign,card.call,card.agent,card.inbox]).size===4,'identity')
   scope(card.scope)
+  if(card.scope?.inspection)check(require('../../ui/inspection.js').valid(card.scope.inspection,card.platform),'scope')
 }
 function validateGrant(grant){
   exact(grant,roles)

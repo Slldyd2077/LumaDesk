@@ -13,7 +13,7 @@ const display=field('integer',{minimum:1,maximum:128})
 const bound={...session,display,generation:field('integer',{minimum:1,maximum:0xffffffff})}
 const item=field('string',{pattern:'^[a-zA-Z0-9_-]{16,88}$'})
 const transfer={...bound,transferId:item}
-const shortcuts=['copy','paste','undo','selectAll','switch','address','browserAddress','find','explorer','escape']
+const shortcuts=['undo','selectAll','address','browserAddress','find','escape']
 const schema=(description,properties,policy='read',optional=[])=>({
   description,policy,inputSchema:{type:'object',properties,required:Object.keys(properties).filter(p=>!optional.includes(p)),additionalProperties:false}
 })

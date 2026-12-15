@@ -46,6 +46,7 @@
   }})
   const files = createFileDesk(ui,api,{local})
   const exchange=createExchange(ui,api,()=>session)
+  const windows=windowNavigator({ui,current:()=>session,select})
   const operator=agentControl({ui,current:()=>session,select,switching:()=>switching,files,refresh,
     focus:(s,data,valid)=>s.focusBridge?.perform(data,valid)||{error:'denied'}})
   api.on('clipboard-off',id=>{
@@ -107,6 +108,7 @@
     if (!s || s.host) return
     s.pendingSelection?.(false)
     s.pendingText?.finish('unconfirmed')
+    s.focusBridge?.reset()
     s.pendingOperation?.finish('unconfirmed')
     s.focusRecord=null
     s.stopWatching?.()
@@ -265,6 +267,7 @@
       ui.set('viewing', { control:s.control, cross:s.map, platform:s.remote, local:api.platform, target:s.label,
         pending:true, mode:s.mode, agent:s.agent, literal:s.literal })
       render()
+      windows.show(s)
       files.select(s)
       renderTime(s)
       await Surfaces.request(s, item)
@@ -371,7 +374,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             if(!trusted && !s.pairOnly)ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true,clockVersion:1,clipVersion:1, recover:1, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,fileVersion:2,observe:1,
+            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true,inspectVersion:1,clockVersion:1,clipVersion:1, recover:1, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,fileVersion:2,observe:1,
               ...(api.device?{devices:2,pair:s.pairOnly,trusted:trusted?.id}:{}) })
           }
           const msg = await s.cipher.unpack(event.data)
@@ -383,12 +386,16 @@
   async function signal(s, msg) {
     if(msg.kind==='device'){
       if(!devices || s.trusted || s.returning || !s.nonce || s.approved || s.pc || calls.size!==1)throw Error()
-      if(!s.host && !s.enrolling && msg.step==='begin')return devices.begin(s)
+      if(!s.host && !s.enrolling && msg.step==='begin'){
+        s.hasInspection=msg.inspectVersion===1
+        return devices.begin(s)
+      }
       if(!s.enrolling)throw Error()
       return devices.receive(s,msg)
     }
     if(s.enrolling)throw Error('Unexpected pairing operation')
     if (s.host && !s.nonce && msg.kind === 'hello') {
+      s.hasInspection=msg.inspectVersion===1
       s.clockVersion=msg.clockVersion===1
       s.fileVersion=msg.fileVersion===2?2:1
       s.measures=msg.measures===2
@@ -411,7 +418,7 @@
       s.canPair=onDevices() && msg.devices===2 && !s.returning && s.multi
       if(s.pairOnly) {
         if(!s.canPair)return end(s,'version')
-        await sendSignal(s,{kind:'device',step:'begin'})
+        await sendSignal(s,{kind:'device',step:'begin',inspectVersion:s.hasInspection?1:0})
         return devices.begin(s)
       }
       const options = await api.request('displays')
@@ -427,6 +434,7 @@
     if (!s.host && !s.pc && msg.kind === 'offer' && msg.nonce === s.nonce && msg.sdp.type === 'offer') {
       if(s.pairOnly)throw Error('Pairing cannot start a session')
       if(s.trusted)devices.validate(s.trusted,msg)
+      s.hasInspection=msg.inspectVersion===1
       s.clockVersion=msg.clockVersion===1
       s.fileVersion=msg.fileVersion===2?2:1
       s.measures=msg.measures===2
@@ -479,7 +487,7 @@
     s.offered = true
     sendSignal(s, { kind, trusted:s.trusted?.id, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
       platform: api.platform, control: s.control, sourceStatus: s.sourceStatus,
-      clockVersion:s.clockVersion?1:0,fileVersion:s.fileVersion,clipVersion:s.hasExchange?1:0,clip:s.host?s.clip:undefined,recover:s.recover?1:0,measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
+      inspectVersion:s.hasInspection?1:0,clockVersion:s.clockVersion?1:0,fileVersion:s.fileVersion,clipVersion:s.hasExchange?1:0,clip:s.host?s.clip:undefined,recover:s.recover?1:0,measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
       screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver,label,device,scale}) =>
         ({ slot,primary,width,height,label,device,scale,mid:transceiver.mid })) : undefined,
       turn: s.host ? s.turn : undefined })
@@ -559,6 +567,7 @@
       freeze:async()=>{
         if(s.transition || s.routing || (session===s && switching))throw Error('Selection changed')
         s.recovering=true
+        s.focusBridge?.reset()
         operator.suspend(s)
         s.pendingText?.finish('unconfirmed')
         s.pendingSelection?.(false)
@@ -646,6 +655,7 @@
     })
     files.attach(s)
     exchange.attach(s)
+    s.focusBridge=focusBridge(s,{api,current:()=>session,operator})
     ordered.onopen = () => {
       if (s !== session) return
       s.online = true
@@ -711,6 +721,10 @@
       const event = JSON.parse(data)
       if(!lossy && event.type==='recover' && s.recovery)return s.recovery.receive(event)
       if(s.recovering)return
+      if(!lossy && s.focusBridge && ['focus-query','focus-received','focus-result'].includes(event.type)){
+        s.focusBridge.receive(event).catch(()=>end(s,'verify'))
+        return
+      }
       if (!s.host) {
         if (!lossy && s.multi && event.type === 'return-ticket' && !s.trusted && !s.ticket &&
             typeof event.key === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(event.key)) {
@@ -776,6 +790,7 @@
       }
       if (!lossy && s.multi && event.type === 'select') {
         exchange.clear(s)
+        s.focusBridge?.reset()
         Surfaces.hostSelect(s, event, api).catch(() => end(s, 'verify'))
         return
       }

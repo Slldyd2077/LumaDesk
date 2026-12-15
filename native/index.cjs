@@ -74,12 +74,13 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
     stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true
   })
   let closed = false
-  let failed = false
+  let failed = false, inquiry
   let diagnostic = ''
   const exited = new Promise(resolve => child.once('close', resolve))
   function close() {
     if (!closed) {
       closed = true
+      inquiry?.finish({error:'expired'})
       child.stdin.end() // EOF releases all held keys and buttons in the helper.
     }
     return exited
@@ -96,7 +97,9 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
   createInterface({ input: child.stdout }).on('line', line => {
     try {
       const record = JSON.parse(line)
-      if (['focus-blocked','posted'].includes(record.type)) onStatus(record)
+      if(record.type==='assist'){
+        if(inquiry && inquiry.job===record.job)inquiry.finish(record)
+      }else if (['focus-blocked','posted'].includes(record.type)) onStatus(record)
       else if (['desktop','minimized','elsewhere','explorer','window','unknown'].includes(record.type)) {
         onStatus({type:'window-state', state:record.type})
       } else if (dryRun) onTrace(record)
@@ -107,7 +110,7 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
   })
 
   function send(event) {
-    if (closed) return false
+    if (closed || inquiry && event?.type!=='release') return false
     const packet = translate(event, bounds)
     if (!packet) return false
     if ((packet.type === 'text' || event.probe === true) && Number.isSafeInteger(event.seq)) packet.receipt = event.seq
@@ -123,7 +126,17 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
       child.stdin.write('{"type":"window-state"}\n')
     }
   }
-  return { send, close, checkWindow }
+  function assist(packet){
+    if(closed||inquiry||packet?.type!=='assist'||child.stdin.writableLength)return Promise.resolve({error:'busy'})
+    if(dryRun)return Promise.resolve({error:'unavailable'})
+    return new Promise(resolve=>{
+      const timer=setTimeout(()=>finish({error:'unconfirmed'}),2700)
+      function finish(value){clearTimeout(timer);inquiry=null;resolve(value)}
+      inquiry={job:packet.job,finish}
+      child.stdin.write(JSON.stringify(packet)+'\n')
+    })
+  }
+  return {send,close,checkWindow,assist}
 }
 
-module.exports = { createInput, translate, sameSource }
+module.exports = { createInput, translate, sameSource, inputBounds }

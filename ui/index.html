@@ -112,6 +112,7 @@
             <label><input type="checkbox" id="pairControl"><span data-d="keyboard"></span></label>
             <p id="globalFocus" data-d="keyboardHint"></p>
             <label><input type="checkbox" id="pairAgent"><span data-d="agent"></span></label>
+            <div id="inspectGrant"></div>
             <div id="pairClipBox" class="clipboardPolicy" hidden></div>
             <label><input type="checkbox" id="pairFind"><span data-d="find"></span></label>
             <div id="pairStorage" hidden>
@@ -265,6 +266,8 @@
         <button data-key="find"><span data-t="find"></span><kbd>Ctrl F</kbd></button>
         <button id="sendPath" data-t="sendPath"></button>
       </section>
+      <button id="approvedApps" aria-controls="approvedList" aria-expanded="false" hidden></button>
+      <div id="approvedList" hidden></div>
       <section id="operatorChoices">
         <button id="useTools" type="button" hidden></button>
         <button id="onlyObserve" type="button" hidden></button>
@@ -653,8 +656,10 @@
   <script src="device-view.js"></script>
   <script src="maintenance.js"></script>
   <script src="devices.js"></script>
+  <script src="inspection.js"></script>
   <script src="exchange-policy.js"></script>
   <script src="clipboard.js"></script>
+  <script src="focus-bridge.js"></script>
   <script src="agent-control.js"></script>
   <script src="client.js"></script>
 </body>

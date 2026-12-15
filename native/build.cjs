@@ -1,8 +1,8 @@
 'use strict'
 
 const { spawnSync } = require('node:child_process')
-const { existsSync, mkdirSync, mkdtempSync, rmSync } = require('node:fs')
-const { join } = require('node:path')
+const { copyFileSync,existsSync, mkdirSync, mkdtempSync, rmSync } = require('node:fs')
+const { join,dirname } = require('node:path')
 const { tmpdir } = require('node:os')
 
 function build(tool, args) {
@@ -15,9 +15,10 @@ mkdirSync(join(__dirname, 'bin'), { recursive: true })
 if (process.platform === 'darwin') {
   const cache = mkdtempSync(join(tmpdir(), 'lumadesk-swift-'))
   try {
+    copyFileSync(join(__dirname,'Input.swift'),join(cache,'main.swift'))
     const arch = process.arch === 'arm64' ? 'arm64' : 'x86_64'
     build('/usr/bin/swiftc', ['-O', '-target', arch + '-apple-macosx13.0',
-      '-module-cache-path', cache, 'Input.swift', '-o', 'bin/input'])
+      '-module-cache-path', cache, join(cache,'main.swift'),'Focus.swift','-o','bin/input'])
     build('/usr/bin/swiftc', ['-O', '-target', arch + '-apple-macosx13.0',
       '-module-cache-path', cache, 'Trust.swift', '-o', 'bin/trust'])
     build('/usr/bin/swiftc', ['-O', '-target', arch + '-apple-macosx13.0',
@@ -31,7 +32,9 @@ if (process.platform === 'darwin') {
     .find(file => existsSync(file))
   if (!compiler) throw new Error('The .NET Framework 4.x compiler is required')
   build(compiler, ['/nologo', '/optimize+', '/platform:anycpu', '/target:exe',
-    '/r:System.Runtime.Serialization.dll', '/out:bin/input.exe', 'Input.cs'])
+    '/r:System.Runtime.Serialization.dll','/r:System.Core.dll',
+    ...['UIAutomationClient.dll','UIAutomationTypes.dll','WindowsBase.dll'].map(dll=>'/r:'+join(dirname(compiler),'WPF',dll)),
+    '/out:bin/input.exe','Input.cs','Focus.cs'])
   build(compiler, ['/nologo','/optimize+','/platform:anycpu','/out:bin/trust.exe','Trust.cs'])
   build(compiler, ['/nologo','/optimize+','/platform:anycpu','/out:bin/update.exe','Update.cs'])
 } else {

@@ -10,6 +10,11 @@ struct Packet: Decodable {
     let down: Bool?
     let text: String?
     let receipt: Int?
+    let job,op,target,combo: String?
+    let apps: [String]?
+    let slot,until: Int?
+    let codes,rects: [Int]?
+    let verify: Bool?
 }
 
 enum InputFailure: Error { case invalidPacket, eventCreation, permission, focus }
@@ -75,6 +80,7 @@ func report(_ type: String, _ id: Int?, since: UInt64? = nil) {
 }
 
 final class Input {
+    private let observer=FocusObserver()
     var lastClick: CGPoint?
     var anchor: AXUIElement?
 
@@ -136,12 +142,12 @@ final class Input {
         try output(event, ["type": "key", "code": code, "down": down, "flags": event.flags.rawValue])
     }
 
-    func text(_ string: String) throws {
+    func text(_ string: String, guarded:(() throws -> Void)?=nil) throws {
         // Keep each Unicode scalar intact across the Quartz event size limit.
         var chunk: [UInt16] = []
         func flush() throws {
             if chunk.isEmpty { return }
-            try requireFocus()
+            if let guarded=guarded {try guarded()}else{try requireFocus()}
             for down in [true, false] {
                 guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
                     else { throw InputFailure.eventCreation }
@@ -212,7 +218,14 @@ final class Input {
     func accept(_ p: Packet) throws {
         if !dryRun && !CGPreflightPostEventAccess() { throw InputFailure.permission }
         switch p.type {
-        case "release": try release()
+        case "assist":
+            guard let job=p.job,UUID(uuidString:job) != nil else {throw InputFailure.invalidPacket}
+            var reply=observer.perform(p,self)
+            reply["type"]="assist";reply["job"]=job
+            let bytes=try JSONSerialization.data(withJSONObject:reply)
+            print(String(decoding:bytes,as:UTF8.self))
+            fflush(stdout)
+        case "release": observer.clear();try release()
         case "key":
             guard let code = p.code, (0...126).contains(code), let down = p.down else { throw InputFailure.invalidPacket }
             if down { try requireFocus() }

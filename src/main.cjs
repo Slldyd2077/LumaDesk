@@ -479,6 +479,11 @@ function boot() {
         return clipGate.perform({viewerRoute:viewing && liveViewer,online:viewing && liveViewer},data)
       }
       case 'choose-folder': return chooseFolder(data)
+      case 'inspect-focus':{
+        const s=active
+        if(!s || s.id!==data?.id || !s.persistent)return {error:'denied'}
+        return require('./agent/focus.cjs').inspect(s,data,()=>currentGrant(s)&&!devices.io.locked())
+      }
       case 'file-operation': return fileOperation(data)
       case 'file-drop': {
         const root=localRoots.get(data?.token)

@@ -75,6 +75,11 @@ body[data-state=viewing] { overflow:hidden; }
 #keys kbd { margin-left:auto; font-size:var(--caption); }
 #windowsKeys { border-bottom:1px solid var(--line); padding-bottom:var(--s1); margin-bottom:var(--s1); }
 #literal { margin-bottom:var(--s1); }
+#approvedList { max-height:200px; overflow:auto; color:var(--secondary); font-size:var(--caption);
+  padding:var(--s1); border-radius:var(--r-control); background:var(--subtle); }
+#approvedList button { font-size:var(--caption); min-height:var(--hit-sm); }
+#approvedList .windowScreen { margin-left:auto; color:var(--accent); font-variant-numeric:tabular-nums; }
+#keys:has(#onlyObserve:not([hidden])) #watch { display:none; }
 #operatorChoices:has(#useTools:not([hidden])) { border-block:1px solid var(--line); padding-block:var(--s1); margin-block:var(--s1); }
 #operatorChoices #useTools { color:var(--accent); }
 #viewer[data-input-owner=tools] #access { color:var(--accent); }

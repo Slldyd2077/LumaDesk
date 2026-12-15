@@ -234,6 +234,7 @@ jobs:
       - run: node test/update-native.cjs
       - run: node test/maintenance-ui.cjs
       - run: npm run test:agent-operations
+      - run: node test/agent-focus.cjs
       - run: node test/viewport.cjs
       - run: node test/recovery.cjs
       - run: node test/clipboard-flow.cjs

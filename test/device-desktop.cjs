@@ -177,6 +177,12 @@ async function pair(a,b,opts={}){
     await h.waitForSelector('#pairFolderPath:not(:empty)')
     if(opts.transfer)await h.check('#pairTransfer')
   }
+  if(opts.inspection){
+    await h.click('#inspectGrant summary')
+    for(const app of opts.inspection.apps)await h.check('#inspect-'+app)
+    if(opts.inspection.verify)await h.check('#inspect-verify')
+    if(opts.inspection.activate)await h.check('#inspect-activate')
+  }
   if(opts.clip){
     await h.selectOption('#pairClip',opts.clip)
     if(opts.sync)await h.check('#pairAutoClip')
