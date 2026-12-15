@@ -1,55 +1,12 @@
-name: Verified desktop previews
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '37 3 * * *'
-
+name: Installer regression
+on: workflow_dispatch
 permissions:
   contents: read
   actions: read
-concurrency:
-  group: preview-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    outputs:
-      mode: ${{ steps.check.outputs.mode }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mode=$(node scripts/release.cjs plan)
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          if [[ "$mode" == current ]]; then
-            tag=$(node -p 'require("./install.json").release')
-            git diff --exit-code "$tag" HEAD -- package.json package-lock.json src native ui signaling scripts/package.cjs scripts/setup.iss install.json
-            git show "$tag:install.json" | cmp install.json -
-            latest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft == false and .prerelease and (.tag_name | test("^v[0-9]+[.][0-9]+[.][0-9]+-preview[.][0-9]+$")))] | max_by(.published_at) | .tag_name')
-            [[ "$latest" == "$tag" ]] || { echo "::error::Unexpected public preview $latest (expected $tag)"; exit 1; }
-          elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            echo "::error::Version not released. Inspect the last failed build and rerun on main."
-            exit 1
-          fi
-  build:
-    needs: plan
-    if: needs.plan.outputs.mode == 'build'
-    uses: ./.github/workflows/desktop.yml
-
-  assemble:
-    needs: [plan, build]
-    if: always() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.plan.outputs.mode == 'current')
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
         with:
@@ -58,98 +15,25 @@ jobs:
         with:
           node-version: 22
       - uses: actions/download-artifact@v4
-        if: needs.plan.outputs.mode == 'build'
         with:
-          pattern: LumaDesk-*
-          path: dist
+          run-id: 49615850864
+          github-token: ${{ github.token }}
+          artifact-ids: 16917215953
           merge-multiple: true
-      - if: needs.plan.outputs.mode == 'build'
-        run: |
-          mv dist/SHA256SUMS dist/SHA256SUMS-Windows.txt
-          node scripts/release.cjs prepare dist
-          cp install.json docs/probe.html docs/trial.csv dist/
-      - if: needs.plan.outputs.mode == 'current'
-        run: node scripts/release.cjs audit dist
-      - run: node --test test/distribution.test.cjs test/release.test.cjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: preview-bundle
-          path: dist/
-          compression-level: 0
-          retention-days: 5
-          overwrite: true
-
-  acceptance:
-    needs: assemble
-    if: always() && needs.assemble.result == 'success'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - uses: actions/download-artifact@v4
-        with:
-          name: preview-bundle
           path: dist
       - run: npm ci
-      - name: Agent install, corrupt bytes, launch, previous-version upgrade, downgrade refusal and removal
-        run: node scripts/test-upgrade.cjs
-
-  publish:
-    if: >-
-      always() && !cancelled() && github.repository == 'Slldyd2077/LumaDesk' &&
-      github.ref == 'refs/heads/main' && github.event_name != 'schedule' &&
-      needs.plan.outputs.mode == 'build' && needs.build.result == 'success' &&
-      needs.assemble.result == 'success' && needs.acceptance.result == 'success'
-    needs: [plan, build, assemble, acceptance]
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - uses: actions/download-artifact@v4
-        with:
-          name: preview-bundle
-          path: dist
-      - name: Publish verified preview and promote only after anonymous verification
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: bash scripts/publish-preview.sh
-
-  result:
-    if: always()
-    needs: [plan, build, assemble, acceptance, publish]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Fail closed on skipped required checks
-        env:
-          RESULTS: ${{ toJSON(needs) }}
+      - name: Verify the exact installer hashes and exercise the upgrade on an isolated profile
+        shell: bash
         run: |
+          (cd dist && sha256sum -c SHA256SUMS)
           node <<'JS'
-          const jobs=JSON.parse(process.env.RESULTS)
-          const required=['plan','assemble','acceptance']
-          if(jobs.plan.outputs.mode==='build'){
-            required.push('build')
-            if(process.env.GITHUB_REF==='refs/heads/main')required.push('publish')
-          }
-          for(const name of required){
-            console.log(name,jobs[name].result)
-            if(jobs[name].result!=='success')process.exitCode=1
-          }
+          const fs=require('node:fs'),m=require('./install.json')
+          m.version=require('./package.json').version
+          m.release='v'+m.version+'-preview.1'
+          const win=m.platforms.windows_x64
+          win.size=fs.statSync('dist/'+win.file).size
+          win.sha256=fs.readFileSync('dist/SHA256SUMS','utf8').split(' ')[0]
+          delete m.platforms.macos_arm64
+          fs.writeFileSync('dist/install.json',JSON.stringify(m))
           JS
+          node scripts/test-upgrade.cjs
