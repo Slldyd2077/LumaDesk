@@ -25,6 +25,8 @@ class Directory {
     this.failures=new Map()
     this.seen=new Map()
     this.dirty=new Set()
+    this.writes=new WeakMap()
+    this.fences=new WeakMap()
   }
   async load(){
     const {rows,prefs}=await this.store.load()
@@ -160,31 +162,53 @@ class Directory {
       this.dirty.add(s.row)
     }
   }
-  async pause(id,value){
+  barrier(r){
+    return this.fences.get(r)||0
+  }
+  async pause(id,value,expected) {
     const r=this.record(id)
     check(!r.revoked && typeof value==='boolean','revoked')
     check(!r.keyError,'vault')
     if(value){
+      this.fences.set(r,this.barrier(r)+1)
       r.paused=true
       this.stop(r,'paused')
+      // Deny and persist immediately, even if the OS is displaying an
+      // earlier resume prompt. No await may precede this revocation fence.
       this.update(r,{paused:true})
       this.bus.announce(r.grantId)
-    }
-    try {
+    }else check(r.paused && (expected===undefined || expected===this.barrier(r)),'paused')
+    const epoch=this.barrier(r)
+    const current=()=>!this.closed && !r.revoked && this.rows.get(id)===r
+    const prev=this.writes.get(r)
+    const job=(async()=>{
+      if(prev)await prev.catch(()=>{})
+      check(current(),'revoked')
+      if(!value)check(this.barrier(r)===epoch,'paused')
       await this.store.suspended(r,value)
-      if(!this.closed && !r.revoked && !value){
+      if(!current())throw Error('revoked')
+      if(!value){
+        // A later pause queues its own durable OS write. Never undo it
+        // here, or after a delayed native resume confirmation.
+        check(this.barrier(r)===epoch,'paused')
         this.update(r,{paused:false})
         this.bus.announce(r.grantId)
       }
-    }catch(e){
-      if(!r.revoked && !this.closed){
+      this.failures.delete(id)
+      this.bus?.check(r.grantId)
+    })()
+    this.writes.set(r,job)
+    try{await job}
+    catch(e){
+      if(current() && e.message!=='paused'){
         r.paused=true
         this.failures.set(id,'vault')
         this.changed(id)
       }
       throw e
+    }finally{
+      if(this.writes.get(r)===job)this.writes.delete(r)
     }
-    this.bus?.check(r.grantId)
   }
   revoke(id,remove=false){
     const r=this.record(id)

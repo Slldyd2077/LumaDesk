@@ -43,6 +43,11 @@ function lab(){
     apps.set(id,item)
     const p=item.page=await app.firstWindow()
     item.video=p.video()
+    if(process.env.LUMA_TEST_OS_VAULT==='1'){
+      assert.ok(process.env.RUNNER_ENVIRONMENT==='github-hosted' && process.env.GITHUB_ACTIONS==='true')
+      const ready=await app.evaluate(async({safeStorage})=>safeStorage.isAsyncEncryptionAvailable())
+      assert.equal(ready,true,'System encryption was unavailable during isolated account startup')
+    }
     p.setDefaultTimeout(16000)
     const errors=item.errors=[]
     p.on('pageerror',e=>{errors.push(e.name+' '+e.message.slice(0,110));console.log('UI exception',errors.at(-1))})

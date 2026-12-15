@@ -10,30 +10,32 @@ const C=require('./crypto.cjs')
 function systemVault(safeStorage) {
   const grants=require('./keyring.cjs').grants()
   if(process.platform==='darwin'){
-    // A random keychain reference is the only identity data in the profile.
-    // Separate accounts do not race to initialize a shared browser key.
+    // The helper stores only an encrypted payload. Reading a generic
+    // item alone must never return the app's identity or record key.
     return {
       grants,
       async protect(s){
         const handle=C.nonce()
-        const bytes=Buffer.from(s)
+        await requireVault()
+        const bytes=await safeStorage.encryptStringAsync(s)
         try{
           await grants.set(C.hash('mac-identity',handle),bytes)
-          return Buffer.from('LDK2.'+handle)
+          return Buffer.from('LDK3.'+handle)
         }finally{bytes.fill(0)}
       },
       async recover(buf){
         const ref=buf.toString()
-        C.check(ref.startsWith('LDK2.') && C.token(ref.slice(5)),'vault')
+        C.check(ref.startsWith('LDK3.') && C.token(ref.slice(5)),'vault')
+        await requireVault()
         const item=C.hash('mac-identity',ref.slice(5))
         const bytes=(await grants.read([item])).get(item)
         C.check(Buffer.isBuffer(bytes),'vault')
-        try{return bytes.toString()}finally{bytes.fill(0)}
+        try{return (await safeStorage.decryptStringAsync(bytes)).result}finally{bytes.fill(0)}
       }
     }
   }
   async function requireVault() {
-    C.check(process.platform==='win32' && await safeStorage.isAsyncEncryptionAvailable(),'vault')
+    C.check(['win32','darwin'].includes(process.platform) && await safeStorage.isAsyncEncryptionAvailable(),'vault')
   }
   return {
     grants,

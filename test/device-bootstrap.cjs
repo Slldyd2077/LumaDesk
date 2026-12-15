@@ -28,6 +28,9 @@ if(process.env.LUMA_TEST_OS_VAULT!=='1'){
   })
 }else {
   assert.ok(process.env.GITHUB_ACTIONS==='true' && process.env.RUNNER_ENVIRONMENT==='github-hosted')
+  // Exercise two isolated devices in a single OS account. Initialize one
+  // provider at a time, like separate computer startups. No credentials or
+  // OS operations are allowed here outside an ephemeral hosted runner.
   const system=store.systemVault
   store.systemVault=safeStorage=>{
     const vault=system(safeStorage)

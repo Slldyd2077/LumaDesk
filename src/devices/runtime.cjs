@@ -240,12 +240,13 @@ class DesktopDevices {
       case 'resume':{
         const r=d.record(data.id)
         check(r.paused && !r.revoked,'paused')
+        const epoch=d.barrier(r)
         await this.confirm(data.lang,zh?'恢复设备权限':'Resume device access',
           consentText({local:G.short(G.local(r)),peer:G.short(G.remote(r)),server:G.remote(r).server,
             code:C.fingerprint(G.remote(r).sign)},r.folder,zh).replace(/^[^\n]+\n/,''),
           zh?'恢复授权':'Resume access')
         check(d.record(data.id)===r,'expired')
-        await d.pause(data.id,false);return true
+        await d.pause(data.id,false,epoch);return true
       }
       case 'edit':check(!this.io.sharing(),'busy');d.edit(data.id,data.patch);return true
       case 'revoke':

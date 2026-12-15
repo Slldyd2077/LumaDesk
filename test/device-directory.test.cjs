@@ -326,3 +326,63 @@ test('one corrupted grant cannot lock healthy peers out of the library',async t=
   await until(()=>a.snapshot(a.record(valid)).canConnect)
   assert.equal(a.list().length,2)
 })
+
+test('a pause while the OS is resuming a grant always wins and survives a fresh load',async t=>{
+  const h=harness();t.after(h.close)
+  let a=await h.boot('a')
+  const b=await h.boot('b')
+  const [guest]=await pair(a,b)
+  await a.pause(guest,true)
+  const ring=h.stores.get('a').grants
+  const set=ring.set
+  let finish
+  ring.set=async(id,value)=>{
+    if(!finish)await new Promise(resolve=>{finish=resolve})
+    set(id,value)
+  }
+  const resume=a.pause(guest,false).then(()=>true,()=>false)
+  await until(()=>!!finish)
+  const stop=a.pause(guest,true).then(()=>true,()=>false)
+  assert.equal(a.record(guest).paused,true)
+  finish()
+  const results=await Promise.all([resume,stop])
+  assert.equal(a.record(guest).paused,true)
+  assert.deepEqual(results,[false,true])
+  a=await h.boot('a')
+  assert.ok(a.record(guest).paused)
+  assert.equal(a.list()[0].status,'paused')
+})
+
+test('a later pause invalidates an older pending owner prompt',async t=>{
+  const h=harness();t.after(h.close)
+  const a=await h.boot('a'),b=await h.boot('b')
+  const [id]=await pair(a,b)
+  await a.pause(id,true)
+  const prompted=a.barrier(a.record(id))
+  await a.pause(id,true)
+  await assert.rejects(a.pause(id,false,prompted),/paused/)
+  assert.equal(a.record(id).paused,true)
+  await a.pause(id,false,a.barrier(a.record(id)))
+  assert.equal(a.record(id).paused,false)
+})
+test('a write completing after revocation cannot recreate a keychain grant',async t=>{
+  const h=harness();t.after(h.close)
+  const a=await h.boot('a'),b=await h.boot('b')
+  const [id]=await pair(a,b)
+  await a.pause(id,true)
+  const row=a.record(id),ring=h.stores.get('a').grants,set=ring.set
+  let release
+  ring.set=async(key,data)=>{await new Promise(resolve=>{release=resolve});set(key,data)}
+  const resume=a.pause(id,false).catch(e=>e.message)
+  await until(()=>!!release)
+  a.revoke(id)
+  assert.ok(row.revoked)
+  const purge=a.store.pending(row.grantId)
+  release()
+  assert.equal(await resume,'revoked')
+  assert.ok(await purge)
+  assert.equal(a.store.pendingErase(),0)
+  const restarted=await h.boot('a')
+  assert.ok(restarted.record(id).revoked)
+  assert.throws(()=>restarted.store.keys(row),/revoked/)
+})
