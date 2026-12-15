@@ -76,6 +76,10 @@ If you already have the package, append `-Package "path to installer"` on Window
 
 ### First connection
 
+**Your own computers** · Select **Add device** on each computer. Share a private pairing link, choose permissions in each direction and compare the eight digits and fingerprints. Both owners confirm once. Pairing saves the device without sharing the screen. Next time, select **Connect** on an available device. [Pairing, pause and removal](docs/device-trust.md) · [Device privacy](docs/privacy.md)
+
+**Temporary help** · Use the invitation flow below for a single session.
+
 1. **Create an invitation.** On the computer you want to share, select **Create invitation**. Send the five-minute link privately.
 2. **Check the code.** On the other computer, paste the link, check the server and select **Connect**. Compare the six digits over a separate trusted channel.
 3. **Choose what to share.** The person sharing selects the displays and chooses **Allow viewing only** or **Allow control once**. Start a new session to change roles or move from viewing to control.
@@ -86,11 +90,11 @@ If you already have the package, append `-Package "path to installer"` on Window
 <details>
 <summary><strong>Home screen, permissions and reconnecting</strong></summary>
 
-![Connect on the left or create an invitation on the right](docs/home.png)
+![Share this computer on the left or join an invitation on the right](docs/home.png)
 
 - **Mac host** · Allow screen recording in **System Settings → Privacy & Security**. Control also needs Accessibility. Reopen the app after changing permissions.
 - **Windows host** · Use ordinary user applications. Elevated apps, UAC prompts and the secure desktop stay with the local owner.
-- **Reconnect** · The host can allow one more request within five minutes of disconnecting. The next connection still needs a new code and fresh approval.
+- **Temporary return request** · The host can allow one more request within five minutes of disconnecting. The next connection still needs a new code and fresh approval.
 
 </details>
 
@@ -125,7 +129,7 @@ Check the host for **3 AEI** and an exact match. To measure Skydive’s success 
 
 </details>
 
-**[Device pairing design and lab](docs/device-trust.md)** · Review mutual consent, restart, one-click connection and revocation on simulated devices. Real devices still use invitations.
+**[Connect as an agent](docs/agent-devices.md)** · Use the device’s **Manage** control and select **Connect as agent**. The host must have explicitly allowed independent agents. A human owner handles approval and permission changes.
 
 ### Find and transfer files
 
@@ -147,14 +151,16 @@ For transfers, the host grants separate permission and the viewer chooses a loca
 | Repeat a test | [Device comparison](docs/comparison.md) · [Update and retest](docs/retest.md) |
 | Review the code | [Viewer](ui/client.js) · [Signaling](signaling/server.cjs) · [Native input](native/index.cjs) |
 
-Each host accepts one guest. This preview has no unattended access, audio or automatic clipboard sync.
+Each host accepts one guest. A saved device can reconnect within its grant while the host app is running and the desktop is unlocked. Background presence and opening at login are opt-in. Audio and automatic clipboard sync are unavailable.
+
+[What changed](CHANGELOG.md) · [Design system](docs/design.md) · [Privacy and security boundaries](docs/privacy.md)
 
 ## Build and verify
 
 <details>
 <summary><strong>Development setup, tests and packaging</strong></summary>
 
-Use Node.js 22.12+ on the target OS. Mac builds require Xcode command line tools. Windows builds require the .NET Framework 4.x compiler and Inno Setup 6.3+.
+Use Node.js 22.13+ on the target OS. Mac builds require Xcode command line tools. Windows builds require the .NET Framework 4.x compiler and Inno Setup 6.3+.
 
 ```sh
 npm ci
@@ -162,6 +168,7 @@ npm run build:native
 npm test
 npm run e2e
 npm run test:multi
+npm run test:paired-app
 npm run package
 ```
 

@@ -1,10 +1,11 @@
-# 0.3.2 capabilities and limits
+# 0.5.0 capabilities and limits
 
 [简体中文](features.zh-CN.md) · [Update and retest](retest.md) · [Field observations](field-note.md)
 
 | Task | Where to find it | Verify on the actual computers |
 | --- | --- | --- |
-| Connect again | The host can allow one new request within five minutes after the viewer disconnects. Each request gets a new code and approval. | Cross-network routes, address changes and cancellation. No permanent password or unattended access. |
+| My devices | Both owners confirm an eight-digit code and each direction once. Connect without another prompt while the grant is valid. Pause, unpair or remove through Manage. | Check OS permission dialogs, network changes and availability. [Device guide](device-trust.md) |
+| Temporary return | The host can allow one new request within five minutes after the viewer disconnects. Each request gets a new code and approval. | Cross-network routes, address changes and cancellation. No permanent password or automatic upgrade to trusted access. |
 | Multiple computers and displays | Up to four computers and up to four host-approved displays per computer. Background previews target 2 fps and 480 pixels in width. Press F6 then use arrows or a number. Input waits for a presented frame. | Real device labels, mixed DPI and foreground focus. Selecting a display does not move applications onto it. |
 | Identify displays | The host can flash a number on each display. Windows device numbers are used when physical bounds match uniquely. Otherwise the app keeps session-local numbers. | Compare monitor label, primary marker, dimensions and scaling. Windows Settings or another client may use a different order. |
 | View only | The host can restrict the session to viewing. A controller can separately pause local input with F6 or the shortcuts menu. | Local pause does not change the original grant. |
@@ -16,6 +17,6 @@
 
 ## Folder access
 
-The file panel is unavailable without an explicit selection, in a view-only connection or with older peers. Search is separate from transfer consent. Switching screens pauses the queue. Ending the session revokes the folder grant. Searches skip dot-prefixed entries, symlinks, junctions and multi-linked files. Searches stop at 20,000 entries, approximately four seconds or 120 matches and indicate partial results.
+The file panel is unavailable without an explicit selection, in a view-only connection or with older peers. Search is separate from transfer consent. Switching screens pauses the queue. Ending a temporary session clears its directory. A paired grant rechecks the specifically approved directory before each call. Searches skip dot-prefixed entries, symlinks, junctions and multi-linked files. Searches stop at 20,000 entries, approximately four seconds or 120 matches and indicate partial results.
 
 Folder restrictions govern the file panel. Full mouse and keyboard access still lets someone use applications with the current user's privileges. Choose trusted peers and separate test accounts for sensitive work.

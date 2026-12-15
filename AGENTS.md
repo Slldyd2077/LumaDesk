@@ -10,7 +10,7 @@ Use this procedure when the user asks to install the app. Installation ends when
 
 1. Check the target machine, OS and architecture. Use the target user's ordinary shell. Use the public [Slldyd2077/LumaDesk](https://github.com/Slldyd2077/LumaDesk) repository. No GitHub account is required for direct downloads. If the GitHub CLI is installed but signed out, use the public release asset with the offline package option below. Never request a token in chat.
 2. Read [install.json](install.json) and the matching helper. Run **one** command from the repository root. It checks for an existing installation, downloads the pinned binary if needed, verifies byte count and SHA-256, then installs and checks the version.
-3. Report the status, version, platform and any signing limitation. Stop before launching, granting OS permissions, creating an invitation or approving access unless the user separately requests the appropriate next step. The host owner always approves access personally.
+3. Report the status, version, platform and any signing limitation. Stop before launching, granting OS permissions, creating an invitation or approving access unless the user separately requests the appropriate next step. The host owner approves pairing or temporary access personally. Never grant or resume access on their behalf.
 
 | Target | Command | Result location |
 | --- | --- | --- |
@@ -37,15 +37,23 @@ The final stdout line is JSON. Exit 0 with `installed` or `already_installed` co
 2. 脚本会先检查现有安装，再按清单下载、核对字节数和 SHA-256、安装并读回版本。用 UU 等工具传过来的文件也能安装，Windows 追加 `-Package "安装包完整路径"`，Mac 追加 `--package "压缩包完整路径"`。
 3. 只有图形界面时，从[发布页](https://github.com/Slldyd2077/LumaDesk/releases)选择清单指定的版本和文件。无法核对哈希时请机主核对。Windows 包尚未签名，Mac 仅有本地临时签名，未经 Apple 公证。系统拦截时交给机主处理，保留所有安全设置。
 4. 读取最后一行 JSON。退出码为 0 且状态为 `installed` 或 `already_installed` 才算安装成功。`verified` 只代表文件通过校验。下载受限时检查仓库权限或改用离线文件。大小或哈希不符时停止。只有用户要求升级且程序已退出，才使用上表中的升级选项。
-5. 告知用户平台、版本、安装结果和签名限制。不要自行结束会话、启动共享、传递邀请或授予系统权限。连接请求始终由被控电脑的主人亲自批准。
+5. 告知用户平台、版本、安装结果和签名限制。不要自行结束会话、启动共享、传递邀请或授予系统权限。长期配对或临时访问由机主本人批准。不要代为恢复、扩大权限。
+
+## My devices · 我的设备
+
+[Agent access](docs/agent-devices.md) · [智能体使用](docs/agent-devices.zh-CN.md) · [Owner guide](docs/device-trust.md)
+
+Installation alone grants no device access. With a separate request, match the full identity and system of a device already approved for independent agents. Use **Manage → Connect as agent** and verify a fresh frame and the intended display. Stop if the device is missing, paused, unapproved, locked or ambiguous. Never use a human connection as a fallback. Never create a pairing, accept a native prompt, change startup preferences or approve a folder on the owner’s behalf.
+
+安装不授权远程连接。另有明确操作请求时，核对已经允许独立智能体连接的设备身份和系统，使用「管理设备 → 智能体连接」，确认目标屏幕和最新画面。设备缺失、暂停、未授权、锁定或无法区分时停止操作。不要改用普通连接绕过限制，不代机主配对、批准系统提示、修改启动设置或选择共享目录。
 
 ## Sending and receiving · 文件收发
 
 [Agent transfer guide](docs/agent-files.md) · [智能体收发指南](docs/agent-files.zh-CN.md)
 
-0.3.2 preview · Open **Transfer** or **F6**, then **F**. Verify the active device, direction, exact source path and destination folder. Wait for **Saved and verified** and the SHA-256 receipt. A transfer never authorizes opening, running or installing the file. If permission is missing, stop and ask the host.
+Open **Transfer** or **F6**, then **F**. Verify the active device, direction, exact source path and destination folder. Wait for **Saved and verified** and the SHA-256 receipt. A transfer never authorizes opening, running or installing the file. If permission is missing, stop and ask the host.
 
-0.3.2 预览版 · 点「收发」或先按 F6 再按 F。核对设备、方向、源文件相对路径和目标文件夹。等待「已保存并校验」并核对 SHA-256 回执。传输完成不代表获准打开、运行或安装文件。权限不足时请停下，由被控人决定。
+点「收发」或先按 F6 再按 F。核对设备、方向、源文件相对路径和目标文件夹。等待「已保存并校验」并核对 SHA-256 回执。传输完成不代表获准打开、运行或安装文件。权限不足时请停下，由被控人决定。
 
 ## Development · 开发
 

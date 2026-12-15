@@ -75,6 +75,10 @@ bash scripts/install.sh
 
 ### 第一次连接
 
+**连接自己的电脑**　两端都点「添加设备」，私下分享配对链接。机主分别选择允许的方向和权限，核对八位数字与身份指纹。双方确认后保存设备，不自动共享屏幕。以后在在线设备上点一次「连接」即可。[配对、暂停和移除](docs/device-trust.zh-CN.md) · [设备隐私](docs/privacy.zh-CN.md)
+
+**临时帮忙**　只需要协助一次时，使用下面的临时邀请。
+
 1. **创建邀请。** 在要共享的电脑上点「创建邀请」，私下发送链接。邀请五分钟内有效。
 2. **核对数字。** 在另一台电脑上粘贴链接，检查服务器地址，点「连接」。双方通过另一条可信渠道核对六位数字。
 3. **选屏并授权。** 由共享电脑的机主亲自选择屏幕，再点「仅允许查看」或「允许本次键鼠控制」。要交换角色，或从查看改为控制，请重新发起连接。
@@ -85,11 +89,11 @@ bash scripts/install.sh
 <details>
 <summary><strong>连接界面、系统权限与重连</strong></summary>
 
-![LumaDesk 中文首页，左侧连接远程电脑，右侧创建邀请](docs/home.zh-CN.png)
+![LumaDesk 中文首页，左侧共享本机，右侧连接远程电脑](docs/home.zh-CN.png)
 
 - **共享 Mac 屏幕**　请在「系统设置 → 隐私与安全性」中允许屏幕录制。允许远端操作还需要「辅助功能」权限。修改后请重新打开应用。
 - **共享 Windows 屏幕**　请使用普通用户权限运行目标应用。高权限窗口、UAC 提示和安全桌面由本机用户处理。
-- **再次连接**　机主可以允许对方在断开后五分钟内再请求一次。重连时仍须重新核对数字并批准。
+- **临时重连**　机主可以允许对方在断开后五分钟内再请求一次。重连时仍须重新核对数字并批准。
 
 </details>
 
@@ -124,7 +128,7 @@ bash scripts/install.sh
 
 </details>
 
-**[长期配对设计与模拟器](docs/device-trust.zh-CN.md)** · 双方核对一次，在模拟设备上测试重启、一键连接和撤销。真实设备继续使用一次性邀请。
+**[智能体使用已配对设备](docs/agent-devices.zh-CN.md)**　打开设备管理，选择「智能体连接」。机主必须预先允许独立智能体访问。配对批准和权限变更由机主本人决定。
 
 ### 查找与传输文件
 
@@ -146,14 +150,16 @@ bash scripts/install.sh
 | 复现实验 | [双机对测](docs/comparison.zh-CN.md) · [更新与复测](docs/retest.zh-CN.md) |
 | 查看源码 | [远程窗口](ui/client.js) · [信令服务](signaling/server.cjs) · [原生输入](native/index.cjs) |
 
-每台被控电脑同时只允许一名访客。预览版暂不支持无人值守、音频或自动同步剪贴板。
+每台被控电脑同时只允许一名访客。应用运行、桌面解锁且授权有效时，已配对设备可以直接重连。后台在线和登录时启动都需主动启用。暂不支持音频或自动同步剪贴板。
+
+[版本记录](CHANGELOG.md) · [设计系统](docs/design.zh-CN.md) · [隐私与安全边界](docs/privacy.zh-CN.md)
 
 ## 构建与验证
 
 <details>
 <summary><strong>开发环境、测试和打包</strong></summary>
 
-在目标系统上使用 Node.js 22.12 或更高版本。Mac 需要 Xcode 命令行工具，Windows 需要 .NET Framework 4.x 编译器和 Inno Setup 6.3 或更高版本。
+在目标系统上使用 Node.js 22.13 或更高版本。Mac 需要 Xcode 命令行工具，Windows 需要 .NET Framework 4.x 编译器和 Inno Setup 6.3 或更高版本。
 
 ```sh
 npm ci
@@ -161,6 +167,7 @@ npm run build:native
 npm test
 npm run e2e
 npm run test:multi
+npm run test:paired-app
 npm run package
 ```
 

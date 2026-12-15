@@ -2,7 +2,7 @@
 
 [简体中文](pairing.zh-CN.md) · [Home](../README.md)
 
-Long-term pairing is available in the [simulation review](device-trust.md). Live sessions still follow the invitation flow below.
+For repeated use, see [My devices](device-trust.md) and [Device privacy](privacy.md). Long-term pairing requires both owners to confirm an eight-digit code and explicitly choose incoming access. A paired client keeps a separate authenticated presence channel open while the app runs. The six-digit invitation flow below remains temporary.
 
 ## Pick a route
 
@@ -31,6 +31,8 @@ Invitations are single-use by default. When both clients support it, the host ca
 Search and two-way transfer are independent opt-ins. Each side selects its own directory in the system file picker. A peer cannot choose an OS directory path for you. Transfers use a separate WebRTC data channel and never execute received files. See [folder limits](features.md).
 
 ## Self-host
+
+For saved devices the same service must also route WebSocket upgrades to `/v2/presence`. Keep idle timeouts above 30 seconds. Mailboxes require a signed challenge, use no disk queue and share an address limit of 32 connections per observed source IP. A reverse proxy or NAT can put many clients under a single address. Apply rate limits at your trusted ingress.
 
 Install Node.js 22.12+ on a separate host. In this repository run
 

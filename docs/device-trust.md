@@ -1,33 +1,55 @@
-# Paired devices · Design review
+# My devices and long-term pairing
 
-[简体中文](device-trust.zh-CN.md) · [One-time invitations](pairing.md) · [Simulator](../review/devices/README.md)
+[简体中文](device-trust.zh-CN.md) · [Networking](pairing.md) · [Agents](agent-devices.md) · [Temporary assistance](../README.md)
 
-**Review scope**　Two simulated devices only. The shipping desktop app has no persistent trust entry point. The simulator uses no system keychain, installed service, public signaling, screen capture or OS input. Closing it destroys its state. Real-device activation requires a separate owner decision.
+## Choose the right connection
 
-## Two paths
+| | My devices | Temporary assistance |
+| --- | --- | --- |
+| Purpose | Your own computers or a relationship both owners explicitly trust | A single support call |
+| First use | Compare fingerprints, access in both directions and an eight-digit pairing code | Check six digits and ask the host to approve this session |
+| After approval | Both computers save a device. Sharing waits for someone to select Connect. | Only this session opens. One optional return request within five minutes still needs approval. |
+| Next time | One click while both apps are running, the user is signed in and unlocked and access is valid | Request a new session |
+| End access | Pause or unpair in device details | Disconnect |
 
-One-time invitations stay the default. A fresh five-minute invitation requires a code check and host approval. A one-use return request still requires approval. Neither can silently become a pairing.
+Share links privately and verify the other person over a separate trusted channel. Cancel unexpected requests. Never let a stranger direct you to grant access or handle sensitive account information.
 
-The host separately chooses displays, view or control access, and whether to allow a dedicated agent connection. The controller requests pairing. Both people compare direction, device fingerprints, scope and the same six digits and independently approve. A decline, lock, expiry or lone approval grants no access. Pairing ends without a live session.
+## Pair two computers
 
-Later the controller clicks **Connect** once. The host must be running, online and unlocked, with matching authorization. Both ends display the session and a stop control. There is no startup service, system unlock or file grant. Reverse control requires separate consent. Unselected displays are never used as fallback targets. Real OS keyboard focus is global and selecting a screen cannot isolate applications.
+1. Open **Add device → Create pairing link**. In an existing library the action is **Pair a computer**. During an invitation the host can choose **Pair devices instead**. This replaces the temporary approval flow and requires fresh choices on both computers.
+2. On the other computer, select **Add device**, paste the private link and review its service. Links expire after five minutes. Opening one grants no access.
+3. Each owner chooses a display name. On each computer that may be viewed or controlled, explicitly enable **Allow this computer to be accessed**. Select up to four displays. Keyboard and mouse, independent agent access, file search and file transfer start off. Allow incoming access on both computers only if you want both directions.
+4. For file access, enable control and search, then select a fresh folder in the system picker. Transfer requires a separate choice. LumaDesk rechecks the selected directory on future calls. A temporary folder grant is never inherited. Use a dedicated working folder.
+5. Select **Review permissions**. Check the arrows, systems, fingerprints, displays and sensitive permissions in both directions. Compare the same eight digits. Both owners must confirm locally and accept their own native prompt. Cancel on any mismatch.
+6. Both ends save the device and exchange signed receipts. Pairing starts no capture or input, does not browse files and does not enable startup. **Awaiting peer** means the peer has yet to confirm its save. Access stays blocked. If the other device failed to save, unpair the incomplete record and resolve credential access before retrying.
 
-An agent can read state and invoke an explicitly permitted agent connection. It cannot sign approvals, resume a suspended grant or promote view-only access. GUI automation driving human-facing buttons can be indistinguishable from a user's clicks. Button labels cannot authenticate an operator.
+## Everyday use
 
-| State or action | Effect |
+Select **Connect** to verify the identity, direction, permissions and available displays again. A device stays in your library across network loss and restarts. Returning online never starts a call. Search, rename or pin a computer and switch between grid and list. Ordering is applied on explicit selection. A presence update cannot move another device under your pointer.
+
+From a viewer, use **Add computer** to choose a saved device. Keep up to four computers connected and save more in your library. Choosing an existing session brings it forward. Switching releases old inputs and waits for a frame on the selected display. After a foreground disconnect, any remaining preview stays in local mode until you explicitly resume. **F6** returns focus to local controls.
+
+| Action | Result |
 | --- | --- |
-| Pending | No access. The one-use offer expires after five minutes. Names are descriptive only. |
-| Paired | A fresh mutual handshake checks direction, scope and requester type on each connection. |
-| Offline, locked or restarting | End the session and discard outstanding requests. Click Connect again after recovery. |
-| Paused | Cancel requests and active access. Pause survives a simulated restart until the local owner resumes. |
-| Display mismatch | Disconnect. Never substitute a different display. Review changed scope before reconnecting. |
-| Disconnect or emergency stop | Disconnect keeps the grant. Host emergency stop also pauses it. |
-| Revoke | End access locally and erase the pair key. Keep only a signed revocation notice for delivery after an outage. Reconnection requires a new pairing. |
+| Disconnect | Keep the device and its grant for the next request. |
+| Pause access | End access immediately and block new requests. Only the owner who paused it can resume locally. |
+| Emergency stop | Use the floating strip or host shortcut. Sharing ends and the associated grant pauses. Use ⌘⌥⇧D on Mac or Ctrl+Alt+Shift+D on Windows. |
+| Unpair | Invalidate both directions locally. Keep a signed revocation to deliver even if the peer is offline. New access requires pairing again. |
+| Remove | Clear the local entry. If access still exists, confirmation also unpairs the computers. |
+| Lock, sleep or quit | End active sessions. Sign in and unlock locally. There is no path through the login screen, UAC or OS permission prompts. |
 
-## Implementation boundary
+Changing network addresses preserves identity. LAN discovery requires multicast connectivity. Optional public signaling or a self-hosted WSS service supports cross-network negotiation. Restricted networks may require temporary TURN credentials. The discovery service is bound to the grant. Pair again to change it. A local outage or signaling failure is reported separately from a peer going offline.
 
-Each endpoint owns a separate state machine and a replaceable vault. Every pairing gets distinct Ed25519 identities. Both signatures bind the grant digest. Fresh random challenges, ephemeral X25519 key pairs, signed responses and HKDF-SHA-256 establish new session material on every request. The host rechecks the grant, active session and display before delivering input. The shipping desktop cannot accept simulator messages.
+## Read the status
 
-The design draws on [Syncthing's device identity](https://docs.syncthing.net/users/security.html), [Node crypto](https://nodejs.org/api/crypto.html) and [HKDF](https://www.rfc-editor.org/rfc/rfc5869.html). This is a review protocol without an independent cryptographic audit. Review channel binding, initial code comparison, replay resistance, rate limits, rollback and denial of service before a network implementation.
+- **Online** confirms a recent authenticated response. Permissions, lock state, availability and displays are checked separately. Lock and sleep require an explicit OS event or authenticated report.
+- **Offline** keeps names, timestamps, notes and order. Open details to check again. There is no stale desktop preview.
+- **Permission needed** means you should check screen recording and accessibility. Changes to identity, displays or the selected folder stop access. LumaDesk will not substitute the main display or a different folder.
+- **Connected** means the session exists. The viewer still gates input on a fresh frame after a switch.
+- **General settings** offers opt-in background presence and launch at sign-in. Both start disabled. Quit takes precedence.
 
-The simulator keeps encrypted records in memory and simulates unlocking the vault after a restart. Real devices need stable signing and OS-backed key storage. [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) uses the macOS Keychain. Test signing continuity across upgrades. Windows DPAPI does not isolate apps in the same login session. Storage failures, identity recovery, offline revocation, local approvals during control, account switching and device discovery remain real-device review items. Never enable real pairing automatically.
+## References and limitations
+
+The design draws on the [RustDesk address book](https://rustdesk.com/docs/en/self-host/rustdesk-server-pro/address-book/) and [TeamViewer device access](https://www.teamviewer.com/en-us/global/support/knowledge-base/teamviewer-remote/deployment/mass-deployment-user-guide/grant-easy-access-to-your-devices-and-device-groups-10-10/). The UU comparison comes from field observations without a matched benchmark.
+
+[Privacy and protocol boundaries](privacy.md) covers credentials, networking and recovery. The [original review lab](../review/devices/README.md) remains a separate simulator. It cannot authorize a production connection.

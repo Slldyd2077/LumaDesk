@@ -2,7 +2,7 @@
 
 [简体中文](agent-files.zh-CN.md) · [Permissions](features.md) · [Install](../AGENTS.md)
 
-**This computer** is the viewer. **Remote computer** is the host. Windows and Mac can take either role. Versions 0.3.0 and 0.3.1 already support two-way transfer via the folder icon. The labels, keyboard entry and expandable receipt below are in the 0.3.2 preview.
+**This computer** is the viewer. **Remote computer** is the host. Windows and Mac can take either role. Versions 0.3.0 and 0.3.1 already support two-way transfer via the folder icon. The current preview adds [paired-device access](agent-devices.md). A host must explicitly approve file permissions and a dedicated folder for future sessions. Never reuse a temporary grant.
 
 1. The host owner opens **File search and transfer** before approval, chooses a folder, checks **Allow sending and receiving files**, then allows control. Search alone, view-only access and sessions without file permission cannot transfer files. Do not approve on the owner's behalf.
 2. Verify the device name. Click **Transfer**, or press **F6** then **F**. Some Mac keyboards require fn + F6. The panel pauses remote input. Pick the approved local folder on first use.
