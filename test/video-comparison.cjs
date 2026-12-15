@@ -21,7 +21,7 @@ for(const key of 'ABBA'){
   assert.equal(x.version,key==='A'?require('../dist/ui-before/package.json').version:require('../package.json').version)
   const data={key}
   for(const field of ['version','viewerVersion','platform','codec','sourceWidth','sourceHeight','minWidth','maxWidth',
-    'width','height','presentedFps','callbacksFps','dropped','meanEncodeMs','meanDecodeMs','pointerToHostMs',
+    'width','height','presentedFps','callbacksFps','dropped','meanEncodeMs','meanDecodeMs','pointerToHostMs','clock',
     'wheelToDecodeMs','wheelToVideoMs','callbackLimited']) data[field]=x[field]
   assert.equal(x.wheelToDecodeMs.samples,20)
   results.push(data)

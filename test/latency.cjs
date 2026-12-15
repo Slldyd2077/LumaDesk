@@ -274,6 +274,8 @@ async function run() {
     return {cpu:info.reduce((s,p)=>s+p.cpu.cumulativeCPUUsage,0),
       workingSet:info.reduce((s,p)=>s+p.memory.workingSetSize,0)/1024}
   })))
+  const {observe,measure}=require('./clock-bounds.cjs')
+  const startBounds=await observe(h,v)
   const initialCost=await metrics()
   const from = await readStats()
   const before = await viewerStats()
@@ -310,6 +312,7 @@ async function run() {
   const to = await readStats()
   const after = await viewerStats()
   const finalCost=await metrics()
+  const endBounds=await observe(h,v)
   const meanDelay = (name, divisor) => {
     const n = after[divisor] - before[divisor]
     const ms = 1000 * (after[name] - before[name]) / n
@@ -335,7 +338,10 @@ async function run() {
   assert.ok(shown.length >= 2)
   const duration = (vData.ended - vData.started)/1000
   const observedFps = frames => +(frames / duration).toFixed(1)
+  const channel=measure(transport,startBounds,endBounds,summary)
+  const pointer=measure(overall,startBounds,endBounds,summary)
   const output = {
+    clock:{channel:channel.bounds,pointer:pointer.bounds,errors:[channel.error,pointer.error].filter(Boolean)},
     seconds:+duration.toFixed(3),
     sampleCosts:finalCost.map((row,i)=>({cpuPercent:Math.max(0,+(100*(row.cpu-initialCost[i].cpu)/duration).toFixed(2)),
       workingSetMiB:+row.workingSet.toFixed(1)})),
@@ -368,8 +374,8 @@ async function run() {
     meanDecodeMs: meanDelay('decode','decoded'), meanJitterMs: meanDelay('jitter','count'),
     meanTargetMs: meanDelay('ideal','count'), meanProcessingMs: meanDelay('process','decoded'),
     dropped: after.dropped-before.dropped, decoded: after.decoded-before.decoded,
-    attempts: count, schedulerMs: summary(local), channelMs: summary(transport),
-    pointerToHostMs: summary(overall), wheelToDecodeMs: summary(vData.frames.map((at,i) => at-vData.painted[i]))
+    attempts: count, schedulerMs: summary(local), channelMs:channel.estimate,
+    pointerToHostMs:pointer.estimate, wheelToDecodeMs: summary(vData.frames.map((at,i) => at-vData.painted[i]))
   }
   // Never attribute callback throttling to network or rendering latency.
   output.callbackLimited = output.callbacksFps < 0.6 * output.presentedFps
