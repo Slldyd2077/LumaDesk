@@ -119,7 +119,7 @@ async function trial(){
     app=current=await env.boot(local,{lang:'en'})
     await app.page.evaluate(()=>{
       const d=window.connectionLog=[]
-      const put=(kind,value)=>{if(d.length<80)d.push({ms:Math.round(performance.now()),kind,value})}
+      const put=(kind,value)=>{if(d.length<160)d.push({ms:Math.round(performance.now()),kind,value})}
       const old=shell.set
       shell.set=(state,data)=>{put('phase',state);return old(state,data)}
       const Native=window.RTCPeerConnection
@@ -130,6 +130,23 @@ async function trial(){
             this.addEventListener(name.toLowerCase()+'change',()=>put(name,this[name]))
           }
           this.addEventListener('icecandidate',ev=>{if(ev.candidate)put('candidateType',ev.candidate.type)})
+          this.addEventListener('icecandidateerror',ev=>put('candidateError',ev.errorCode))
+          // Keep addresses, ports, foundations, credentials and SDP out of runner logs.
+          for(const time of [1200,4500,9500,13500])setTimeout(async()=>{
+            if(this.signalingState==='closed')return
+            const stats=await this.getStats()
+            const pairs=[]
+            for(const v of stats.values())if(v.type==='candidate-pair')pairs.push([
+              stats.get(v.localCandidateId)?.candidateType,stats.get(v.remoteCandidateId)?.candidateType,
+              v.state,v.requestsSent,v.responsesReceived,v.requestsReceived,v.responsesSent
+            ])
+            put('pairs',pairs.slice(0,12))
+          },time)
+        }
+        async addIceCandidate(c){
+          await super.addIceCandidate(c)
+          const ice=new RTCIceCandidate(c)
+          put('added',ice.type==='host'&&ice.address?.endsWith('.local')?'mdns':ice.type)
         }
       }
       const row=()=>[...document.querySelectorAll('#deviceHome .deviceRow')].map(r=>r.dataset.status).join()
@@ -142,7 +159,7 @@ async function trial(){
     result.checks.restartedMs=Math.round(performance.now()-boot)
     await bus.sync('again')
     for (const round of [1,2]){
-      const viewer=round===1?!first:first
+      const viewer=round===1?first:!first
       stage=viewer?'dial-'+round:'host-'+round
       await app.waitOnline()
       await bus.sync('start'+round)
