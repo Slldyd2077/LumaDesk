@@ -1,28 +1,19 @@
 'use strict'
 const {randomUUID}=require('node:crypto')
 
-const idleLimit=30*60*1000
-const callLimit=4*60*60*1000
+const {activity,idleMs:idleLimit,lifetimeMs:callLimit}=require('./session-activity.cjs')
 const warning=2*60*1000
 
 // The 4-hour ceiling cannot be extended. Acknowledging a warning only
 // restarts the existing idle clock. Network heartbeats, frame updates and
-// file packets never count as human input.
+// queued file requests never count as activity.
 function sessionLimit({control,allowContinue,signal,expire,clock=Date.now}){
-  const began=clock()
-  let last=began,closed=false,token,previous=''
-  function sample(){
-    const now=clock()
-    const absolute=began+callLimit
-    const idle=control?last+idleLimit:Infinity
-    const hard=absolute<=idle
-    const ms=Math.min(absolute,idle)-now
-    return {now,hard,ms}
-  }
+  const budget=activity(control,clock)
+  let closed=false,token,previous=''
   function tick(){
     if(closed)return false
-    const {now,hard,ms}=sample()
-    if(ms<=0 || now<began){
+    const {hard,ms}=budget.sample()
+    if(!budget.current()||ms<=0){
       closed=true
       token=null
       expire(hard?'limit':'idle')
@@ -41,20 +32,17 @@ function sessionLimit({control,allowContinue,signal,expire,clock=Date.now}){
   }
   function touch(){
     if(closed)return false
-    const {ms,now}=sample()
-    if(ms<=0||now<began)return tick()
-    last=now
+    if(!budget.touch())return false
     if(token || previous)tick()
     return true
   }
   function acknowledge(value){
     if(closed||!allowContinue||!token||value!==token)return false
-    const {ms,hard}=sample()
+    const {ms,hard}=budget.sample()
     if(hard||ms<=0||ms>warning){tick();return false}
     token=null
-    last=clock()
-    return tick()
+    return budget.touch() && tick()
   }
-  return {tick,touch,acknowledge,close(){closed=true;token=null}}
+  return {current:budget.current,tick,touch,acknowledge,close(){budget.close();closed=true;token=null}}
 }
 module.exports={sessionLimit,callLimit,idleLimit,warning}

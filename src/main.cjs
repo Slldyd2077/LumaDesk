@@ -244,7 +244,7 @@ async function chooseFolder(request) {
   } catch { return {error:'access'} }
 }
 function currentGrant(s,allowFrozen=false) {
-  if(!s || s!==active || (s.frozen && !allowFrozen))return false
+  if(!s || s!==active || !s.limit?.current() || (s.frozen && !allowFrozen))return false
   if(!s.persistent)return true
   try{
     const owner=devices.directory.session(s.persistent.id)
@@ -311,7 +311,10 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   if (offer !== offeredDisplays || active || viewing) { folder?.close(); throw Error('Expired') }
   offeredDisplays = null
   const s = { grants, control, folder, persistent, allowReturn:allowReturn === true, address:localServer?.address, id:randomUUID(),beat:Date.now() }
-  if(persistent)folder?.configure({binding:checkpointBinding(persistent)})
+  if(folder?.transfer)folder.configure({
+    binding:checkpointBinding(persistent),
+    progress:()=>{if(currentGrant(s) && s.folder===folder)s.limit.touch()}
+  })
   s.clip={token:s.id,slot:null,generation:0,policy:exchangePolicy.grant(persistent?.origin==='agent'?null:persistent?
     grantPermission(persistent.row,persistent.origin,true).clipboard:clipPolicy)}
   if (!rehearsal && !globalShortcut.register(stopKey, emergency)) {folder?.close();throw Error('Shortcut')}
@@ -345,6 +348,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
         stop()
       }})
     s.watchdog = setInterval(() => {
+      if(!s.limit.tick())return
       const now = Date.now()
       if (s.persistent && (!currentGrant(s,true) || devices.locked || devices.sleep || devices.io.locked() ||
           !devices.io.permitted(control) || !unchanged(s.grants,displays))) {
@@ -356,7 +360,6 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
         if (!win.isDestroyed()) win.destroy()
         return
       }
-      s.limit.tick()
     }, 2000)
     if (!rehearsal) await pin(s, lang)
     if (active !== s) throw Error('Ended')

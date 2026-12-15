@@ -10,7 +10,10 @@
 - Check the exact target, fresh frames and each file receipt through a versioned agent interface. F6 stops tool input. Observation and human takeover remain visible in the toolbar.
 - 智能体可用版本化接口核对输入目标、最新画面和每项文件回执。按 F6 停止工具输入，工具栏显示仅观察和本机接管状态。
 
-## 0.7.1 · Local checks and reviewed updates · 本机检查与更新审查
+## 0.7.1 · Long transfers and reviewed updates · 长时间传输与更新审查
+
+- Keep the connection active while the approved file stream is reading or writing new bytes. Paused or stalled jobs cannot keep a session alive. The four-hour limit, emergency stop and permission checks stay in effect.
+- 获准的文件流实际读写新字节时，连接保持活跃。暂停、卡住或空队列都不会延长会话。保留四小时上限、急停和权限检查。
 
 - Check the current copy, permissions and release channel from Settings. Review the source, file size, digest and signing limitations before deciding whether to update.
 - 在设置中核对当前应用副本、系统权限和发布通道。查看来源、文件大小、摘要与签名限制，再决定是否更新。

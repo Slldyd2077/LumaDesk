@@ -20,6 +20,10 @@ Only a paired transfer can keep a temporary checkpoint after an interruption. Le
 
 The checkpoint index is in memory, bounded to eight entries and 8 GiB of staged bytes per client. A hidden partial file can remain after a crash or a moved directory. Review the directory before deleting any remnants. A folder-ready status is not proof that the enclosed files arrived. Check each file receipt. No folder or file is automatically opened or executed.
 
+## Long jobs in 0.7.1
+
+Update the host that grants folder access. Actual reads and writes on that approved stream refresh the 30-minute inactivity clock. Pausing, waiting in a queue or opening a folder cannot refresh it. Never move the mouse to keep a session alive. The four-hour session limit remains in force. If the connection ends, inspect the destination and verify the receipt before starting a new job.
+
 ## Example for Skydive
 
 > Use only LumaDesk's file panel. Send “Quote 2.pdf” from the chosen local folder to the approved Windows folder “Inbox”. Then receive “Reviewed/Feedback.txt” into the chosen local folder. Check direction, exact relative path and destination first. Stop on a permission issue, conflict or ambiguous match. Report each save result and SHA-256. Do not open files, change permissions or launch anything.
