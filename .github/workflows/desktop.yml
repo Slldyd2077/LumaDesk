@@ -4,6 +4,11 @@ on:
     tags: ['v*-preview.*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      input_only:
+        description: Run only the isolated Windows input checks
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,6 +38,7 @@ jobs:
       - name: Check literal text and shortcuts in an isolated Chromium search field
         run: node test/windows-browser.cjs
       - name: Locate the Inno Setup compiler
+        if: inputs.input_only != true
         shell: pwsh
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
@@ -40,9 +46,12 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
           }
       - run: npm run package
+        if: inputs.input_only != true
       - name: Install as current user, verify protocol, exercise installed binaries, uninstall
+        if: inputs.input_only != true
         run: ./scripts/verify-install.ps1
       - uses: actions/upload-artifact@v4
+        if: inputs.input_only != true
         with:
           name: LumaDesk-windows-x64
           path: |
