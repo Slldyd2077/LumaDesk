@@ -2,6 +2,7 @@
 const {execFile}=require('node:child_process')
 const {promisify}=require('node:util')
 const {fstatSync}=require('node:fs')
+const {Socket}=require('node:net')
 const {basename,join}=require('node:path')
 const {randomUUID}=require('node:crypto')
 const {serve}=require('./stdio.cjs')
@@ -31,7 +32,12 @@ async function parent(){
 const same=(a,b)=>!!a&&!!b&&a.pid===b.pid&&a.path===b.path&&a.start===b.start
 // Redirected scripts and log files are not MCP clients.
 function inherited(stream){
-  if(stream?.isTTY || typeof stream?.fd!=='number')return false
+  if(!stream || stream.isTTY)return false
+  // Win32 pipe sockets may not provide a POSIX fd. Only accept the
+  // actual inherited libuv pipe streams, never TCP connections or files.
+  if(process.platform==='win32' && stream instanceof Socket && stream._handle?.constructor?.name==='Pipe' &&
+    (stream===process.stdin||stream===process.stdout))return true
+  if(typeof stream.fd!=='number')return false
   try{
     const stat=fstatSync(stream.fd)
     return stat.isFIFO()||stat.isSocket()
@@ -122,6 +128,7 @@ function connector(io){
       lease.created=now()
       lease.expires=lease.created+data.minutes*60000
       lease.permitted=()=>valid(lease)
+      lease.remaining=()=>Math.max(0,Math.floor(lease.expires-now()))
       client=lease
       if(!valid(client)){revoke();throw Error('expired')}
       let remaining=data.minutes
@@ -135,8 +142,9 @@ function connector(io){
       return state()
     }finally{approving=false}
   }
-  async function call(name,args){
+  async function call(name,args,signal){
     const c=client
+    if(signal?.aborted)return fail('CANCELED')
     if(!valid(c)){revoke();return fail('NOT_ALLOWED')}
     if(!Object.hasOwn(operations,name)||!c.scopes.has(operations[name].policy))return fail('NOT_ALLOWED')
     if(name==='connect_device' && (c.dialed || !io.idle() || !io.canDial()))return fail('BUSY')
@@ -146,10 +154,13 @@ function connector(io){
       c.dialing=true
     }
     let result
-    try{result=await io.tools.run(name,args,c)}
+    try{result=await io.tools.run(name,args,c,signal)}
     finally{if(name==='connect_device')c.dialing=false}
     if(name==='disconnect_device'&&result.ok)return result
-    if(!valid(c)){if(c===client)revoke();return fail('NOT_ALLOWED')}
+    if(!valid(c)){
+      if(c===client)revoke()
+      return result?.error==='UNCONFIRMED'?result:fail('NOT_ALLOWED')
+    }
     return result
   }
   function bind(session){

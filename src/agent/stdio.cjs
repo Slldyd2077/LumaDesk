@@ -23,6 +23,7 @@ function serve({input,output,version,hello,call,ended}){
     buffer=Buffer.alloc(0)
     input.off('data',consume)
     input.pause?.()
+    for(const job of pending.values())job.abort()
     pending.clear()
     ended()
   }
@@ -42,7 +43,7 @@ function serve({input,output,version,hello,call,ended}){
       if(method==='notifications/initialized' && initialized)ready=true
       if(method==='notifications/cancelled' && pending.has(params.requestId)){
         // Never imply that an already posted action was undone.
-        pending.set(params.requestId,false)
+        pending.get(params.requestId).abort()
       }
       return
     }
@@ -67,12 +68,13 @@ function serve({input,output,version,hello,call,ended}){
     if(typeof params.name!=='string'||params.name.length>64||!sane(params.arguments??{}))
       return fail(id,-32602,'Invalid tool arguments')
     if(pending.size>=6)return fail(id,-32001,'Too many outstanding requests')
-    pending.set(id,true)
+    const job=new AbortController()
+    pending.set(id,job)
     try{
-      const result=await call(params.name,params.arguments??{})
-      if(!pending.get(id))return
+      const result=await call(params.name,params.arguments??{},job.signal)
+      if(job.signal.aborted)return
       write(id,{content:[{type:'text',text:JSON.stringify(result)}],isError:!result.ok})
-    }catch{if(pending.get(id))fail(id,-32603,'Tool unavailable')}
+    }catch{if(!job.signal.aborted)fail(id,-32603,'Tool unavailable')}
     finally{pending.delete(id)}
   }
   function consume(chunk){

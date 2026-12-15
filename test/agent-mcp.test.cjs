@@ -98,7 +98,7 @@ function sandbox(){
     pipe.bind(s)
     return s
   }
-  return {pipe,row,device,d,opts,input,grant,launch}
+  return {pipe,row,device,d,opts,input,grant,launch,devices}
 }
 test('local permission is explicit and narrower than the existing independent agent grant',async()=>{
   const {pipe,grant,row,opts}=sandbox()
@@ -172,6 +172,62 @@ test('expiry while awaiting a call, declined dialing, takeover and unrelated ses
       assert.equal(opts.stops,0)
       if(action!=='rejected')assert.ok(d.sessions.has(row.id))
     }
+    pipe.close()
+  }
+})
+
+test('canceling in the same inherited chunk prevents dialing, even before list resolves',async()=>{
+  const {pipe,input,grant,device,d}=sandbox()
+  await yieldTurn()
+  await grant()
+  input.write(record('tools/call',{name:'connect_device',arguments:device},7)+
+    record('notifications/cancelled',{requestId:7}))
+  await yieldTurn()
+  assert.equal(d.pending.size,0)
+  assert.equal(pipe.state().authorized,true)
+  assert.equal((await pipe.call('connect_device',device)).value.pending,true)
+  pipe.close()
+})
+test('a delayed renderer cannot spend an expired lease, replay a claim, or retry an uncertain post',async()=>{
+  const {DesktopDevices}=require('../src/devices/runtime.cjs')
+  for(const action of ['expiry','abort','after','once','near']){
+    const {devices,pipe,opts,grant,row,device,launch}=sandbox()
+    await yieldTurn()
+    await grant(['inspect','input'])
+    await pipe.call('connect_device',device)
+    const session=launch()
+    const signal=new AbortController()
+    row.grant.host.scope.screens=[{slot:1}]
+    let message,posted=0,canceled=false
+    const runtime=Object.assign(Object.create(DesktopDevices.prototype),{
+      directory:devices.directory,agentRequests:new Map(),
+      io:{locked:()=>false,send:m=>{if(m.type==='agent')message=m;else if(m.type==='cancel-command')canceled=true}}
+    })
+    devices.forward=runtime.forward.bind(runtime)
+    if(action==='near')opts.now=899991
+    const pending=pipe.call('send_text',{...device,sessionId:session.id,display:1,generation:1,
+      focusId:id(),text:'test'},signal.signal)
+    await yieldTurn()
+    assert.ok(message.guarded)
+    const claim=()=>runtime.action('claim-command',{id:message.id,key:message.key})
+    assert.equal(await runtime.action('claim-command',{id:id(),key:message.key}),false)
+    if(action==='near')assert.ok(message.deadline<=Date.now()+11)
+    if(action==='expiry')opts.now+=900050
+    if(action==='abort')signal.abort()
+    const ticket=await claim()
+    if(ticket){
+      posted++
+      assert.equal(await claim(),false)
+      if(action==='after')opts.now+=900010
+    }
+    runtime.answer({key:message.key,result:ticket?{posted:true}:{error:'canceled'}})
+    const response=await pending
+    if(action==='after')assert.equal(response.error,'UNCONFIRMED')
+    else if(action==='once')assert.ok(response.ok)
+    else assert.ok(!response.ok)
+    assert.equal(posted,['once','after'].includes(action)?1:0)
+    assert.equal(canceled,action==='abort')
+    assert.equal(await claim(),false)
     pipe.close()
   }
 })

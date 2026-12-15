@@ -81,10 +81,11 @@ function focusBridge(s,{api,current,operator}){
       multiline:value.multiline===true&&value.canType===true,canCompare:permission.verify===true&&
         ['notepad','textedit'].includes(value.app)}
   }
-  async function perform({name,args,client},valid){
+  async function perform({name,args,client,guarded,claim},valid){
     if(!valid())return {error:'expired'}
     if(['get_foreground_application','get_focused_control'].includes(name)){
       s.focusRecord=null
+      if(guarded && (!await claim()||!valid()))return {error:'canceled'}
       const value=await inspect(valid)
       if(!valid()||value.error)return err(value)
       if(name==='get_foreground_application')return basic(value)
@@ -105,6 +106,7 @@ function focusBridge(s,{api,current,operator}){
       if(!valid()||fresh.error||!fresh.confirmed)return {error:'frame'}
       before=fresh
     }
+    if(guarded && (!await claim()||!valid()))return {error:'canceled'}
     if(!valid()||performance.now()>mark.until)return {error:'focus'}
     const cmd={op:name,focusId:args.focusId}
     if(name==='send_text')cmd.text=args.text

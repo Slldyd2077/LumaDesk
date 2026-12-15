@@ -88,8 +88,10 @@ function failure(code,requestId){
 function api(devices,{available=()=>true}={}){
   const requests=new Map()
   let second=0,total=0
-  async function execute(name,args,caller){
+  async function execute(name,args,caller,task){
     const policy=validate(name,args)
+    const checkCanceled=()=>check(!task.signal?.aborted,'canceled')
+    checkCanceled()
     const now=performance.now()
     if(now-second>1000){total=0;second=now}
     check(++total<=48,'busy')
@@ -98,7 +100,8 @@ function api(devices,{available=()=>true}={}){
       check(permitted(caller) && caller.scopes.has(policy),'agent')
       if(args.deviceId)check(caller.deviceId===args.deviceId,'agent')
     }
-    const rows=await devices.agent('list',null,null,caller)
+    const rows=await devices.agent('list',null,null,caller,task)
+    checkCanceled()
     check(!caller || (permitted(caller) && caller.scopes.has(policy)),'agent')
     check(available()&&!devices.closed,'locked')
     const visible=rows.filter(r=>!caller||r.id===caller.deviceId)
@@ -116,7 +119,7 @@ function api(devices,{available=()=>true}={}){
       check(!caller||permitted(caller)&&!caller.sessionId,'agent')
       check(row.canConnect||!!row.session,row.online?'busy':'offline')
       if(caller)check(!row.session,'busy')
-      const result=await devices.agent('connect',row.id,null,caller)
+      const result=await devices.agent('connect',row.id,null,caller,task)
       if(caller){
         check(permitted(caller),'agent')
         caller.dialed=true
@@ -135,8 +138,21 @@ function api(devices,{available=()=>true}={}){
     if(policy==='find')check(scope.find,'denied')
     if(policy==='transfer'||args.side==='local')check(scope.transfer,'denied')
     if(policy==='input'||policy==='inspect')check(scope.control&&scope.inspection,'denied')
+    const duration=name==='wait_for_frame'?14500:19500
+    const remaining=()=>Math.min(duration,caller?.remaining?.()??duration)
+    const deadline=Date.now()+remaining()
+    if(caller && policy!=='read'){
+      task.claim=()=>{
+        const budget=Math.min(deadline-Date.now(),remaining())
+        if(task.signal?.aborted || budget<=100 || !current() || !caller.scopes.has(policy))return false
+        if(task.claimed&&policy!=='find')return false
+        task.claimed=true
+        if(policy!=='find' && policy!=='inspect')task.committed=true
+        return {deadline:Math.min(deadline,Date.now()+budget),budget}
+      }
+    }
     if(name==='disconnect_device'){
-      const value=await devices.agent('disconnect',row.id,null,caller)
+      const value=await devices.agent('disconnect',row.id,null,caller,task)
       check(value?.disconnected,value?.error||'unconfirmed')
       return value
     }
@@ -144,8 +160,9 @@ function api(devices,{available=()=>true}={}){
     const key=randomUUID()
     if(policy!=='read')requests.set(call,key)
     try{
-      const result=await devices.forward(call,'tool',{name,args,client:caller?.key||'window',request:key,
-        deadline:Date.now()+(name==='wait_for_frame'?14500:19500)})
+      checkCanceled()
+      const result=await devices.forward(call,'tool',{name,args,client:caller?.key||'window',request:key,deadline},task)
+      checkCanceled()
       check(current(),'expired')
       if(result?.error)throw Error(result.error)
       check(result&&typeof result==='object','unconfirmed')
@@ -155,13 +172,18 @@ function api(devices,{available=()=>true}={}){
   }
   return {
     list,
-    async run(name,args={},caller){
+    async run(name,args={},caller,signal){
       const requestId=randomUUID()
+      const task={signal}
       try{
-        const value=await execute(name,args,caller)
+        const value=await execute(name,args,caller,task)
         check(!caller || permitted(caller) || name==='disconnect_device','agent')
         return {version,requestId,ok:true,value}
-      }catch(e){return failure(e?.message,requestId)}
+      }catch(e){
+        const uncertain=task.committed && (signal?.aborted||!permitted(caller)||
+          ['timeout','expired','stale','canceled','locked','switched'].includes(e?.message))
+        return failure(uncertain?'unconfirmed':e?.message,requestId)
+      }
     }
   }
 }

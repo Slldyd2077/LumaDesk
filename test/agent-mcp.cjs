@@ -60,7 +60,13 @@ function pipe(child){
     assert.equal(api.version,1)
     return api.ok?api.value:{error:api.error}
   }
-  return {send,call,faults,finish:()=>input.end()}
+  const cancelable=(name,args)=>{
+    const id=++serial
+    const params={name,arguments:args}
+    input.write(JSON.stringify({jsonrpc:'2.0',method:'tools/call',id,params})+'\n')
+    return ()=>send('notifications/cancelled',{requestId:id},true)
+  }
+  return {send,call,cancelable,faults,finish:()=>input.end()}
 }
 async function run(){
   const env=lab()
@@ -74,17 +80,19 @@ async function run(){
     assert.equal((await h.page.evaluate(()=>desk.mcp('status'))).value.available,false)
     assert.ok(v.app.process().stdin,'No standard input for the isolated Electron child')
     const io=await v.app.evaluate(({app})=>{
-      const kind=s=>{
+      const kind=(s,fd)=>{
+        const raw={type:s.constructor.name,handle:s._handle?.constructor?.name,fd:s.fd,tty:!!s.isTTY,
+          read:s.readable,write:s.writable,ended:s.readableEnded,closed:s.closed}
         try{
-          const stat=process.getBuiltinModule('node:fs').fstatSync(s.fd)
-          return [stat.isSocket(),stat.isFIFO(),stat.isFile(),s.isTTY===true]
-        }catch(e){return [e.code||e.name]}
+          const stat=process.getBuiltinModule('node:fs').fstatSync(fd)
+          return {...raw,socket:stat.isSocket(),fifo:stat.isFIFO(),file:stat.isFile(),char:stat.isCharacterDevice()}
+        }catch(e){return {...raw,error:e.code||e.name}}
       }
-      return [process.ppid,app.commandLine.hasSwitch('mcp-stdio'),kind(process.stdin),kind(process.stdout)]
+      return [process.ppid,app.commandLine.hasSwitch('mcp-stdio'),kind(process.stdin,0),kind(process.stdout,1)]
     })
     assert.equal(io[0],process.pid)
-    console.log('Direct child, MCP switch and standard streams',io.slice(1))
-    const {send,call,faults,finish}=pipe(v.app.process())
+    console.log('Direct child, MCP switch and standard streams',JSON.stringify(io.slice(1)))
+    const {send,call,cancelable,faults,finish}=pipe(v.app.process())
     assert.equal((await send('tools/list')).error.code,-32002)
     const init=await send('initialize',{protocolVersion:'2025-11-25',capabilities:{},
       clientInfo:{name:'Editor 助手',version:'1'}})
@@ -152,7 +160,28 @@ async function run(){
     assert.equal(bound.display,2)
     const checked=await call('get_focused_control',bound)
     assert.ok(checked.focusId,JSON.stringify(checked))
-    const result=await call('send_text',{...bound,text:'LumaDesk test  确认',focusId:checked.focusId})
+    // Stall only the test main-process IPC boundary, then cancel before
+    // permission to write is committed. No OS editor or input is touched.
+    await v.app.evaluate(()=>{
+      const original=labDirectory.action.bind(labDirectory)
+      labDirectory.action=async(op,body)=>{
+        if(op==='claim-command'){
+          labDirectory.action=original
+          await new Promise(done=>{globalThis.resumeClaim=done;labState.claimHeld=true})
+        }
+        return original(op,body)
+      }
+    })
+    const cancel=cancelable('send_text',{...bound,text:'Must not arrive',focusId:checked.focusId})
+    await until(async()=>(await v.meta()).claimHeld)
+    cancel()
+    await until(()=>v.app.evaluate(()=>[...labDirectory.agentRequests.values()].some(r=>r.task.signal.aborted)))
+    await v.app.evaluate(()=>globalThis.resumeClaim())
+    await until(()=>v.app.evaluate(()=>labDirectory.agentRequests.size===0))
+    assert.equal((await h.meta()).actions,0)
+    await wait(110)
+    const next=await call('get_focused_control',bound)
+    const result=await call('send_text',{...bound,text:'LumaDesk test  确认',focusId:next.focusId})
     assert.ok(result.verified&&result.newFrame,JSON.stringify(result))
     await v.shot('12-tools')
     await v.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.emit(

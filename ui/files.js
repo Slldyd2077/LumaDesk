@@ -611,7 +611,7 @@ function createFileDesk(ui, api, actions) {
   }
   // Tool references are scoped to the selected session and origin. A
   // command can never supply an OS path, pick a folder or replace a file.
-  async function agentTransfer(s,{name,args,client},valid){
+  async function agentTransfer(s,{name,args,client,guarded:mustClaim,claim},valid){
     const f=s.files
     if(!f || f.ended || s!==session || !valid())return {error:'expired'}
     const guarded=item=>item && item.client===client && item.slot===args.display &&
@@ -621,6 +621,7 @@ function createFileDesk(ui, api, actions) {
       const local=args.side==='local'
       if(local&&!f.token)return {error:'folder'}
       const query=local?f.local:f.remote
+      if(mustClaim && (!await claim()||!valid()))return {error:'canceled'}
       const first=await query({op:'find',query:args.query})
       if(first.error)return {error:first.error}
       const hits=[]
@@ -628,6 +629,7 @@ function createFileDesk(ui, api, actions) {
       f.toolItems||=new Map()
       for(let index=0;index<first.pages;index++){
         if(!valid())return {error:'switched'}
+        if(index && mustClaim && (!await claim()||!valid()))return {error:'canceled'}
         const page=index?await query({op:'page',search:first.search,index}):first
         if(!valid())return {error:'switched'}
         if(page.error)return {error:page.error}
@@ -656,6 +658,7 @@ function createFileDesk(ui, api, actions) {
         relative:job.item.relative,destination:job.destination,received:job.received,size:job.size,
         verified,sha256:verified?job.digest:null,errorCode:job.error?String(job.error).slice(0,40):null}
     }
+    if(name!=='get_transfer_status' && mustClaim && (!await claim()||!valid()))return {error:'canceled'}
     if(name==='send_file'||name==='receive_file'){
       const item=f.toolItems?.get(args.fileId),push=name==='send_file'
       if(!guarded(item)||item.local!==push||performance.now()>=item.until)return {error:'changed'}

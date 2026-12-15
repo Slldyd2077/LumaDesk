@@ -619,10 +619,31 @@ function createDeviceUI(ui,api,actions) {
     return !!(s.localOnly || s.recovering || s.toolsSuspended ||
       active?.localOnly || active?.recovering || active?.toolsSuspended)
   }
+  const toolRequests=new Map()
   async function agent(data){
     const s=actions.call(data.id)
     if(!s || s.trusted.origin!=='agent' || s.host || !s.online)return {error:'expired'}
-    if(data.op==='disconnect'){actions.end(s);return {disconnected:true}}
+    const request=data
+    if(data.guarded){
+      const live=()=>!request.canceled && !s.closed && actions.call(request.id)===s &&
+        (!request.deadline || Date.now()<request.deadline) &&
+        (!request.cutoff || performance.now()<request.cutoff)
+      request.live=live
+      request.claim=async()=>{
+        if(!live())return false
+        const start=performance.now()
+        const ticket=await call('claim-command',{key:request.key,id:request.id}).catch(()=>false)
+        if(!ticket || !Number.isFinite(ticket.deadline) || !Number.isFinite(ticket.budget))return false
+        request.deadline=Math.min(request.deadline??Infinity,ticket.deadline)
+        request.cutoff=Math.min(request.cutoff??Infinity,start+ticket.budget)
+        return live()
+      }
+    }
+    if(data.op==='disconnect'){
+      if(request.guarded && (!await request.claim()||!request.live()))return {error:'canceled'}
+      actions.end(s)
+      return {disconnected:true}
+    }
     if(data.op==='tool'){
       if(data.deadline<=Date.now())return {error:'stale'}
       if(data.name!=='select_display')return actions.tool(s,data)
@@ -638,6 +659,8 @@ function createDeviceUI(ui,api,actions) {
     const item=s.surfaces.find(x=>x.slot===data.slot)
     if(!item)return {error:'display'}
     if(s.pendingSelection)return {error:'busy'}
+    if(request.guarded && (!await request.claim()||!request.live()||pausedTarget(s)||
+      document.querySelector('dialog[open]') || s.pendingSelection))return {error:'canceled'}
     if(actions.current()!==s || s.selected!==item)await actions.select(item,false,undefined,true)
     if(pausedTarget(s))return {error:'paused'}
     if(s.closed||s.selected!==item||actions.current()!==s)return {error:'busy'}
@@ -674,8 +697,16 @@ function createDeviceUI(ui,api,actions) {
       if(s && actions.current()!==s && !pausedTarget(s) && !document.querySelector('dialog[open]'))
         actions.select(s.lastTarget||s.surfaces[0],false,undefined,true)
     }
-    if(type==='agent')agent(data).catch(()=>({error:'unconfirmed'}))
-      .then(result=>call('result',{key:data.key,result})).catch(()=>{})
+    if(type==='cancel-command'){
+      const request=toolRequests.get(data.key)
+      if(request?.id===id)request.canceled=true
+    }
+    if(type==='agent'){
+      toolRequests.set(data.key,data)
+      agent(data).catch(()=>({error:'unconfirmed'}))
+        .then(result=>call('result',{key:data.key,result})).catch(()=>{})
+        .finally(()=>toolRequests.delete(data.key))
+    }
     if(type==='pair-expired' && context)abortError(context.s,Error('expired'))
     if(type==='error')ui.notice(error(data.error))
   }

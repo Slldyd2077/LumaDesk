@@ -203,6 +203,11 @@ class DesktopDevices {
     }
     if(op==='result')return this.answer(data)
     this.available()
+    if(op==='claim-command'){
+      const req=this.agentRequests.get(data.key)
+      if(!req?.task?.claim||req.s.id!==data.id)return false
+      return req.task.claim()
+    }
     const d=this.directory
     const zh=data.lang==='zh'
     switch(op){
@@ -292,9 +297,10 @@ class DesktopDevices {
       default:throw Error('invalid')
     }
   }
-  async agent(op,id,slot,caller){
+  async agent(op,id,slot,caller,task){
     await this.loaded
     this.available()
+    check(!task?.signal?.aborted,'canceled')
     if(caller)check(caller.active && (!caller.permitted||caller.permitted()),'agent')
     const clientKey=caller?.key||null
     const d=this.directory
@@ -305,27 +311,36 @@ class DesktopDevices {
     if(op==='status')return info
     if(op==='capabilities')return {access:info.remote,status:info.status,canConnect:info.canConnect}
     if(op==='screens')return info.remote.screens
-    if(op==='connect')return this.connect(id,'agent',clientKey)
+    if(op==='connect'){
+      if(caller)check((caller.remaining?.()??1000)>100,'expired')
+      const result=this.connect(id,'agent',clientKey)
+      if(caller&&task)task.committed=true
+      return result
+    }
     check(['disconnect','diagnostics','select'].includes(op),'agent')
     const s=d.sessions.get(id)
     check(s?.active && s.origin==='agent' && (s.clientKey||null)===clientKey && !s.host && !r.paused,'agent')
     if(op==='select')check(info.remote.screens.some(d=>d.slot===slot),'display')
-    return this.forward(s,op,{slot})
+    return this.forward(s,op,{slot},task)
   }
-  forward(s,op,details){
+  forward(s,op,details,task){
     this.available()
     check(this.directory.sessions.get(s.row.id)===s && s.active && !s.host && s.origin==='agent','expired')
     G.permission(s.row,'agent',false)
     check(this.agentRequests.size<8,'busy')
     const key=C.nonce()
+    check(!task?.signal?.aborted,'canceled')
     return new Promise(resolve=>{
+      const cancel=()=>this.io.send({type:'cancel-command',id:s.id,key})
       const finish=result=>{
+        task?.signal?.removeEventListener('abort',cancel)
         this.agentRequests.delete(key);clearTimeout(timer)
         resolve(result)
       }
       const timer=setTimeout(()=>finish({error:'timeout'}),24000)
-      this.agentRequests.set(key,{finish,s,op})
-      this.io.send({type:'agent',key,op,...details,id:s.id})
+      this.agentRequests.set(key,{finish,s,op,task})
+      task?.signal?.addEventListener('abort',cancel,{once:true})
+      this.io.send({type:'agent',key,op,...details,id:s.id,guarded:!!task?.claim})
     })
   }
   answer({key,result}){
