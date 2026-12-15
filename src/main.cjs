@@ -3,6 +3,7 @@
 const { app, BrowserWindow, ipcMain, clipboard, screen, globalShortcut, desktopCapturer, dialog, shell,
   session, systemPreferences, Menu, powerMonitor, safeStorage, net, Tray, nativeImage } = require('electron')
 const {clipboardIO,createClipboard}=require('./clipboard.cjs')
+const {activity}=require('./session-activity.cjs')
 const {hostClipboard}=require('./clipboard-consent.cjs')
 const exchangePolicy=require('../ui/exchange-policy.js')
 const {DesktopDevices}=require('./devices/runtime.cjs')
@@ -141,6 +142,7 @@ function stop(notify = true, requestId) {
     if(old.persistent)devices.directory.disconnected(old.persistent.id,'closed')
     clearInterval(old.watchdog)
     globalShortcut.unregister(stopKey)
+    old.activity.close()
     old.clipAccess?.close()
     old.folder?.close()
     old.route?.close()
@@ -242,7 +244,7 @@ async function chooseFolder(request) {
   } catch { return {error:'access'} }
 }
 function currentGrant(s,allowFrozen=false) {
-  if(!s || s!==active || (s.frozen && !allowFrozen))return false
+  if(!s || s!==active || !s.activity.current() || (s.frozen && !allowFrozen))return false
   if(!s.persistent)return true
   try{
     const owner=devices.directory.session(s.persistent.id)
@@ -308,8 +310,12 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   } else offer.root?.close()
   if (offer !== offeredDisplays || active || viewing) { folder?.close(); throw Error('Expired') }
   offeredDisplays = null
-  const s = { grants, control, folder, persistent, allowReturn:allowReturn === true, address:localServer?.address, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
-  if(persistent)folder?.configure({binding:checkpointBinding(persistent)})
+  const s = { grants, control, folder, persistent, allowReturn:allowReturn === true, address:localServer?.address, id:randomUUID(),activity:activity(control),beat:Date.now() }
+  if(folder?.transfer)folder.configure({
+    binding:checkpointBinding(persistent),
+    // Set once on the approved host root. There is no keepalive IPC.
+    progress:()=>{if(currentGrant(s) && s.folder===folder)s.activity.touch()}
+  })
   s.clip={token:s.id,slot:null,generation:0,policy:exchangePolicy.grant(persistent?.origin==='agent'?null:persistent?
     grantPermission(persistent.row,persistent.origin,true).clipboard:clipPolicy)}
   if (!rehearsal && !globalShortcut.register(stopKey, emergency)) {folder?.close();throw Error('Shortcut')}
@@ -343,7 +349,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
         if (!win.isDestroyed()) win.destroy()
         return
       }
-      if (now - s.started > 4 * 3600000 || (s.control && now - s.last > 1800000)) stop()
+      if(!s.activity.current())stop()
     }, 2000)
     if (!rehearsal) await pin(s, lang)
     if (active !== s) throw Error('Ended')
@@ -608,7 +614,7 @@ function boot() {
     }
     if (action === 'release' && active?.id === data && active) active.route.release()
     if (action === 'input' && currentGrant(active) && active.id === data.id &&
-        active.route.send(data.event) && active && data.event.type !== 'release') active.last = Date.now()
+        active.route.send(data.event) && active && data.event.type !== 'release') active.activity.touch()
   })
   for (const name of ['display-removed', 'display-metrics-changed', 'display-added']) {
     screen.on(name, (_event, changed) => {

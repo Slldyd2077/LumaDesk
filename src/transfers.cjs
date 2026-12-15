@@ -45,7 +45,7 @@ async function inspect(target){
 // One serialized stream per grant. Only a local receiver can offer to
 // replace its own file. A remote packet cannot create this callback.
 function transfers({root,checked,lookup,valid,receipt,space=dir=>fs.statfs(dir,{bigint:true})}) {
-  let stream,chain=Promise.resolve(),pending=0,closed=false,binding,confirmReplace
+  let stream,chain=Promise.resolve(),pending=0,closed=false,binding,confirmReplace,progress
   const stage=row=>({temp:row.temp,staged:row.staged,dir:row.dir,parent:row.parent,checked,valid})
   async function discard(park=false){
     const job=stream
@@ -235,6 +235,7 @@ function transfers({root,checked,lookup,valid,receipt,space=dir=>fs.statfs(dir,{
       if(bytesRead!==data.length||!current())return failure('changed')
       job.hash.update(data)
       job.offset+=bytesRead
+      progress?.()
       return {bytes:data}
     }
     if(job.temp&&request.op==='write'){
@@ -243,8 +244,10 @@ function transfers({root,checked,lookup,valid,receipt,space=dir=>fs.statfs(dir,{
          request.offset!==job.offset||data.length>job.size-job.offset)return failure('offset')
       const {bytesWritten}=await job.handle.write(data,0,data.length,job.offset)
       if(bytesWritten!==data.length)return failure('io')
+      if(!current())return failure('expired')
       job.offset+=data.length
       job.hash.update(data)
+      progress?.()
       return {received:job.offset}
     }
     if(request.op!=='finish'||job.offset!==job.size)return failure('incomplete')
@@ -265,7 +268,7 @@ function transfers({root,checked,lookup,valid,receipt,space=dir=>fs.statfs(dir,{
   }
   return {
     request,
-    configure(options){binding=options.binding;confirmReplace=options.confirmReplace},
+    configure(options){binding=options.binding;confirmReplace=options.confirmReplace;progress=options.progress},
     close(save=false){closed=true;return chain.then(()=>discard(save))}
   }
 }

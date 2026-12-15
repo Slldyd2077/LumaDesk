@@ -67,6 +67,18 @@ check(current,'installed','-Package',file)
 check(current,'already_installed','-Status')
 check(current,'already_installed','-Package',file)
 launch()
+if(process.env.LUMA_REQUIRE_LONG_TRANSFER==='true'){
+  assert.equal(process.env.GITHUB_ACTIONS,'true')
+  assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted')
+  const archive=path.join(root,win?'resources/app.asar':'Contents/Resources/app.asar')
+  const receipt=path.resolve('dist','transfer-'+process.platform+'.json')
+  assert(!fs.existsSync(receipt))
+  execFileSync(process.execPath,['test/continuous-transfer.cjs','release'],{
+    stdio:'inherit',timeout:138*60000,env:{...process.env,LUMA_TEST_SOURCE:archive,
+      LUMA_LONG_REPORT:receipt,LUMA_RELEASE_DIGEST:current.platforms[key].sha256}})
+  const result=JSON.parse(fs.readFileSync(receipt,'utf8'))
+  require('./check-long-transfer.cjs').validate(result,process.platform,current,process.env.GITHUB_SHA,process.env.GITHUB_RUN_ID)
+}
 remove()
 check(current,'not_installed','-Status')
 if(old.version!==current.version){

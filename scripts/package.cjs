@@ -22,7 +22,7 @@ const run = (program, args) => execFileSync(program, args, { cwd: root, stdio: '
 function stage(dir) {
   const files = [
     'package.json', 'LICENSE', 'native/index.cjs', 'native/keys.cjs','native/location.cjs', helper, vaultHelper,updateHelper, 'signaling/server.cjs',
-    'src/maintenance.cjs','src/updates/handoff.cjs','src/updates/installer.cjs','src/updates/catalog.cjs','src/updates/manager.cjs',
+    'src/session-activity.cjs','src/maintenance.cjs','src/updates/handoff.cjs','src/updates/installer.cjs','src/updates/catalog.cjs','src/updates/manager.cjs',
     'src/devices/crypto.cjs', 'src/devices/keyring.cjs', 'src/devices/store.cjs', 'src/devices/grant.cjs', 'src/devices/transport.cjs',
     'src/devices/presence.cjs', 'src/devices/handshake.cjs', 'src/devices/directory.cjs',
     'src/devices/policy.cjs', 'src/devices/runtime.cjs', 'signaling/presence.cjs',
