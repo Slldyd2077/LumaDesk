@@ -37,11 +37,9 @@ const Surfaces = (() => {
   }
   function activity(s, event) {
     if (!s.selected || s.mode !== 'detail') return
-    if (event.type === 'button') s.dragging = event.down
-    if (event.type === 'release') s.dragging = false
-    if (event.type !== 'wheel' && !(s.dragging && event.type === 'move')) return
-    // Extend one short boost through a scroll gesture or drag. Do not ask
-    // for a new transaction per pointer sample.
+    if (!['wheel','move','button','key','text'].includes(event.type) || event.down === false) return
+    // Keep one boost across a gesture or typing burst. A single pointer
+    // move also matters when the next event may be a click.
     const active = s.activeUntil > performance.now()
     s.activeUntil = performance.now()+1700
     if (!active) tune(s).catch(() => {})
@@ -50,16 +48,17 @@ const Surfaces = (() => {
     if (s.closed || !s.pc?.remoteDescription) return
     await Promise.all(s.surfaces.map(async item => {
       const mode = settings(s, item)
-      if (item.captureMode !== mode) {
-        item.captureMode = mode
-        const fps = mode === 'preview' ? 2 : item.quality.profile?.fps ||
-          (mode === 'motion' ? 60 : mode === 'interactive' ? 48 : 30)
-        // Limiting the capturer as well as the sender avoids encoding an
-        // unbounded full-size stream just to draw a dormant thumbnail.
-        if (s.surfaces.length > 1 || mode === 'preview' || item.wasPreview || item.quality.profile) {
-          item.wasPreview = mode === 'preview'
-          try { await item.track.applyConstraints({ frameRate: { ideal: fps, max: fps } }) }
-          catch { /* Some OS capture backends only expose the sender limit. */ }
+      item.captureMode = mode
+      const fps = mode === 'preview' ? 2 : item.quality.profile?.fps || 60
+      // Constrain the capturer once per actual rate change. A click or
+      // wheel burst should not restart an already full-rate screen source.
+      if ((item.captureFps ?? 60) !== fps) {
+        item.captureFps = fps
+        try { await item.track.applyConstraints({ frameRate: { ideal: fps, max: fps } }) }
+        catch {
+          // If a foreground restore failed, retry on the next heartbeat.
+          // A preview that cannot be constrained still has a sender cap.
+          if (item.captureFps === fps && fps > 2) item.captureFps = 2
         }
       }
       if (!s.closed && mode === settings(s, item)) {
@@ -74,7 +73,6 @@ const Surfaces = (() => {
     if (slot !== null && !target) throw Error('Unapproved display')
     s.routing = true
     s.activeUntil = 0
-    s.dragging = false
     s.generation = generation
     s.selected = null
     try {

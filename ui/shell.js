@@ -55,6 +55,8 @@
     lan: ['LAN', '局域网'],
     public: ['Public PeerJS', 'PeerJS 公共配对'],
     custom: ['Self-hosted', '自建'],
+    buffered: ['Use standard buffering when sharing','共享时使用标准缓冲'],
+    bufferHelp: ['Direct LAN sharing favors low latency. Try standard buffering on unstable Wi-Fi. TURN always uses standard buffering.', '局域网直连默认优先降低延迟。无线网络不稳时可改用标准缓冲。配置 TURN 后自动使用标准缓冲。'],
     lanTip: ['Use this computer to pair devices on the same local network.', '由本机为同一局域网中的设备配对。'],
     publicPrivacy: [
       'PeerJS can see both IP addresses, random IDs and connection times.',
@@ -204,6 +206,7 @@
   }
 
   const video = $('video')
+  let buffered = false
   const network = { server: '', turn: '', username: '', credential: '' }
   let lang = navigator.language.startsWith('zh') ? 'zh' : 'en'
   try {
@@ -234,6 +237,7 @@
   }
 
   function showPairing() {
+    $('bufferOption').hidden = !$('lan').checked
     $('selfHosted').hidden = !$('custom').checked
     $('server').disabled = !$('custom').checked
     if ($('public').checked) {
@@ -509,7 +513,7 @@
   }
   $('host').onclick = () => {
     returnTo = 'host'
-    actions.host({ ...network })
+    actions.host({ ...network, buffered })
   }
   $('copy').onclick = async () => {
     const ticket = info.invite
@@ -535,6 +539,7 @@
   }
   $('network').onclick = () => {
     for (const field of Object.keys(network)) $(field).value = network[field]
+    $('buffered').checked = buffered
     const choice = network.server === publicServer ? 'public' : network.server ? 'custom' : 'lan'
     $(choice).checked = true
     if (choice !== 'custom') $('server').value = ''
@@ -572,6 +577,7 @@
       if (!username || !credential.trim()) return invalid(!username ? 'username' : 'credential', 'turnCredentials')
       if (!Luma.validTurn({ urls: turn, username, credential })) return invalid('turn', 'badTurn')
     }
+    buffered = $('buffered').checked
     Object.assign(network, { server, turn, username, credential })
     updateScope()
     $('settings').close()

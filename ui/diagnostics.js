@@ -68,6 +68,8 @@ function createDiagnostics(ui, api, actions) {
       ['Compositor to display','合成至预计显示',ms(a.compositorMs)],
       ['Input round trip · helper','输入回执往返 · 助手耗时',pair(ms(a.inputAckMs),ms(a.inputQueueMs))],
       ['Input to next frame','输入后下一帧',ms(a.nextFrameMs)],
+      ['Playout request','播放请求',a.fastPlayout === true ? t('Low latency','低延迟') :
+        a.fastPlayout === false ? t('Standard','标准') : '—'],
       ['Elapsed · samples','已用时间 · 样本数',fmt((a.ageMs || 0)/1000,' s')+' · '+recent.samples.length]
     ]
     entries.forEach(([en,zh,value],i) => row(t(en,zh),value,'perf-'+i))

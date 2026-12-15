@@ -1,26 +1,61 @@
 'use strict'
 
 const Quality = (() => {
-  // TIAS bitrate ceilings, frames per second, and spatial divisor. Screen
-  // sharing preserves small text at native resolution before reducing size.
-  const profiles = {
-    detail: [[12000000, 30, 1], [9000000, 30, 1], [5500000, 24, 1], [2400000, 20, 1.5]],
-    interactive: [[16000000, 48, 1], [11000000, 40, 1], [6500000, 30, 1.25], [3000000, 24, 1.5]],
-    motion: [[18000000, 60, 1], [12000000, 48, 1.25], [7500000, 36, 1.5], [3500000, 24, 2]]
+  // The sender requests the playout-delay RTP extension at startup. Negotiate
+  // it only for local pairing without a configured relay. Never edit SDP.
+  const playoutURI = 'http://www.webrtc.org/experiments/rtp-hdrext/playout-delay'
+  function configurePlayout(transceiver, { available, lan, turn, buffered }) {
+    if (!available) return false
+    const extensions = transceiver.getHeaderExtensionsToNegotiate?.()
+    const hint = extensions?.find(e => e.uri === playoutURI)
+    if (!hint || hint.direction === 'stopped') return false
+    if (lan && !turn && !buffered) return true
+    // Keep the list and its order intact. Changing any other extension
+    // could disable congestion feedback or break display routing by MID.
+    transceiver.setHeaderExtensionsToNegotiate(extensions.map(e =>
+      e === hint ? { ...e, direction:'stopped' } : e))
+    return false
   }
-  function limits(mode, level, width, profile = {}) {
+  function negotiatedPlayout(item) {
+    if (!item.fastPlayout) return false
+    return item.transceiver.getNegotiatedHeaderExtensions?.().some(e =>
+      e.uri === playoutURI && (e.direction === 'sendonly' || e.direction === 'sendrecv'))
+  }
+  function receivePlayout(receiver) {
+    // A receiver preference alone cannot cap WebRTC's adaptive buffering.
+    // Older clients implement only playoutDelayHint, in seconds.
+    try {
+      if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 0
+      else if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0
+    } catch { /* An optional optimization must not prevent video playback. */ }
+  }
+
+  // Bitrate (TIAS), frame rate and long-edge ceiling. Use one spatial
+  // divisor for both axes, including rotated and 16:10 displays. A steady
+  // source can stay at native resolution without a 30 -> 48 fps transition.
+  const profiles = {
+    detail:      [[16000000,60,Infinity],[12000000,48,2560],[8000000,40,1920],[3500000,24,1440]],
+    interactive: [[16000000,60,Infinity],[12000000,54,1920],[8000000,48,1600],[3500000,32,1280]],
+    motion:      [[18000000,60,1920],[12000000,60,1600],[8000000,48,1440],[3500000,32,1280]]
+  }
+  function limits(mode, level, edge, profile = {}) {
     if (mode === 'preview') return {
       maxBitrate: 200000, maxFramerate: 2,
-      scaleResolutionDownBy: Math.max(1, (width || 480) / 480)
+      scaleResolutionDownBy: Math.max(1, (edge || 480) / 480)
     }
-    const [maxBitrate, maxFramerate, scale] = profiles[mode][level]
-    // Do not request a downscale below 1280 pixels on ordinary displays.
-    const scaleResolutionDownBy = Math.max(1, Math.min(scale, (width || 1280) / 1280))
+    const [maxBitrate, maxFramerate, maxEdge] = profiles[mode][level]
     return {
       maxBitrate: profile.mbps ? Math.min(level ? maxBitrate : Infinity,profile.mbps*1e6) : maxBitrate,
-      maxFramerate: profile.fps ? Math.min(level ? maxFramerate : Infinity,profile.fps) : maxFramerate,
-      scaleResolutionDownBy
+      maxFramerate: Math.min(maxFramerate,profile.fps || Infinity),
+      scaleResolutionDownBy: Math.max(1, (edge || 1280) / maxEdge)
     }
+  }
+  function sourceEdge(track) {
+    const { width, height } = track.getSettings?.() || {}
+    return Math.max(width || 0, height || 0)
+  }
+  function initial(track, preview) {
+    return limits(preview ? 'preview' : 'detail',0,sourceEdge(track))
   }
 
   async function prefer(transceiver, track, mode = 'detail', environment = globalThis) {
@@ -56,11 +91,15 @@ const Quality = (() => {
       // negotiated fallback, and keep efficient AVC first on Windows.
       const desktopText = environment.desk?.platform === 'darwin' && mode === 'detail' &&
         width * height <= 2560 * 1600
+      const windows = environment.desk?.platform === 'win32'
       const rank = name => {
         const info = probes.get(name)
         if (!info) return 2
         if (!info.supported) return 0
         if (info.smooth === false) return 1
+        // On Windows prefer accelerated AVC. At large sizes avoid selecting
+        // software VP9 over VP8 solely on the basis of a smoothness hint.
+        if (windows && name === 'video/h264' && info.powerEfficient) return 6
         if (desktopText && name === 'video/vp8') return 6
         if (width * height > 1920*1080 && width * height <= 2560*1600 && name === 'video/vp9') return 2
         if (info.powerEfficient) return 5
@@ -84,7 +123,14 @@ const Quality = (() => {
     const route = report.get(transport?.selectedCandidatePairId)
     const remote = report.get(out.remoteId)
     const src = report.get(out.mediaSourceId)
-    const previous = state.previous?.id === out.id ? state.previous : {}
+    const previous = state.previous?.id === out.id && state.previous?.ssrc === out.ssrc ? state.previous : {}
+    const elapsed = out.timestamp - previous.timestamp
+    // A rate-setting request can arrive milliseconds before the heartbeat.
+    // Keep the baseline until there is an independent sample to consume.
+    if (Number.isFinite(elapsed) && elapsed >= 0 && elapsed < 950) return {}
+    const reset = elapsed < 0 || elapsed > 9000 || out.framesEncoded < previous.framesEncoded
+    const resized = previous.frameWidth && out.frameWidth && previous.frameWidth !== out.frameWidth
+    const starting = reset || !!resized || !(previous.framesEncoded >= 4)
     // Only use interval costs. Lifetime averages hide new CPU and send queue
     // pressure. An unchanged RTCP report is not a new observation of loss.
     const cost = (total, count, min) => {
@@ -100,14 +146,14 @@ const Quality = (() => {
       powerEfficient: out.powerEfficientEncoder, reason: out.qualityLimitationReason,
       availableBps: route?.availableOutgoingBitrate, rttMs: Number.isFinite(rtt) ? rtt * 1000 : undefined,
       loss: fresh ? remote?.fractionLost : undefined,
-      sourceFps:src?.framesPerSecond, encodedFps:out.framesPerSecond,
+      sourceFps:src?.framesPerSecond, encodedFps:out.framesPerSecond, starting,
       encodedFrames:out.framesEncoded - previous.framesEncoded, timestamp:out.timestamp,
       queueMs: cost('totalPacketSendDelay', 'packetsSent', 8),
       encodeMs: cost('totalEncodeTime', 'framesEncoded', 3)
     }
     state.previous = {
-      id: out.id, feedback, packetsSent: out.packetsSent, totalPacketSendDelay: out.totalPacketSendDelay,
-      framesEncoded: out.framesEncoded, totalEncodeTime: out.totalEncodeTime
+      id: out.id, ssrc:out.ssrc, timestamp:out.timestamp, feedback, packetsSent: out.packetsSent, totalPacketSendDelay: out.totalPacketSendDelay,
+      frameWidth: out.frameWidth, framesEncoded: out.framesEncoded, totalEncodeTime: out.totalEncodeTime
     }
     return metrics
   }
@@ -115,17 +161,23 @@ const Quality = (() => {
   function adapt(state, metrics, fps) {
     const { reason, loss, queueMs, encodeMs, rttMs } = metrics
     state.level ??= 0
-    const severe = loss >= 0.08 || queueMs >= 120
+    // A single cold keyframe can dominate the packet-weighted queue.
+    // Wait for a complete moving interval before reducing text resolution.
+    const enough = !metrics.starting && (!Number.isFinite(metrics.encodedFrames) || metrics.encodedFrames >= 8)
+    const severe = loss >= 0.08 || (enough && queueMs >= 120)
     // A stale CPU/bandwidth flag on a static desktop must not walk the
     // session to the bottom rung. Confirm a real shortfall under load.
     const idle = metrics.encodedFrames === 0 || (metrics.sourceFps < 3 && metrics.encodedFps < 3)
     const shortfall = !Number.isFinite(metrics.encodedFps) ||
       metrics.encodedFps < 0.82 * Math.min(fps,metrics.sourceFps || fps)
     const underLoad = (reason === 'cpu' || reason === 'bandwidth') && shortfall && !idle
-    const limited = severe || underLoad || loss >= 0.025 || queueMs >= 50 || encodeMs >= 850 / fps
+    const busy = !idle && enough && (!Number.isFinite(metrics.encodedFps) ||
+      metrics.encodedFps < Math.min(45, fps * 0.85))
+    const limited = severe || underLoad || loss >= 0.025 || (enough && queueMs >= 50) ||
+      (busy && encodeMs >= 850 / fps)
     // Static desktops can have very low bandwidth estimates and no encoded
     // frames. Neither alone establishes congestion or recovery.
-    const healthy = !idle && !limited && (queueMs < 25 || loss < 0.01 || encodeMs < 600 / fps) &&
+    const healthy = !idle && enough && !limited && (queueMs < 25 || loss < 0.01 || encodeMs < 600 / fps) &&
       !(loss >= 0.01 || queueMs >= 25 || rttMs >= 300 || encodeMs >= 700 / fps)
     state.bad = limited ? (state.bad || 0) + 1 : 0
     state.good = healthy ? (state.good || 0) + 1 : 0
@@ -134,7 +186,7 @@ const Quality = (() => {
       state.level = Math.min(3, state.level + 1)
       state.bad = 0
     } else if (state.good >= 4) {
-      state.adjustment = 'recover'
+      state.adjustment = state.level > 0 ? 'recover' : 'steady'
       state.level = Math.max(0, state.level - 1)
       state.good = 0
     }
@@ -147,35 +199,50 @@ const Quality = (() => {
     // Motion hint plus maintain-framerate can trigger a second, opaque
     // resolution cut inside Chromium. Use one application-owned scale.
     track.contentHint = 'detail'
-    const width = track.getSettings?.().width
-    const current = limits(mode, state.level || 0, width, state.profile)
-    if (mode === 'preview' && state.key === ['preview',0,width].join('/')) return
-    if (state.key?.startsWith('preview/')) state.previous = null
-    try { state.metrics = sample(await (sender.getStats ? sender.getStats() : pc.getStats()), state) } catch { state.metrics = {} }
+    const edge = sourceEdge(track)
+    const current = limits(mode, state.level || 0, edge, state.profile)
+    if (mode === 'preview' && state.key === ['preview',0,edge].join('/')) return
+    if (state.key?.startsWith('preview/') || mode === 'preview') {
+      state.previous = null
+      state.bad = state.good = 0
+    }
+    let metrics
+    if (mode !== 'preview') {
+      try {
+        const report = await (sender.getStats ? sender.getStats() : pc.getStats())
+        metrics = sample(report,state)
+      } catch { /* No quality change for a missed sample. */ }
+    }
     if (track.readyState === 'ended' || pc.connectionState === 'closed') return
     const previousMode = state.key?.split('/')[0]
     if (previousMode !== mode || !state.adjustment) {
       state.adjustment = mode === 'preview' ? 'preview' : mode === 'interactive' ? 'activity' :
         state.profile?.fps || state.profile?.mbps ? 'user' : 'startup'
     }
-    const fresh = !state.lastObservation || !state.metrics.timestamp ||
-      state.metrics.timestamp - state.lastObservation >= 950
-    if (fresh && mode !== 'preview') {
-      adapt(state, state.metrics, current.maxFramerate)
-      state.lastObservation = state.metrics.timestamp
+    if (metrics && Object.hasOwn(metrics,'encodedFrames') && state.key && !state.key.startsWith('preview/')) {
+      adapt(state, metrics, current.maxFramerate)
     }
     const level = mode === 'preview' ? 0 : state.level || 0
-    const requested = limits(mode, level, width, state.profile)
-    const key = [mode, level, width].join('/')
+    const requested = limits(mode, level, edge, state.profile)
+    const key = [mode, level, edge].join('/')
     if (key === state.key) return
+    if (state.key && Object.keys(requested).every(k => requested[k] === state.applied?.[k])) {
+      state.key = key
+      return
+    }
     // A fresh transaction is required after any rejected setParameters call.
-    for (const full of [true, false]) {
+    for (const hints of ['full','scale','basic']) {
       try {
         const params = sender.getParameters()
         if (!params.encodings?.length) return
         const applied = { ...requested }
-        if (full) params.degradationPreference = 'maintain-resolution'
-        else delete applied.scaleResolutionDownBy
+        if (hints === 'full') {
+          params.degradationPreference = 'maintain-resolution'
+          params.encodings[0].priority = mode === 'preview' ? 'very-low' : 'high'
+        }
+        // A priority/quality preference can fail even where scaling works.
+        // Always try restoring the selected screen from preview resolution.
+        if (hints === 'basic') delete applied.scaleResolutionDownBy
         Object.assign(params.encodings[0], applied)
         await sender.setParameters(params)
         state.applied = applied
@@ -201,7 +268,7 @@ const Quality = (() => {
     return state.busy
   }
 
-  return { prefer, tune, adapt, sample, limits }
+  return { prefer, tune, adapt, sample, limits, initial, configurePlayout, negotiatedPlayout, receivePlayout }
 })()
 
 if (typeof module !== 'undefined') module.exports = Quality

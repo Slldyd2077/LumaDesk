@@ -39,6 +39,19 @@ try {
   node test/session.cjs
   if ($LASTEXITCODE -ne 0) { throw 'Two-way file test failed' }
   Remove-Item Env:LUMA_FILES_TEST
+  # Real WebRTC with a generated desktop. Runner speed is evidence about
+  # this VM only. Check the negotiated path and all 20 feedback markers.
+  $env:LUMA_EXPECT_DELAY = 'low'
+  foreach ($width in 1920,2560) {
+    $env:LUMA_WIDTH = "$width"
+    $env:LUMA_HEIGHT = if ($width -eq 2560) { '1600' } else { '1080' }
+    $result = node test/latency.cjs
+    if ($LASTEXITCODE -ne 0) { throw "Scrolling exercise failed at width $width" }
+    $run = $result | ConvertFrom-Json
+    if ($run.wheelToVideoMs.samples -ne 20 -or $run.presentedFps -le 0) { throw 'Missing visual feedback' }
+    Write-Host "Scrolling $width ($($run.codec)) presented $($run.presentedFps) fps at $($run.width)x$($run.height), marker P50 $($run.wheelToVideoMs.p50) ms and P95 $($run.wheelToVideoMs.p95) ms"
+    [IO.File]::WriteAllText("$PWD/dist/scroll-$width.json", "$result", [Text.Encoding]::UTF8)
+  }
 } finally {
   Invoke-Installer (Join-Path $target 'unins000.exe')
 }

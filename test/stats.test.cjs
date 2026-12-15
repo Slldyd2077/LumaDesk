@@ -75,8 +75,8 @@ test('static or full-rate content does not cascade down a stale limitation flag'
   for (let i=0;i<6;i++) Quality.adapt(s,{reason:'cpu',sourceFps:30,encodedFps:10,encodedFrames:12},30)
   assert.equal(s.level,3)
   assert.equal(s.adjustment,'cpu')
-  assert.equal(Math.round(2560/Quality.limits('detail',3,2560).scaleResolutionDownBy),1707)
-  assert.equal(Quality.limits('detail',3,2560).maxFramerate,20)
+  assert.equal(Math.round(2560/Quality.limits('detail',3,2560).scaleResolutionDownBy),1440)
+  assert.equal(Quality.limits('detail',3,2560).maxFramerate,24)
   assert.deepEqual(Quality.limits('interactive',0,2560,{mbps:8,fps:30}),{
     maxFramerate:30,maxBitrate:8000000,scaleResolutionDownBy:1
   })
@@ -94,4 +94,18 @@ test('literal mode preserves spaces, case, emoji and backslashes but leaves shor
   for (const code of ['ControlLeft','MetaRight','AltLeft']) {
     assert.equal(literalText({key:'a',down:true},new Map([[code,code]])),undefined)
   }
+})
+
+test('a new display never inherits the previous video element frame total', () => {
+  let callback
+  const video={requestVideoFrameCallback(fn) {callback=fn;return 1},cancelVideoFrameCallback(){}}
+  const r = {}
+  const stop = V.watch(video,r,()=>true)
+  for (const n of [9001,9002,9005,1]) callback(performance.now(),{presentedFrames:n})
+  assert.equal(V.presentation(video,r).presentationTotal,6)
+  stop()
+  V.watch(video,r,()=>true)
+  callback(performance.now(),{presentedFrames:19000})
+  assert.equal(V.presentation(video,r).presentationTotal,1)
+  assert.deepEqual(V.clean({fastPlayout:true,secret:'do not log'}),{fastPlayout:true})
 })

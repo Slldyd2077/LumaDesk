@@ -254,6 +254,10 @@
           </div>
         </fieldset>
         <p id="networkTip" role="status"></p>
+        <div id="bufferOption">
+          <label><input id="buffered" type="checkbox" aria-describedby="bufferHelp"><span data-t="buffered"></span></label>
+          <p id="bufferHelp" data-t="bufferHelp"></p>
+        </div>
         <div id="selfHosted" hidden>
           <label for="server" data-t="server"></label>
           <input id="server" dir="ltr" aria-describedby="networkTip validation" spellcheck="false" placeholder="wss://signal.example.org">

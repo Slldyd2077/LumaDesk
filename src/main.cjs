@@ -16,6 +16,15 @@ const { randomUUID } = require('node:crypto')
 const protocol = require('../ui/protocol.js')
 const html = join(__dirname, '../ui/index.html')
 const stopKey = 'CommandOrControl+Alt+Shift+D'
+// Request the low-latency RTP playout extension on the sending side. The
+// pinned Electron implements this via libwebrtc. The renderer negotiates
+// this extension only on direct LAN invitations, with a per-invite opt-out.
+// Leave existing Chromium trials (including operator overrides) alone.
+const fastPlayout = process.versions.electron?.startsWith('45.') &&
+  !app.commandLine.hasSwitch('force-fieldtrials') && !app.commandLine.hasSwitch('lumadesk-standard-playout')
+if (fastPlayout) {
+  app.commandLine.appendSwitch('force-fieldtrials', 'WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:50/')
+}
 const rehearsal = process.env.LUMA_DRY_RUN === '1'
 const mac = process.platform === 'darwin'
 if (!mac) app.setAppUserModelId('io.github.slldyd2077.lumadesk')
@@ -241,7 +250,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
     s.capture = [...grants]
     // Disclose a single private route only to the approved guest, inside
     // authenticated signaling. Local DNS discovery may be unavailable.
-    return { id:s.id, address:privateAddress(), screens:grants.map(describe),
+    return { id:s.id, address:privateAddress(), screens:grants.map(describe), fastPlayout,
       folder:folder ? {name:folder.name,transfer:folder.transfer} : null }
   } catch (error) {
     if (active === s) stop(false)

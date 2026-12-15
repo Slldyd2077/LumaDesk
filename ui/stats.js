@@ -33,7 +33,7 @@ const VideoStats = (() => {
       const n = raw[k]
       if (Number.isFinite(n) && n >= 0 && n < 1e13) output[k] = number(n)
     }
-    for (const k of ['hardwareEncode','hardwareDecode','active','sourceLive','control']) {
+    for (const k of ['hardwareEncode','hardwareDecode','active','sourceLive','control','fastPlayout']) {
       if (typeof raw[k] === 'boolean') output[k] = raw[k]
     }
     for (const k of ['reason','adjustment']) {
@@ -142,7 +142,12 @@ const VideoStats = (() => {
       const when = metadata.expectedDisplayTime
       if (state.last !== undefined) state.gap = Math.max(state.gap,now-state.last)
       state.last = now
-      state.count = metadata.presentedFrames
+      // The same video element is reused across selections. Count only
+      // frames observed since this watch began, even if its counter persists.
+      const n = metadata.presentedFrames
+      state.count += Number.isFinite(n) && Number.isFinite(state.lastCounter) && n >= state.lastCounter
+        ? n-state.lastCounter : 1
+      state.lastCounter = n
       add('captureToDisplayMs',when-metadata.captureTime)
       add('receiveToDisplayMs',when-metadata.receiveTime)
       add('compositorMs',when-metadata.presentationTime)

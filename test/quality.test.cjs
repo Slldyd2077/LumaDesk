@@ -33,7 +33,7 @@ test('codec probes use capture dimensions, preserve repair codecs and prefer eff
   assert.deepEqual(order, [2, 3, 0, 1, 4, 5])
   assert.equal(calls.length, 3)
   assert.deepEqual(calls[0], { type: 'webrtc', video: {
-    contentType: 'video/h264', width: 3840, height: 2160, bitrate: 12000000, framerate: 30
+    contentType: 'video/h264', width: 3840, height: 2160, bitrate: 16000000, framerate: 60
   } })
 })
 
@@ -74,10 +74,11 @@ test('steady-state desktop and isolated spikes do not reduce text clarity', () =
     assert.equal(adapt(state, { availableBps: 100000, rttMs: 410 }, 30), 0)
     assert.equal(adapt(state, { reason: 'cpu' }, 30), 0)
   }
-  assert.equal(limits('detail', 2, 3840).scaleResolutionDownBy, 1)
-  assert.equal(limits('detail', 3, 3840).scaleResolutionDownBy, 1.5)
+  assert.equal(limits('detail', 0, 3840).scaleResolutionDownBy, 1)
+  assert.equal(limits('detail', 2, 3840).scaleResolutionDownBy, 2)
+  assert.equal(limits('detail', 3, 3840).scaleResolutionDownBy, 3840 / 1440)
   assert.equal(limits('motion', 3, 1280).scaleResolutionDownBy, 1)
-  assert.equal(limits('motion', 3, 3840).scaleResolutionDownBy, 2)
+  assert.equal(limits('motion', 3, 3840).scaleResolutionDownBy, 3)
 })
 
 function report(frame, loss, reportsReceived) {
@@ -122,7 +123,8 @@ test('sender transactions serialize mode changes, avoid redundant writes and ign
   await tune(sender, pc, 'motion', state)
   assert.equal(commits.length, 2)
   assert.equal(commits[0].degradationPreference, 'maintain-resolution')
-  assert.equal(commits[0].encodings[0].maxFramerate, 30)
+  assert.equal(commits[0].encodings[0].maxFramerate, 60)
+  assert.equal(commits[0].encodings[0].priority, 'high')
   assert.equal(commits[1].degradationPreference, 'maintain-resolution')
   assert.equal(state.applied.maxFramerate, 60)
   assert.equal(sender.track.contentHint, 'detail')
@@ -144,7 +146,7 @@ test('unsupported hints retry from fresh parameters without disrupting the strea
   }
   await tune(sender, { getStats: async () => { throw Error('Unavailable') } }, 'detail', state)
   assert.equal(calls, 2)
-  assert.deepEqual(state.applied, { maxBitrate: 12000000, maxFramerate: 30 })
+  assert.deepEqual(state.applied, { maxBitrate: 16000000, maxFramerate: 60, scaleResolutionDownBy: 1 })
 })
 
 test('Mac detail mode uses smooth VP8 at 1440p and retains accelerated alternatives for larger displays', async () => {
@@ -157,4 +159,88 @@ test('Mac detail mode uses smooth VP8 at 1440p and retains accelerated alternati
   assert.equal(await prefer(transceiver,hd,'detail',env),'video/VP8')
   assert.equal(await prefer(transceiver,hd,'motion',env),'video/H265')
   assert.equal(await prefer(transceiver,track(),'detail',env),'video/H265')
+})
+
+test('only unbuffered direct LAN sharing requests fast playout and keeps MID and congestion control', () => {
+  const Q = require('../ui/quality.js')
+  const uri = 'http://www.webrtc.org/experiments/rtp-hdrext/playout-delay'
+  const extensions = ['mid',uri,'transport-wide-cc','rtp-stream-id'].map(uri=>({direction:'sendrecv',uri}))
+  for (const [extra,expected] of [[{},true],[{lan:false},false],[{buffered:true},false],[{turn:{}},false]]) {
+    let result = extensions
+    const tx = {
+      getHeaderExtensionsToNegotiate: () => extensions,
+      setHeaderExtensionsToNegotiate: list => {result = list},
+      getNegotiatedHeaderExtensions: () => result
+    }
+    const fastPlayout = Q.configurePlayout(tx,{available:true,lan:true,...extra})
+    assert.equal(fastPlayout,expected)
+    assert.equal(Q.negotiatedPlayout({transceiver:tx,fastPlayout}),expected)
+    assert.equal(result[1].direction, expected ? 'sendrecv' : 'stopped')
+    assert.deepEqual(result.map(e => e.uri),extensions.map(e => e.uri))
+    assert.deepEqual(result.filter(e => e.uri!==uri),extensions.filter(e => e.uri!==uri))
+    result = []
+    assert.equal(Q.negotiatedPlayout({transceiver:tx,fastPlayout}),false)
+  }
+  assert.equal(Q.configurePlayout({}, {lan:true,available:true}),false)
+  assert.equal(Q.configurePlayout({}, {lan:true,available:false}),false)
+  const modern = {jitterBufferTarget:42}
+  Q.receivePlayout(modern)
+  assert.equal(modern.jitterBufferTarget,0)
+  const legacy = {playoutDelayHint:1}
+  Q.receivePlayout(legacy)
+  assert.equal(legacy.playoutDelayHint,0)
+  assert.doesNotThrow(()=>Q.receivePlayout({set jitterBufferTarget(v) {throw Error('not supported')}}))
+})
+
+test('a cold keyframe and duplicate polls cannot lower the active screen quality', () => {
+  const state = {}
+  function at(frames,time) {
+    const r = report(frames,0,time)
+    Object.assign(r.get('stream'),{timestamp:time,totalPacketSendDelay:frames*2,framesPerSecond:55})
+    return sample(r,state)
+  }
+  at(1,100)
+  assert.deepEqual(at(2,110),{})
+  const start = at(64,1600)
+  assert.equal(start.encodedFrames,63)
+  assert.equal(start.queueMs,200)
+  assert.equal(adapt(state,start,60),0)
+  assert.deepEqual(at(65,1610),{})
+  assert.equal(adapt(state,at(119,3100),60),1)
+  assert.equal(state.adjustment,'queue')
+  assert.equal(adapt(state,at(121,4600),60),1)
+  assert.equal(adapt(state,at(3,6100),60),1)
+  assert.equal(adapt(state,at(4,16100),60),1)
+})
+
+test('moving screens keep a high ceiling while preview, orientation and user caps stay independent', async () => {
+  const Q = require('../ui/quality.js')
+  const portrait = {getSettings:()=>({width:1600,height:2560,frameRate:60})}
+  assert.deepEqual(Q.initial(portrait,false),{maxFramerate:60,maxBitrate:16000000,scaleResolutionDownBy:1})
+  assert.deepEqual(Q.initial(portrait,true),{maxFramerate:2,maxBitrate:200000,scaleResolutionDownBy:2560/480})
+  for(const mode of ['interactive','motion']) {
+    for (let i=0;i<4;i++) {
+      const cap = limits(mode,i,2560,{fps:30,mbps:8})
+      assert.ok(cap.maxFramerate <= 30 && cap.maxBitrate <= 8000000)
+      const fast = limits(mode,i,2560)
+      assert.ok(fast.maxFramerate > 30)
+      assert.ok(2560/fast.scaleResolutionDownBy >= 1280)
+    }
+  }
+  const sent=[]
+  const sender={track:portrait,getParameters:()=>({encodings:[{}]}),setParameters:async p=>sent.push(p.encodings[0])}
+  const pc={getStats:async()=>new Map()}
+  const state={}
+  for(const mode of ['detail','interactive','detail','preview','preview','motion']) await tune(sender,pc,mode,state)
+  assert.deepEqual(sent.map(e=>e.maxFramerate),[60,2,60])
+  assert.deepEqual(sent.map(e=>e.priority),['high','very-low','high'])
+  assert.equal(sent[2].scaleResolutionDownBy,2560/1920)
+})
+
+test('high delivered frame rate tolerates occasional slow encodes, continuous CPU pressure does not', () => {
+  const state = {}
+  for (let i=0;i<6;i++) assert.equal(adapt(state,{sourceFps:60,encodedFps:55,encodeMs:15,encodedFrames:79},60),0)
+  for (let i=0;i<2;i++) adapt(state,{sourceFps:60,encodedFps:18,encodeMs:26,encodedFrames:27},60)
+  assert.equal(state.level,1)
+  assert.equal(state.adjustment,'encode')
 })

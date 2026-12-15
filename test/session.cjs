@@ -105,6 +105,10 @@ async function pair(host, guest, button, interrupted = false) {
   await v.waitForFunction(() => shell.video.videoWidth === 960 && shell.video.readyState >= 2 &&
     document.getElementById('viewer').dataset.feed === 'live')
   assert.equal(await h.evaluate(() => window.captures), previous + 1)
+  const quick = await h.evaluate(() => testPeer.getTransceivers()[0].getNegotiatedHeaderExtensions()
+    .some(e=>e.uri.endsWith('/playout-delay') && ['sendrecv','sendonly'].includes(e.direction)))
+  assert.equal(quick, button !== '#viewOnly' && process.env.LUMA_PUBLIC_TEST !== '1')
+  console.log('Negotiated playout request',quick ? 'low latency' : 'standard buffering')
   const box = await v.locator('#video').boundingBox()
   const x = box.x + box.width / 2, y = box.y + box.height / 2
   await v.mouse.click(x, y)
@@ -186,6 +190,9 @@ async function run() {
   if (!process.env.LUMA_GATE_TEST) {
     await pair(a, b, '#cancel')
     await pair(a, b, '#approve')
+    await b.page.click('#network')
+    await b.page.check('#buffered')
+    await b.page.click('#settings button[type=submit]')
     await pair(b, a, '#viewOnly')
     await pair(a, b, '#approve', true)
   }

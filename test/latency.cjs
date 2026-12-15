@@ -16,6 +16,7 @@ const cap = Number(process.env.LUMA_MBPS || 0)
 const fps = Number(process.env.LUMA_FPS || 0)
 assert.ok([size*9/16, size*10/16].includes(height))
 const mode = process.env.LUMA_MODE || 'detail'
+const buffered = process.env.LUMA_BUFFERED === '1'
 const count = Number(process.env.LUMA_SAMPLES || 120)
 const codec = process.env.LUMA_CODEC || 'auto'
 assert.ok([960, 1280, 1920, 2560, 3840].includes(size))
@@ -31,8 +32,9 @@ function summary(samples) {
 
 async function launch(role) {
   const args = ['--user-data-dir=' + join(profiles, role), '--disable-renderer-backgrounding']
-  const executablePath = process.env.LUMA_EXECUTABLE || require('electron')
-  if (!process.env.LUMA_EXECUTABLE) args.push(join(__dirname, '..'))
+  const binary = process.env['LUMA_'+role.toUpperCase()+'_EXECUTABLE'] || process.env.LUMA_EXECUTABLE
+  const executablePath = binary || require('electron')
+  if (!binary) args.push(join(__dirname, '..'))
   const app = await _electron.launch({ executablePath, args, env: { ...process.env, LUMA_DRY_RUN: '1' } })
   apps.push(app)
   const page = await app.firstWindow({ timeout: 20000 })
@@ -135,6 +137,11 @@ async function launch(role) {
 async function run() {
   const h = await launch('host')
   const v = await launch('viewer')
+  if (buffered) {
+    await h.click('#network')
+    await h.check('#buffered')
+    await h.click('#settings button[type=submit]')
+  }
   await h.click('#host')
   await h.waitForSelector('#ticketValue')
   await v.fill('#invite', await h.inputValue('#ticketValue'))
@@ -166,13 +173,35 @@ async function run() {
     const ctx = canvas.getContext('2d', {willReadFrequently: true})
     const track = shell.video.srcObject.getVideoTracks()[0].clone()
     const reader = new MediaStreamTrackProcessor({ track }).readable.getReader()
+    // Check the decoded marker and the actual video element independently.
+    // Sample one interior pixel only while waiting for a response.
+    const video = shell.video
+    const probe = document.createElement('canvas')
+    probe.width = probe.height = 1
+    const screen = probe.getContext('2d', {willReadFrequently:true})
+    trial.presented = []
+    trial.playback = []
+    let before = false
+    function presented(now, metadata) {
+      const when = performance.timeOrigin + performance.now()
+      trial.playback.push([when,metadata.presentedFrames,metadata.width,metadata.height])
+      if (trial.presented.length < trial.painted.length && video.videoWidth) {
+        screen.drawImage(video, 8,8,1,1,0,0,1,1)
+        const white = screen.getImageData(0,0,1,1).data[0] > 127
+        if (white !== before) trial.presented.push(when)
+        before = white
+      }
+      video.requestVideoFrameCallback(presented)
+    }
+    video.requestVideoFrameCallback(presented)
     let previous = false
     async function decode() {
       while (true) {
         const {value: frame, done} = await reader.read()
         if (done) break
         const at = performance.timeOrigin + performance.now()
-        ctx.drawImage(frame, 0, 0, frame.displayWidth / 12, frame.displayHeight / 12, 0, 0, 1, 1)
+        if (trial.frames.length >= trial.painted.length) { frame.close(); continue }
+        ctx.drawImage(frame, 8,8,1,1,0,0,1,1)
         frame.close()
         const state = ctx.getImageData(0,0,1,1).data[0] > 127
         if (state !== previous) trial.frames.push(at)
@@ -207,6 +236,7 @@ async function run() {
     const cy = rect.y + rect.height / 2
     const clock = () => performance.timeOrigin + performance.now()
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+    trial.started = clock()
     for (let i = 0; i < n; i++) {
       const pos = Math.round(cx - width * .38 + width * .76 * i / n)
       const event = new PointerEvent('pointermove', { clientX:pos, clientY:cy, pointerType:'mouse' })
@@ -220,10 +250,12 @@ async function run() {
       trial.painted.push(clock())
       video.dispatchEvent(event)
       const deadline = clock() + 2000
-      while (trial.frames.length <= i && clock() < deadline) await sleep(10)
+      while ((trial.frames.length <= i || trial.presented.length <= i) && clock() < deadline) await sleep(10)
       if (trial.frames.length !== i+1) throw Error('Missing decoded visual response at ' + i)
+      if (trial.presented.length !== i+1) throw Error('Missing presented visual response at ' + i)
       await sleep(120)
     }
+    trial.ended = clock()
     return trial
   }, count)
   const to = await readStats()
@@ -249,8 +281,21 @@ async function run() {
   const seconds = (to.time - from.time) / 1000
   if (codec !== 'auto') assert.equal(to.codec.toUpperCase(), 'VIDEO/' + codec)
   assert.ok(frames > 0 && seconds > 0)
+  const shown = vData.playback.filter(([at]) => at >= vData.started && at < vData.ended)
+  assert.ok(shown.length >= 2)
+  const duration = (vData.ended - vData.started)/1000
+  const observedFps = frames => +(frames / duration).toFixed(1)
   const output = {
-    metrics:vData.metrics,
+    seconds:+duration.toFixed(3),
+    presentedFps:observedFps(shown.at(-1)[1] - shown[0][1]+1),
+    callbacksFps:observedFps(shown.length),
+    decodedFps:+((after.decoded-before.decoded)/seconds).toFixed(1),
+    frameGapMs:summary(shown.slice(1).map(([at],i) => at - shown[i][0])),
+    minWidth:Math.min(...shown.map(frame => frame[2])),
+    maxWidth:Math.max(...shown.map(frame => frame[2])),
+    wheelToVideoMs:summary(vData.presented.map((at,i) => at-vData.painted[i])),
+    viewerVersion:await apps[1].evaluate(({app}) => app.getVersion()),
+    buffered, metrics:vData.metrics,
     hostDisplayEvents: await apps[0].evaluate(() => globalThis.rehearsalSignals),
     version: await apps[0].evaluate(({app}) => app.getVersion()), platform: process.platform,
     sourceWidth:size,sourceHeight:height,requestedMbps:cap,requestedFps:fps,mode,codec: to.codec, encoder: to.encoder, firstPictureMs,
@@ -262,6 +307,10 @@ async function run() {
     dropped: after.dropped-before.dropped, decoded: after.decoded-before.decoded,
     attempts: count, schedulerMs: summary(local), channelMs: summary(transport),
     pointerToHostMs: summary(overall), wheelToDecodeMs: summary(vData.frames.map((at,i) => at-vData.painted[i]))
+  }
+  if (process.env.LUMA_EXPECT_DELAY) {
+    const expected = process.env.LUMA_EXPECT_DELAY === 'low'
+    assert.equal(output.metrics?.at(-1)?.fastPlayout,expected,'unexpected playout extension')
   }
   console.log(JSON.stringify(output))
   await v.click('#stop')

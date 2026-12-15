@@ -91,7 +91,7 @@
     const foreground = s === session
     let returning
     if (s.online && s.ticket && s.host && ['closed','interrupted','timeout'].includes(reason)) {
-      returning = {secret:s.ticket,server:s.server,lan:s.embedded,prior:s.grant,turn:s.returnTurn,
+      returning = {secret:s.ticket,server:s.server,lan:s.embedded,buffered:s.buffered,prior:s.grant,turn:s.returnTurn,
         expiresAt:Date.now()+300000}
     }
     if (!s.host && s.online && (!reason || ['timeout','interrupted'].includes(reason))) recent.offer(s)
@@ -231,6 +231,7 @@
       const room = await Luma.room(secret)
       if (session !== s) return
       s.embedded = host && (returning ? returning.lan : !data.server)
+      s.buffered = host && (returning || data).buffered === true
       s.server = host ? Luma.endpoint(s.embedded ?
         (returning ? await api.request('return-lan',{room,prior:returning.prior}) : await api.request('lan',room)) :
         data.server) : parsed.server
@@ -361,7 +362,10 @@
       await Promise.all(s.surfaces.map(async (item,index) => {
         const transceiver = s.pc.addTransceiver(item.track, {
           direction:'sendonly', streams:[item.stream],
-          sendEncodings: index ? [{ maxFramerate:2, maxBitrate:200000, scaleResolutionDownBy:Math.max(1,item.width/480) }] : [{}]
+          sendEncodings: [Quality.initial(item.track, index > 0)]
+        })
+        item.fastPlayout = Quality.configurePlayout(transceiver, {
+          available:approval.fastPlayout, lan:s.embedded, turn:s.turn, buffered:s.buffered
         })
         item.transceiver = transceiver
         item.sender = transceiver.sender
@@ -415,7 +419,7 @@
       if (s.closed || s.host || track.kind !== 'video') return
       const item = s.multi ? s.surfaces.find(t => t.mid === transceiver.mid) : s.surfaces[0]
       if (!item || item.track) return end(s, 'verify')
-      if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 0
+      Quality.receivePlayout(receiver)
       Object.assign(item, {track, receiver, stream:new MediaStream([track])})
       track.onended = () => end(s, 'picture')
     }
@@ -566,6 +570,7 @@
       const report = await s.pc.getStats()
       if (s.closed || s.generation !== epoch || s.selected !== item || s.ordered.readyState !== 'open') return
       const values = VideoStats.tx(report,item,item.measurement ||= {})
+      values.fastPlayout = Quality.negotiatedPlayout(item)
       s.ordered.send(JSON.stringify({type:'stats',slot:item.slot,generation:epoch,values}))
     } catch { /* A stats failure must not interrupt the desktop. */ }
   }
@@ -703,7 +708,9 @@
     copy: link => api.request('copy', link),
     fullscreen: () => api.request('fullscreen'),
     mode: value => {
-      if (session?.ordered?.readyState === 'open') session.ordered.send(JSON.stringify({ type: 'mode', value }))
+      if (session?.ordered?.readyState !== 'open') return
+      session.mode = value
+      session.ordered.send(JSON.stringify({ type: 'mode', value }))
     },
     text: sendText,
     literal: enabled => { session?.controls?.release(); if (session) session.literal = enabled },

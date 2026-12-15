@@ -153,6 +153,10 @@ async function run() {
   assert.ok((await v.title()).includes('Panel A'))
   assert.ok(!(await v.textContent('#screens')).includes('Excluded'))
   assert.ok((await v.textContent('#screens')).includes('Panel C'))
+  const detailLabel = await v.getAttribute('#mode','aria-label')
+  await v.click('#mode')
+  const motionLabel = await v.getAttribute('#mode','aria-label')
+  assert.notEqual(detailLabel,motionLabel)
   await v.click('#editTask')
   await v.fill('#taskName','Inbox')
   await v.click('#editTaskForm button[type=submit]')
@@ -165,6 +169,7 @@ async function run() {
   await v.locator('.tile').nth(1).click()
   await v.keyboard.up('Shift')
   await expectDisplay(v,'Atlas',3,1)
+  assert.equal(await v.getAttribute('#mode','aria-label'),detailLabel)
   const aTrace = await a.events()
   assert.ok(aTrace.some(e => e.display===100 && e.type==='button' && e.down))
   assert.ok(aTrace.some(e => e.display===100 && e.type==='key' && !e.down))
@@ -209,11 +214,18 @@ async function run() {
   await v.keyboard.press('1')
   await expectDisplay(v,'Atlas',1,0)
   assert.ok((await v.title()).includes('Inbox'))
+  assert.equal(await v.getAttribute('#mode','aria-label'),motionLabel,'Remember the selected quality for this display')
+  const switches = []
   for (const [i,name,slot,rgb] of [[2,'Birch',1,2],[1,'Atlas',3,1],[0,'Atlas',1,0],[1,'Atlas',3,1]]) {
+    const started = performance.now()
     await v.locator('.tile').nth(i).click()
     await expectDisplay(v,name,slot,rgb)
+    switches.push(Math.round(performance.now()-started))
+    const label = name==='Atlas' && slot===1 ? motionLabel : detailLabel
+    assert.equal(await v.getAttribute('#mode','aria-label'),label)
     assert.deepEqual(await v.locator('#video').boundingBox(),geometry)
   }
+  console.log('Synthetic tile click through matching displayed color, including Playwright wait (ms)',switches)
   console.log('F6, number selection, task labels, foreground ownership and repeated switches passed')
   await a.app.evaluate(({screen}) => screen.emit('display-metrics-changed', {}, demoDisplays[1], ['workArea']))
   await delay(100)

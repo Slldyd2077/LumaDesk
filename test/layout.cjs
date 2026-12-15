@@ -86,9 +86,19 @@ async function check(browser, [width, height, locale, colorScheme]) {
   await page.click('#network')
   assert(await page.isChecked('#lan'))
   assert(await page.isHidden('#server'))
+  assert.ok(await page.isVisible('#buffered'))
+  assert.ok(!await page.isChecked('#buffered'))
+  await page.check('#buffered')
+  await page.click('#settings button[type=submit]')
+  await page.click('#host')
+  assert.equal((await call())[1].buffered,true)
+  await page.click('#network')
+  assert.ok(await page.isChecked('#buffered'))
+  await page.uncheck('#buffered')
   await inspect('local')
   await page.press('#lan', 'ArrowRight')
   assert(await page.isChecked('#public'))
+  assert(await page.isHidden('#buffered'))
   assert(await page.isHidden('#server'))
   assert.match(await page.textContent('#networkTip'), /wss:\/\/0\.peerjs\.com.*PeerJS.*IP.*ID.*TURN.*Cloudflare STUN/s)
   await inspect('public')
@@ -142,7 +152,7 @@ async function check(browser, [width, height, locale, colorScheme]) {
   await page.click('#host')
   assert.deepEqual((await call())[1], {
     server: 'wss://signal.example.org', turn: 'turns:turn.example.org:5349',
-    username: 'demo', credential: 'synthetic-test'
+    username: 'demo', credential: 'synthetic-test', buffered:false
   })
   await page.evaluate(() => shell.set('preparing'))
   await inspect('preparing')
