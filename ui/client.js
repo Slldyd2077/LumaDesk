@@ -87,6 +87,7 @@
   }
   function close(s,why) {
     if (!s || s.closed) return
+    s.recovery?.stop()
     if (s === session) detach(s)
     s.closed = true
     calls.delete(s)
@@ -156,7 +157,7 @@
     await Surfaces.request(s, null)
   }
   function local(enabled) {
-    if (!session || session.host) return
+    if (!session || session.host || session.recovering) return
     session.localOnly = enabled
     session.controls?.local(enabled)
   }
@@ -186,7 +187,7 @@
   }
   async function select(item, paused = false, notice) {
     const next = item.owner
-    if (switching || next.closed || !next.online || !item.stream) return
+    if (switching || next.closed || next.recovering || session?.recovering || !next.online || !item.stream) return
     session?.controls?.release()
     const turn = ++switchId
     switching = true
@@ -283,6 +284,7 @@
       const { secret, expiresAt } = parsed
       s.secret = secret
       s.expiresAt = expiresAt
+      s.resumeKey = Recovery.key(secret)
       s.cipher = await Luma.channel(secret, host)
       const room = await Luma.room(secret)
       if(trusted)trusted.secret=null
@@ -315,7 +317,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             if(!trusted && !s.pairOnly)ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1,
+            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true, recover:1, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1,
               ...(api.device?{devices:2,pair:s.pairOnly,trusted:trusted?.id}:{}) })
           }
           const msg = await s.cipher.unpack(event.data)
@@ -334,6 +336,7 @@
     if(s.enrolling)throw Error('Unexpected pairing operation')
     if (s.host && !s.nonce && msg.kind === 'hello') {
       s.measures=msg.measures===2
+      s.recover=msg.recover===1
       s.nonce = msg.nonce
       s.sourceStatus = msg.sourceStatus === true
       const code = await Luma.verifyCode(s.secret, s.nonce)
@@ -368,6 +371,7 @@
       if(s.pairOnly)throw Error('Pairing cannot start a session')
       if(s.trusted)devices.validate(s.trusted,msg)
       s.measures=msg.measures===2
+      s.recover=msg.recover===1
       s.control = msg.control === true
       s.sourceStatus = msg.sourceStatus === true
       s.remote = msg.platform
@@ -410,7 +414,7 @@
     s.offered = true
     sendSignal(s, { kind, trusted:s.trusted?.id, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
       platform: api.platform, control: s.control, sourceStatus: s.sourceStatus,
-      measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
+      recover:s.recover?1:0,measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
       screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver,label,device,scale}) =>
         ({ slot,primary,width,height,label,device,scale,mid:transceiver.mid })) : undefined,
       turn: s.host ? s.turn : undefined })
@@ -476,6 +480,59 @@
       } else end(s, stage)
     }
   }
+  function setupRecovery(s) {
+    if(!s.recover||!s.multi)return
+    const connected=()=>!s.closed && s.pc.connectionState==='connected' && s.ordered.readyState==='open'
+    const spec=()=>({id:s.grant,host:s.host,slot:s.selected?.slot??null,persistent:s.trusted?.id})
+    s.recovery=Recovery.create({
+      key:s.resumeKey,role:s.host?'host':'viewer',binding:s.trusted?.id||s.nonce,
+      generation:()=>s.generation,slot:()=>s.selected?.slot??null,connected,
+      send:message=>s.ordered.send(JSON.stringify(message)),
+      fail:()=>end(s,'interrupted'),
+      freeze:async()=>{
+        if(s.transition || s.routing || (session===s && switching))throw Error('Selection changed')
+        s.recovering=true
+        s.pendingText?.finish('unconfirmed')
+        s.pendingSelection?.(false)
+        s.files?.queue?.pauseAll()
+        // Old SCTP file data is not replayed into a resumed input route.
+        // File recovery requires a freshly authorized transfer.
+        s.files?.pipe?.close()
+        if(s.host){
+          api.post('release',s.grant)
+          if(!await api.request('freeze-route',{id:s.grant,next:s.generation+1}))throw Error('Expired')
+        }else if(session===s){
+          s.controls?.local(true)
+          s.controls?.sourceState(false)
+          s.localOnly=true
+          ui.feed('waiting')
+          ui.notice(translate('Connection interrupted. Input paused while verifying the session.','连接中断。输入已暂停，正在重新核对会话。'))
+          viewport.hide()
+        }
+      },
+      allow:()=>api.request('confirm-route',spec()),
+      ready:async r=>{
+        if(!connected() || s.generation!==r.generation || (s.selected?.slot??null)!==r.slot)throw Error('Target changed')
+        if(s.host && !await api.request('resume-route',spec()))throw Error('Expired')
+        if(s.closed)return
+        s.last=performance.now()
+        s.generation++
+        s.seq=s.fence=0
+        s.gate=Luma.gate()
+        s.probes?.clear()
+        s.recovering=false
+        if(s.host){
+          s.selected=null
+          return
+        }
+        if(s===session && s.selected){
+          const item=s.selected
+          detach(s);s.selected=null;s.senderLive=true
+          await select(item,true,translate('Connection restored. Check the picture and select Resume.','连接已恢复。核对画面后点击继续。'))
+        }
+      }
+    })
+  }
   function peer(s) {
     deadline(s, 25000, 'timeout')
     const iceServers = []
@@ -504,7 +561,10 @@
       }
     }
     pc.onconnectionstatechange = () => {
-      if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) end(s, 'interrupted')
+      if(s.closed)return
+      if(pc.connectionState==='disconnected' && s.online && s.recovery)return s.recovery.start()
+      if(pc.connectionState==='connected' && s.recovery?.pending)return s.recovery.notify()
+      if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) end(s,'interrupted')
     }
     pc.ontrack = ({ track, receiver, transceiver }) => {
       if (s.closed || s.host || track.kind !== 'video') return
@@ -523,6 +583,7 @@
     ordered.onopen = () => {
       if (s !== session) return
       s.online = true
+      setupRecovery(s)
       s.secret = null
       s.turn = null
       s.last = performance.now()
@@ -543,6 +604,11 @@
         select(s.surfaces.find(i=>i.slot===s.trusted?.lastScreen) || s.surfaces.find(i=>i.primary) || s.surfaces[0], !!s.localOnly)
       }
       s.clock = setInterval(() => {
+        if(s.recovering){if(s.host)api.post('heartbeat');return}
+        if(s.recovery && performance.now()-s.last>5000){
+          s.recovery.start()
+          return
+        }
         if (performance.now() - s.last > 10000) return end(s, 'timeout')
         if (ordered.readyState !== 'open') return end(s, 'closed')
         if (s.host && s.sourceStatus) {
@@ -565,6 +631,7 @@
   function receive(s, data, lossy) {
     if (s.closed || !s.online) return
     if (data === 'online' && !lossy) { s.ws.close(); if (s.host) api.post('paired'); return }
+    if (s.recovering && data!=='bye' && (lossy || typeof data!=='string' || data[0]!=='{'))return
     if (s.sourceStatus && !s.host && !lossy && (data === 'video-live' || data === 'video-paused')) {
       s.last = performance.now()
       s.senderLive = data === 'video-live'
@@ -576,6 +643,8 @@
     if (typeof data !== 'string' || data.length > 32768) return end(s, 'verify')
     try {
       const event = JSON.parse(data)
+      if(!lossy && event.type==='recover' && s.recovery)return s.recovery.receive(event)
+      if(s.recovering)return
       if (!s.host) {
         if (!lossy && s.multi && event.type === 'return-ticket' && !s.trusted && !s.ticket &&
             typeof event.key === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(event.key)) {
@@ -654,7 +723,7 @@
         }
         return
       }
-      if (s.control && s.gate(event, lossy) && Surfaces.describesSelection(s,event)) {
+      if (s.control && Surfaces.describesSelection(s,event) && s.gate(event,lossy)) {
         if (Surfaces.live(s.selected) || event.type === 'release') {
           if ((event.probe === true || event.type === 'text') && s.diagnostics) {
             s.probes ||= new Map()
@@ -723,7 +792,7 @@
     record.decoded=receiver.decodedTotal
   }
   function transmit(s, input, lossy = false, created) {
-    if (s !== session || !s.online || s.host || !s.control) return false
+    if (s !== session || !s.online || s.host || !s.control || s.recovering) return false
     const channel = lossy ? s.moves : s.ordered
     if (lossy && (channel.readyState !== 'open' || channel.bufferedAmount > 1024)) return false
     if (channel.readyState !== 'open' || channel.bufferedAmount > 32768) {

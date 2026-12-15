@@ -107,7 +107,7 @@ const Luma = (() => {
       return true
     }
   }
-  return { endpoint, validTurn, invite, parse, room, verifyCode, binding, channel, point, gate, random: n => encode(bytes(n)) }
+  return { endpoint, validTurn, invite, parse, room, verifyCode, binding, channel, point, gate, encode, decode, random: n => encode(bytes(n)) }
 })()
 if (typeof module !== 'undefined') module.exports = Luma
 else window.Luma = Luma

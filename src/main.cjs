@@ -190,8 +190,8 @@ async function chooseFolder(request) {
     return {name:root.name,token:root.token,path:response.filePaths[0]}
   } catch { return {error:'access'} }
 }
-function currentGrant(s) {
-  if(!s || s!==active)return false
+function currentGrant(s,allowFrozen=false) {
+  if(!s || s!==active || (s.frozen && !allowFrozen))return false
   if(!s.persistent)return true
   try{
     const owner=devices.directory.session(s.persistent.id)
@@ -272,7 +272,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
     }) })
     s.watchdog = setInterval(() => {
       const now = Date.now()
-      if (s.persistent && (!currentGrant(s) || devices.locked || devices.sleep || devices.io.locked() ||
+      if (s.persistent && (!currentGrant(s,true) || devices.locked || devices.sleep || devices.io.locked() ||
           !devices.io.permitted(control) || !unchanged(s.grants,displays))) {
         stop()
         return
@@ -434,6 +434,34 @@ function boot() {
         return identify(offeredDisplays)
       }
       case 'approve': return approve(data)
+      case 'freeze-route':{
+        const s=active
+        if(!currentGrant(s)||s.id!==data.id||!Number.isSafeInteger(data.next))return false
+        s.frozen=true
+        s.route.release()
+        await s.route.select(null,data.next)
+        return active===s
+      }
+      case 'confirm-route':{
+        if(devices.locked || devices.sleep || devices.io.locked() || !data)return false
+        if(data.persistent){
+          const call=devices.directory.session(data.persistent)
+          if(!call.active || call.host!==data.host || call.row.paused || call.row.revoked)return false
+        }
+        if(!data.host)return viewing
+        const s=active
+        if(!s || !s.frozen || s.id!==data.id || s.persistent?.id!==data.persistent ||
+          !unchanged(s.grants,displays) || !devices.io.permitted(s.control) ||
+          data.slot!==null && !s.grants.some(g=>g.slot===data.slot))return false
+        return true
+      }
+      case 'resume-route':{
+        const s=active
+        if(!s || !s.frozen || s.id!==data.id || !unchanged(s.grants,displays) ||
+          devices.locked || devices.sleep || devices.io.locked() || !devices.io.permitted(s.control))return false
+        s.frozen=false
+        return currentGrant(s)
+      }
       case 'select': {
         const s = active
         if (!currentGrant(s) || s.id !== data.id || (!rehearsal && s.capture.length) ||

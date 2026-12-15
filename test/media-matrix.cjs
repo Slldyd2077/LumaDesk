@@ -49,7 +49,11 @@ for(const [index,spec] of trials.entries()){
   }else{
     const message=processResult.stderr||''
     const match=message.match(/Missing (?:decoded|presented) visual response at \d+/)
-    measurement={failed:true,code:match?.[0]||(/No first picture/.test(message)?'no-picture':processResult.signal?'timeout':'failed')}
+    const condition=[['No first picture','no-picture'],['pointer geometry','pointer-geometry'],
+      ['Timeout','timeout'],['unexpected playout','playout'],['invalid timing','invalid-timing'],['AssertionError','assertion'],
+      ['Error: ','runtime']].find(([needle])=>message.includes(needle))
+    measurement={failed:true,code:match?.[0]||condition?.[1]||(processResult.signal?'timeout':'failed'),
+      step:message.match(/latency\.cjs:(\d+):\d+/)?.[1]||null}
   }
   results.push({index,...spec,measurement})
   fs.writeFileSync(join(out,group+'.json'),JSON.stringify(results,null,2)+'\n')

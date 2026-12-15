@@ -75,6 +75,10 @@ function lab(){
     await p.emulateMedia({colorScheme:options.dark?'dark':'light'})
     await p.evaluate(id=>{
       window.captureCount=0
+      const Native=window.RTCPeerConnection
+      window.RTCPeerConnection=class extends Native{
+        constructor(...args){super(...args);window.peerForTest=this}
+      }
       navigator.mediaDevices.getDisplayMedia=async()=>{
         const slot=++window.captureCount
         const canvas=document.createElement('canvas')

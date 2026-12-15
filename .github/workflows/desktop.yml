@@ -114,7 +114,7 @@ jobs:
           - os: windows-2025
             side: win
             peer: mac
-          - os: macos-15
+          - os: macos-26
             side: mac
             peer: win
     steps:
@@ -204,6 +204,8 @@ jobs:
           LUMA_TEST_OS_VAULT: '1'
       - run: node test/device-actions.cjs
         if: success() || failure()
+      - run: node test/viewport.cjs
+      - run: node test/recovery.cjs
       - run: npm run test:multi
       - run: npm run test:agent-files
       - run: node test/compat.cjs

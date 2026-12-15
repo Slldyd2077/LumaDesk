@@ -39,7 +39,7 @@ function summary(samples) {
 
 async function launch(role) {
   const args = ['--user-data-dir=' + join(profiles, role), '--disable-renderer-backgrounding']
-  const ciWindow = process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true' &&
+  const ciWindow = process.env.GITHUB_ACTIONS === 'true' &&
     process.env.RUNNER_ENVIRONMENT === 'github-hosted' && role === 'viewer'
   if (ciWindow) args.push('--disable-background-timer-throttling','--disable-backgrounding-occluded-windows')
   const binary = process.env['LUMA_'+role.toUpperCase()+'_EXECUTABLE'] || process.env.LUMA_EXECUTABLE
@@ -50,7 +50,7 @@ async function launch(role) {
   const page = await app.firstWindow({ timeout: 20000 })
   await page.waitForFunction(() => window.shell && window.desk)
   assert.ok(await app.evaluate(() => Array.isArray(globalThis.lumaTraces)), 'dry run required')
-  // A hidden Windows runner can invoke video callbacks only once a second.
+  // A hidden capture test on a hosted runner may throttle callbacks.
   // Show only the synthetic viewer on the disposable hosted VM, never locally.
   if (ciWindow) await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].showInactive())
   await app.evaluate(({screen, powerMonitor}) => {
