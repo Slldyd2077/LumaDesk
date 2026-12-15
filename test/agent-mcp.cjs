@@ -7,7 +7,20 @@ const {createInterface}=require('node:readline')
 const {randomBytes}=require('node:crypto')
 const {setTimeout:wait}=require('node:timers/promises')
 cp.spawn=function(command,args,options){
-  if(command===require('electron')&&args.includes('--mcp-stdio')){
+  // On Windows Playwright normally adds cmd.exe as an intermediate
+  // parent. Run this specific, fully quoted fixture as a direct child, just
+  // as an MCP client would, so its process identity remains unambiguous.
+  const electron=require('electron')
+  if(process.platform==='win32' && options?.shell && command.startsWith('"'+electron+'" ') &&
+     command.includes('"--mcp-stdio"') && options.env?.LUMA_DRY_RUN==='1'){
+    const fields=[...command.matchAll(/"([^"]*)"/g)]
+    assert.equal(fields.map(m=>m[0]).join(' '),command)
+    assert.equal(fields[0][1],electron)
+    command=electron
+    args=fields.slice(1).map(m=>m[1])
+    options={...options,shell:false}
+  }
+  if(command===electron&&args.includes('--mcp-stdio')){
     assert.ok(options.env.LUMA_DRY_RUN==='1'&&options.env.LUMA_TEST_ROOT)
     options.stdio[0]='pipe'
   }
@@ -59,6 +72,18 @@ async function run(){
     const status=()=>p.evaluate(async()=>(await desk.mcp('status')).value)
     assert.equal((await status()).available,false)
     assert.equal((await h.page.evaluate(()=>desk.mcp('status'))).value.available,false)
+    assert.ok(v.app.process().stdin,'No standard input for the isolated Electron child')
+    const io=await v.app.evaluate(({app})=>{
+      const kind=s=>{
+        try{
+          const stat=process.getBuiltinModule('node:fs').fstatSync(s.fd)
+          return [stat.isSocket(),stat.isFIFO(),stat.isFile(),s.isTTY===true]
+        }catch(e){return [e.code||e.name]}
+      }
+      return [process.ppid,app.commandLine.hasSwitch('mcp-stdio'),kind(process.stdin),kind(process.stdout)]
+    })
+    assert.equal(io[0],process.pid)
+    console.log('Direct child, MCP switch and standard streams',io.slice(1))
     const {send,call,faults,finish}=pipe(v.app.process())
     assert.equal((await send('tools/list')).error.code,-32002)
     const init=await send('initialize',{protocolVersion:'2025-11-25',capabilities:{},
