@@ -85,7 +85,7 @@ const Surfaces = (() => {
       if (!s.closed && s.multi) s.ordered.send(JSON.stringify({ type:'selected', slot, generation }))
     } finally { s.routing = false }
   }
-  function request(s, item) {
+  function request(s,item,allowed) {
     if (!s.multi) return Promise.resolve()
     if (s.transition || !s.online || s.closed) return Promise.reject(Error('Not ready'))
     const slot = item?.slot ?? null
@@ -100,8 +100,19 @@ const Surfaces = (() => {
         else reject(Error('No display acknowledgement'))
       }
       s.transition = { generation, slot, finish }
-      try { s.ordered.send(JSON.stringify({type:'select', slot, generation, mode:s.mode})) }
-      catch { finish(false) }
+      try {
+        const wire=JSON.stringify({type:'select',slot,generation,mode:s.mode})
+        // The renderer may have been blocked since the main-process check.
+        // No wire packet means no generation was spent on the host.
+        if(allowed && !allowed()){
+          clearTimeout(timer)
+          s.transition=null
+          s.generation--
+          resolve(false)
+          return
+        }
+        s.ordered.send(wire)
+      }catch { finish(false) }
     })
   }
   function ack(s, msg) {

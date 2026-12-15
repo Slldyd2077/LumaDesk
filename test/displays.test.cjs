@@ -135,3 +135,17 @@ test('scaled 16:10 and portrait frames retain the same mouse coordinates as nati
     }
   }
 })
+
+test('a display permission that expires during synchronous UI work sends nothing and leaves the generation reusable',async()=>{
+  const packets=[]
+  const s={multi:true,online:true,generation:7,mode:'detail',ordered:{send:value=>packets.push(JSON.parse(value))}}
+  assert.equal(await surfaces.request(s,{slot:2},()=>false),false)
+  assert.equal(s.transition,null)
+  assert.equal(s.generation,7)
+  assert.deepEqual(packets,[])
+  const resuming=surfaces.request(s,{slot:1},()=>true)
+  assert.deepEqual(packets.map(({slot,generation})=>[slot,generation]),[[1,8]])
+  surfaces.ack(s,packets[0])
+  await resuming
+  assert.equal(s.transition,null)
+})

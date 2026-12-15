@@ -158,8 +158,9 @@ function agentControl({ui,api,current,select,refresh,switching,files,focus}){
     if(!statusOnly && (!info.canSend||document.querySelector('dialog[open]')||
        $('keys').matches(':popover-open')))return {error:'frame'}
     const epoch=s.controllerEpoch
-    const valid=()=>target(s,a) && (!data.guarded||data.live?.()) && Date.now()<data.deadline && epoch===s.controllerEpoch &&
-      (statusOnly||s.exclusive==='tools' && s.toolClient===client && frame(s).canSend)
+    const valid=()=>target(s,a) && epoch===s.controllerEpoch &&
+      (statusOnly||s.exclusive==='tools' && s.toolClient===client && frame(s).canSend) &&
+      Date.now()<data.deadline && (!data.guarded||data.live?.())
     if(!valid())return {error:'stale'}
     if(['get_foreground_application','get_focused_control','send_text','send_shortcut'].includes(name))
       return focus(s,data,valid)

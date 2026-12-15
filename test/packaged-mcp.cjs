@@ -46,6 +46,7 @@ async function run(){
         timer=setTimeout(()=>reject(Error('No packaged reply: '+method)),30000)
       })])
       assert.ok(!line.done,'Unexpected close during '+method)
+      assert.ok(line.value.length>0,'Unexpected blank line on the protocol stream')
       const message=JSON.parse(line.value)
       assert.equal(message.jsonrpc,'2.0')
       assert.equal(message.id,id)

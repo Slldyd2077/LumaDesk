@@ -268,25 +268,27 @@
       // Releasing a screen and attaching its replacement are two distinct
       // sends. An approval for the first one cannot cover time spent waiting
       // for its ACK. Leave the route empty until an explicit local choice.
+      const allowed=request?()=>prev===next && session===next && !next.closed && turn===switchId &&
+        !next.recovering && !pausedByOwner() && pauseEpoch===pauseAtStart &&
+        next.authorizedClient===request.client && !document.querySelector('dialog[open]') && request.live():null
+      function holdRoute(){
+        switching=false
+        if(next.selected)detach(next)
+        next.selected=null
+        operator.suspend(next)
+        if(next.authorizedClient)api.post('mcp-takeover',next.trusted.id)
+        next.authorizedClient=null
+        next.localOnly=true
+        next.toolsSuspended=true
+        next.reselect=true
+        render()
+        ui.feed('local')
+        ui.notice(translate('Display change stopped. Resume the prior display or select another.','切屏已停止。可继续查看原屏或重新选屏。'))
+      }
       if(request){
-        const allowed=()=>request.live() && prev===next && session===next && !next.closed &&
-          !next.recovering && !pausedByOwner() && pauseEpoch===pauseAtStart &&
-          next.authorizedClient===request.client && !document.querySelector('dialog[open]')
         const ok=allowed() && await request.claim('attach')
         if(turn!==switchId || next.closed)return
-        if(!ok || !allowed()){
-          switching=false
-          operator.suspend(next)
-          if(next.authorizedClient)api.post('mcp-takeover',next.trusted.id)
-          next.authorizedClient=null
-          next.localOnly=true
-          next.toolsSuspended=true
-          next.reselect=true
-          render()
-          ui.feed('local')
-          ui.notice(translate('Display change stopped. Resume the prior display or select another.','切屏已停止。可继续查看原屏或重新选屏。'))
-          return
-        }
+        if(!ok || !allowed())return holdRoute()
       }
       session = next
       next.reselect=false
@@ -311,8 +313,9 @@
       windows.show(s)
       files.select(s)
       renderTime(s)
-      await Surfaces.request(s, item)
+      const sent=await Surfaces.request(s,item,allowed)
       if (turn !== switchId || s.closed) return
+      if(request && sent===false)return holdRoute()
       if(request && !request.live()){
         operator.suspend(s)
         s.localOnly=true

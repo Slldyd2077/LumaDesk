@@ -136,7 +136,7 @@ if(process.argv.includes('--mcp-stdio') && fs.existsSync(join(root,'agent/local.
   const channel=mod.channel
   mod.channel=app=>channel(app,join(__dirname,"..","dist","mcp-test.exe"))
   const original=mod.connector
-  mod.connector=io=>original({...io,foreground:()=>true,visible:()=>true,now:()=>performance.now()+(stats.mcpAdvance||0)})
+  mod.connector=io=>original({...io,foreground:()=>true,visible:()=>true,now:()=>stats.mcpNow??(performance.now()+(stats.mcpAdvance||0))})
 }
 const {DesktopDevices}=require(join(root,'devices/runtime.cjs'))
 require(join(root,'devices/runtime.cjs')).DesktopDevices=class IsolatedDesktop extends DesktopDevices{

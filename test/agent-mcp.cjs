@@ -194,7 +194,8 @@ async function run(){
     assert.equal((await inspect()).error,'NOT_ALLOWED')
     await p.click('#stop')
     await v.home();await h.home();await v.waitOnline()
-    for(const stop of ['cancel','expire']){
+    for(const stop of ['cancel','render','expire']){
+      await v.app.evaluate((_e,stop)=>{labState.mcpNow=stop==='render'?1000:null},stop)
       await p.click('#devicePreferences')
       await p.click('#mcpTab')
       await p.selectOption('#mcpDevice',deviceId)
@@ -209,12 +210,23 @@ async function run(){
       await p.waitForSelector('#viewer[data-input-owner=tools][data-feed=live]')
       const active=await call('get_session_status',current)
       const other=active.display===1?2:1
-      await p.evaluate(()=>{
+      await p.evaluate(stop=>{
         const original=Surfaces.request
         window.routePackets=[]
+        window.lateRender=false
         window.finishPark=null
         Surfaces.request=async(s,item)=>{
-          Surfaces.request=original
+          Surfaces.request=(next,display,allowed)=>{
+            Surfaces.request=original
+            if(stop==='render'){
+              // Deliberately block this isolated synthetic renderer between
+              // receiving attach confirmation and sending the next packet.
+              const start=performance.now()
+              while(performance.now()-start<360){}
+              window.lateRender=true
+            }
+            return original(next,display,allowed)
+          }
           const send=s.ordered.send.bind(s.ordered)
           s.ordered.send=raw=>{
             if(typeof raw==='string' && raw.includes('"select"')){
@@ -226,14 +238,16 @@ async function run(){
           await original(s,item)
           if(item===null)await new Promise(done=>{window.finishPark=done})
         }
-      })
+      },stop)
       const changed={...current,display:other}
       const cancelSwitch=stop==='cancel'?cancelable('select_display',changed):null
-      const expired=stop==='expire'?call('select_display',changed):null
+      const expired=stop!=='cancel'?call('select_display',changed):null
       await p.waitForFunction(()=>!!window.finishPark)
       if(cancelSwitch){
         cancelSwitch()
         await until(()=>v.app.evaluate(()=>[...labDirectory.agentRequests.values()].some(r=>r.task.signal.aborted)))
+      }else if(stop==='render'){
+        await v.app.evaluate(()=>{labState.mcpNow=900800})
       }else{
         await v.app.evaluate(()=>{labState.mcpAdvance=16*60*1000})
       }
@@ -243,7 +257,8 @@ async function run(){
       await wait(150)
       assert.deepEqual(await p.evaluate(()=>window.routePackets),[null],stop)
       assert.equal((await h.meta()).actions,1)
-      if(stop==='cancel'){
+      if(stop==='render')assert.ok(await p.evaluate(()=>window.lateRender))
+      if(stop!=='expire'){
         await p.waitForSelector('#viewer[data-feed=local] #resume')
         await p.click('#resume')
         await v.live()

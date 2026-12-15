@@ -8,9 +8,11 @@ function focusBridge(s,{api,current,operator}){
   const held=new Map()
   const eligible=()=>!s.closed&&s.online&&!s.recovering&&!s.routing&&s.selected&&
     s.ordered?.readyState==='open'&&s.ordered.bufferedAmount<16384
-  const send=message=>{
+  const send=(message,valid)=>{
     if(!eligible())throw Error('expired')
-    s.ordered.send(JSON.stringify({...message,slot:s.selected.slot,generation:s.generation}))
+    const wire=JSON.stringify({...message,slot:s.selected.slot,generation:s.generation})
+    if(valid&&!valid())throw Error('expired')
+    s.ordered.send(wire)
   }
   let request,pending=false,blockedUntil=0,nextFocus
   function reset(){
@@ -35,7 +37,7 @@ function focusBridge(s,{api,current,operator}){
         resolve({...result,received:!!job.received,receiptMs:job.received?Math.round(job.received-job.started):null})
       }
       s.pendingOperation=job
-      try{send({type:'focus-query',id,command})}catch{finish({error:'expired'})}
+      try{send({type:'focus-query',id,command},valid)}catch{finish({error:'expired'})}
     })
   }
   async function receive(event){

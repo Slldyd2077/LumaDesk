@@ -77,7 +77,17 @@ internal static class McpBridge {
                 var start=new ProcessStartInfo(app,"--mcp-stdio --mcp-local="+route);
                 start.UseShellExecute=false;
                 start.WorkingDirectory=dir;
-                return Process.Start(start);
+                // Chromium can write a startup newline to its inherited stdout
+                // on Windows. Keep both GUI streams separate from JSON-RPC.
+                start.RedirectStandardInput=true;
+                start.RedirectStandardOutput=true;
+                start.RedirectStandardError=true;
+                var child=Process.Start(start);
+                if(child==null)return null;
+                child.StandardInput.Close();
+                child.BeginOutputReadLine();
+                child.BeginErrorReadLine();
+                return child;
             });
         }catch{return 1;}
     }

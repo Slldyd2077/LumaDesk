@@ -663,6 +663,7 @@ function createFileDesk(ui, api, actions) {
       const item=f.toolItems?.get(args.fileId),push=name==='send_file'
       if(!guarded(item)||item.local!==push||performance.now()>=item.until)return {error:'changed'}
       if(queue.pending(push,item.item,null))return {error:'duplicate'}
+      if(!valid())return {error:'canceled'}
       if(!queue.enqueue(push,item.item,null,push?f.root:f.localName))return {error:'limit'}
       f.toolItems.delete(args.fileId)
       const job=queue.jobs.at(-1)
@@ -676,6 +677,7 @@ function createFileDesk(ui, api, actions) {
     if(!job)return {error:'missing'}
     if(name==='get_transfer_status')return status(job)
     if(Files.terminal(job)||job.state==='verifying')return {error:'changed'}
+    if(!valid())return {error:'canceled'}
     if(name==='pause_transfer')queue.pause(job)
     else if(name==='resume_transfer'){
       if(job.state!=='paused')return {error:'changed'}
