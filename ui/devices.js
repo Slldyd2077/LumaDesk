@@ -1,0 +1,607 @@
+'use strict'
+
+function createDeviceUI(ui,api,actions) {
+  const $=id=>document.getElementById(id)
+  const {element:make,update,icon,describe}=LumaUI
+  const t=key=>DeviceView.text(key,ui.lang)
+  const error=key=>DeviceView.text(key,ui.lang,true)
+  const tr=(en,zh)=>ui.lang==='zh'?zh:en
+  const model=new Map(),nodes=new Map(),quick=new Map()
+  let profile={prefs:{list:false,sort:'custom',background:false}},temporary=false,selected,context
+  let state='home',lang='',order=[]
+  const sys=row=>row.platform==='darwin'?'macOS':'Windows'
+  const identity=r=>r.name+' · '+r.fingerprint.slice(0,9)
+  const status=r=>t(({network:'localDown',display:'changed'})[r.status]||r.status)
+  const time=n=>n?new Date(n).toLocaleString(ui.lang==='zh'?'zh-CN':'en-US',{
+    year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):t('never')
+  const route=v=>v==='lan'||!v||v.startsWith('ws:')?t('lan'):v+' · '+t('public')
+  const service=s=>s.startsWith('ws:')?'lan':s
+  const scope=rights=>rights ? [rights.control?t('access'):t('view'),rights.agent?t('independent'):'',
+    rights.find?(rights.transfer?t('sendFiles'):t('searchFiles'))+' · '+rights.folder:''].filter(Boolean).join(' · '):t('none')
+  const fail=e=>e?.message||'unavailable'
+  const call=async(op,params)=>{
+    const reply=await api.device(op,params)
+    if(!reply||reply.error)throw Error(reply?.error||'unavailable')
+    return reply.value
+  }
+  const message=(e,where)=>where?update($(where),error(fail(e))):ui.notice(error(fail(e)))
+  function act(id,callback,where) {
+    $(id).onclick=async ev=>{
+      const button=ev.currentTarget
+      if(button.hasAttribute('aria-busy'))return
+      button.setAttribute('aria-busy','true')
+      try{await callback(ev)}catch(e){message(e,where)}
+      finally{button.removeAttribute('aria-busy')}
+    }
+  }
+  function names(){
+    document.querySelectorAll('[data-d]').forEach(node=>update(node,t(node.dataset.d)))
+    describe($('newDevice'),t(model.size?'pair':'add'))
+    update($('newDevice').querySelector('span'),t(model.size?'pair':'add'))
+    describe($('toLibrary'),t('mine'))
+    describe($('devicePreferences'),t('settings'))
+    describe($('orderDevices'),t('sort'))
+    describe($('filterDevices'),t('search'))
+    $('filterDevices').placeholder=t('search')
+    $('orderDevices').value=profile.prefs.sort
+    const list=profile.prefs.list
+    $('deviceHome').classList.toggle('compact',list)
+    describe($('listDevices'),t(list?'grid':'list'))
+    $('listDevices').setAttribute('aria-pressed',String(list))
+    if($('listDevices').dataset.mode!==String(list)){
+      $('listDevices').dataset.mode=String(list)
+      $('listDevices').replaceChildren(icon(list?'grid':'list'))
+    }
+    if(context){
+      update($('pairStage'),t(context.review?'compare':'setup'))
+      update($('pairService'),route(context.server))
+      if(context.review)renderReview(context.review)
+    }
+  }
+  function showHome(){
+    $('deviceHome').hidden=state!=='home' || !model.size || temporary
+    $('home').hidden=state!=='home' || !$('deviceHome').hidden
+    $('toLibrary').hidden=state!=='home'||!model.size||!temporary
+    $('newDevice').hidden=state!=='home'||!$('toLibrary').hidden
+    $('devicePreferences').hidden=state!=='home'
+    $('pairPage').hidden=state!=='enrolling'
+    $('top').classList.toggle('hasDevices',!!model.size)
+    $('deviceSwitcher').hidden=!model.size
+  }
+  function scene(next){
+    const before=state
+    state=next
+    api.post('scene',{state,lang:ui.lang})
+    if(next==='home' && before!=='home')temporary=false
+    if(next!=='home')for(const id of ['deviceInfo','pairStart','preferences'])if($(id).open)$(id).close()
+    showHome()
+    if(lang!==ui.lang){
+      lang=ui.lang;names()
+      for(const r of model.values())paint(r)
+      filter()
+    }
+    if(next==='home' && model.size && before!=='home')$('filterDevices').focus({preventScroll:true})
+  }
+  function renderStatus(){
+    const rows=[...model.values()]
+    const count=rows.filter(r=>r.online && !r.revoked).length
+    update($('onlineCount'),count+' / '+rows.length+' '+t('on'))
+    const issue=profile.err||rows.find(r=>['network','service'].includes(r.status))?.status
+    update($('libraryState'),issue?error(issue):'')
+  }
+  function filter(){
+    const query=$('filterDevices').value.trim().toLowerCase()
+    let pinned=0,normal=0
+    for(const r of model.values()){
+      const node=nodes.get(r.id)
+      if(!node)continue
+      const show=[r.name,r.original,sys(r),r.fingerprint].join(' ').toLowerCase().includes(query)
+      node.el.hidden=!show
+      if(show)r.pinned?pinned++:normal++
+    }
+    $('favorites').hidden=!pinned
+    $('collection').hidden=!normal
+    $('collection').querySelector('h3').hidden=!pinned
+    $('deviceEmpty').hidden=!!(pinned+normal)
+  }
+  function reorder(){
+    const selected=profile.prefs.sort
+    const keys=[...model.values()].sort((a,b)=>{
+      const pin=Number(b.pinned)-Number(a.pinned)
+      const choice=selected==='name'?a.name.localeCompare(b.name):selected==='recent'?b.lastConnected-a.lastConnected:
+        selected==='online'?Number(b.online)-Number(a.online):0
+      return pin||choice||a.order-b.order||a.id.localeCompare(b.id)
+    })
+    order=keys.map(r=>r.id)
+    for(const r of keys){
+      const list=$(r.pinned?'favoriteDevices':'savedDevices')
+      list.append(nodes.get(r.id).el)
+      $('activeDevices').append(quick.get(r.id).el)
+    }
+    filter()
+  }
+  function makeCard(r,compact){
+    const el=make('li',undefined,'deviceRow')
+    const main=make('button',undefined,'deviceBody')
+    const art=make('span',undefined,'deviceIcon')
+    const title=make('b'),name=make('span',undefined,'deviceName')
+    const meta=make('span',undefined,'deviceMeta'),detail=make('span',undefined,'deviceDetail')
+    const tag=make('span',undefined,'deviceState')
+    const line=make('span',undefined,'deviceText')
+    const age=make('span',undefined,'deviceTime')
+    name.append(title)
+    line.append(name,meta,detail)
+    main.append(art,line)
+    const more=make('button',undefined,'quiet iconButton deviceMore')
+    more.append(icon('more'))
+    const button=make('button',undefined,'primary deviceConnect')
+    const connect=()=>open(r.id).catch(e=>message(e,compact?'switchMessage':'libraryState'))
+    const manage=()=>inspect(r.id)
+    main.onclick=()=>compact||model.get(r.id)?.canConnect||model.get(r.id)?.session ? connect():manage()
+    more.onclick=manage
+    button.onclick=connect
+    el.dataset.device=r.id
+    el.append(main,tag,age,button)
+    if(!compact)el.append(more)
+    return {el,main,art,title,meta,detail,tag,age,button,more,compact}
+  }
+  function paint(r){
+    for(const [map,compact] of [[nodes,false],[quick,true]]){
+      if(!map.has(r.id))map.set(r.id,makeCard(r,compact))
+      const row=map.get(r.id)
+      const {el,main,art,title,meta,detail,tag,age,button,more}=row
+      if(art.dataset.type!==r.type){
+        art.dataset.type=r.type
+        art.replaceChildren(DeviceView.artwork(r.type))
+      }
+      el.dataset.status=r.status
+      el.dataset.online=String(r.online && !r.revoked)
+      const unique=identity(r)
+      const allowed=r.revoked?t('none'):r.remote?scope(r.remote):t('incoming')
+      const count=r.remote?.screens.length||0
+      const displays=ui.lang==='zh'?count+' 块屏幕':count+(count===1?' display':' displays')
+      update(title,r.name)
+      update(tag,status(r))
+      update(meta,[sys(r),displays,r.fingerprint.slice(0,9)].join(' · '))
+      update(detail,r.error?error(r.error):allowed)
+      detail.title=detail.textContent
+      detail.classList.toggle('invalid',!!r.error)
+      update(age,r.online?t('lastSession')+' · '+time(r.lastConnected):t('lastSeen')+' · '+time(r.lastOnline))
+      age.title=age.textContent
+      const existing=!!r.session&&!r.hosting
+      button.disabled=!(existing||r.canConnect)
+      if(compact)main.disabled=button.disabled
+      const name=t(existing?'switch':r.error&&r.canConnect?'retry':'connect')
+      update(button,name)
+      button.setAttribute('aria-busy',String(r.status==='connecting'))
+      describe(main,unique+' · '+status(r)+' · '+allowed,[unique,meta.textContent,allowed].join('\n'))
+      describe(button,name+' · '+unique)
+      describe(more,t('more')+' · '+unique)
+      el.setAttribute('aria-label',unique+' · '+status(r))
+    }
+  }
+  function patch(id,row){
+    const old=model.get(id)
+    if(!row){
+      for(const map of [nodes,quick]){map.get(id)?.el.remove();map.delete(id)}
+      model.delete(id)
+      if(selected===id)$('deviceInfo').close()
+    }else{
+      model.set(id,row)
+      paint(row)
+      if(selected===id && $('deviceInfo').open)inspectStatus(row)
+    }
+    // A status transition does not change DOM order, input values, selection
+    // or scroll. Sort only when the user explicitly changes the list.
+    if(!old||!row||old.pinned!==row.pinned||old.order!==row.order) {
+      reorder();names();showHome()
+    }else if(old.name!==row.name)filter()
+    renderStatus()
+  }
+  async function load(){
+    const snapshot=await call('list')
+    profile=snapshot
+    for(const row of profile.rows){model.set(row.id,row);paint(row)}
+    names();reorder();renderStatus();scene(document.body.dataset.state)
+    if(snapshot.err)ui.notice(error(snapshot.err))
+  }
+  function saveSettings(prefs,login=profile.login){
+    return call('settings',{prefs,login:!!login,lang:ui.lang}).then(value=>{
+      profile=value;names()
+    })
+  }
+  $('filterDevices').oninput=filter
+  $('orderDevices').onchange=async()=>{
+    try{await saveSettings({...profile.prefs,sort:$('orderDevices').value});reorder()}
+    catch(e){names();message(e,'libraryState')}
+  }
+  act('listDevices',()=>saveSettings({...profile.prefs,list:!profile.prefs.list}),'libraryState')
+  act('temporaryAccess',()=>{
+    temporary=true
+    showHome()
+    $('invite').focus()
+  })
+  act('toLibrary',()=>{
+    temporary=false
+    showHome()
+    $('filterDevices').focus()
+  })
+  function prefill(invite){
+    if(state!=='home')return ui.prefill(invite)
+    if(Luma.parse(invite).pair){newPair(invite);return}
+    temporary=true;showHome();ui.prefill(invite)
+  }
+  function renderScope(container,title,scope,name){
+    const body=make('section'),heading=make('h3',title)
+    const explanation=make('p',name)
+    const permission=make('p',scope===null?t('none'):scopeText(scope),'allowedHere')
+    body.append(heading,explanation,permission)
+    container.append(body)
+  }
+  function scopeText(rights){
+    return [scope(rights),rights.screens.map(x=>t('display')+' '+x.slot+(x.label?' · '+x.label:'')+
+      ' · '+x.width+'×'+x.height+' · '+x.scale+'%').join('\n')].join('\n')
+  }
+  function inspectStatus(r){
+    update($('deviceStatus'),status(r)+(r.error?' · '+error(r.error):''))
+    update($('pauseDevice'),t(r.paused?'resume':'pause'))
+    $('pauseDevice').hidden=r.revoked
+    $('revokeDevice').hidden=r.revoked
+    $('recheckDevice').disabled=r.revoked
+    $('rePair').hidden=!r.revoked
+    $('agentConnect').hidden=!r.remote?.agent || r.revoked
+    $('agentConnect').disabled=!r.canConnect
+    $('deviceNetwork').disabled=state!=='home'
+    update($('deviceDates'),t('paired')+' · '+time(r.pairedAt)+'\n'+t('lastSession')+' · '+time(r.lastConnected)+'\n'+t('lastSeen')+' · '+time(r.lastOnline))
+    update($('pinDevice'),t(r.pinned?'unpin':'pin'))
+    const same=order.filter(id=>model.get(id)?.pinned===r.pinned)
+    $('moveUp').disabled=profile.prefs.sort!=='custom'||same[0]===r.id
+    $('moveDown').disabled=profile.prefs.sort!=='custom'||same.at(-1)===r.id
+  }
+  function inspect(id){
+    const r=model.get(id)
+    if(!r)return
+    selected=id
+    $('deviceIdentity').textContent=[r.original,sys(r)+' '+r.version,r.fingerprint].join(' · ')
+    $('renameDevice').value=r.alias
+    $('renameDevice').placeholder=r.original
+    $('deviceType').value=r.type
+    $('deviceInfoNote').textContent=''
+    const scopes=$('deviceScopes')
+    scopes.replaceChildren()
+    renderScope(scopes,t('toPeer'),r.revoked?null:r.remote,route(r.server))
+    renderScope(scopes,t('toLocal'),r.revoked?null:r.local,r.revoked?t('none'):r.here==='available'?t('online'):t(r.here))
+    inspectStatus(r)
+    $('deviceInfo').showModal()
+    $('renameDevice').focus()
+  }
+  function edit(patch){return call('edit',{id:selected,patch})}
+  act('saveDevice',async()=>{
+    await edit({alias:$('renameDevice').value.trim(),type:$('deviceType').value})
+    $('deviceInfo').close();ui.notice(t('saved'))
+  },'deviceInfoNote')
+  act('pinDevice',()=>edit({pinned:!model.get(selected).pinned}),'deviceInfoNote')
+  async function move(step){
+    const r=model.get(selected),same=order.filter(id=>model.get(id).pinned===r.pinned)
+    const other=model.get(same[same.indexOf(selected)+step])
+    if(!other)return
+    const first=r.order
+    await edit({order:other.order})
+    await call('edit',{id:other.id,patch:{order:first}})
+    inspectStatus(r)
+  }
+  act('moveUp',()=>move(-1),'deviceInfoNote')
+  act('moveDown',()=>move(1),'deviceInfoNote')
+  act('recheckDevice',async()=>{
+    update($('deviceInfoNote'),t('checking'))
+    await call('check',{id:selected})
+    const current=selected
+    setTimeout(()=>{if(current===selected && $('deviceInfoNote').textContent===t('checking') && model.has(current))
+      update($('deviceInfoNote'),status(model.get(current)))},3500)
+  },'deviceInfoNote')
+  act('deviceNetwork',()=>{$('deviceInfo').close();$('network').click()})
+  act('pauseDevice',async()=>{
+    await call(model.get(selected).paused?'resume':'pause',{id:selected,lang:ui.lang})
+    update($('deviceInfoNote'),t('saved'))
+  },'deviceInfoNote')
+  for(const [id,op] of [['removeDevice','remove'],['revokeDevice','revoke']])act(id,async()=>{
+    await call(op,{id:selected,lang:ui.lang})
+    $('deviceInfo').close()
+    ui.notice(t(op==='remove'?'remove':'revoked'))
+  },'deviceInfoNote')
+  act('rePair',()=>{$('deviceInfo').close();newPair()})
+  act('agentConnect',async()=>{
+    const result=await window.LumaDeskAgent.connect(selected)
+    if(result?.error)throw Error(result.error)
+    $('deviceInfo').close()
+  },'deviceInfoNote')
+  act('devicePreferences',async()=>{
+    const value=await call('list')
+    profile=value
+    $('keepOnline').checked=value.prefs.background
+    $('openAtLogin').checked=value.login
+    $('openAtLogin').disabled=!value.supportsLogin
+    update($('loginTip'),t(value.supportsLogin?'loginTip':'loginBlocked'))
+    update($('localFingerprint'),value.fingerprint||t('noIdentity'))
+    update($('preferenceError'),'')
+    $('preferences').showModal()
+  })
+  act('savePreferences',async()=>{
+    await saveSettings({...profile.prefs,background:$('keepOnline').checked},$('openAtLogin').checked)
+    $('preferences').close()
+    ui.notice(t('saved'))
+  },'preferenceError')
+
+  function newPair(link=''){
+    $('pairLink').value=link
+    update($('pairTransport'),route(ui.network().server))
+    parse()
+    if(!$('pairStart').open)$('pairStart').showModal()
+    $('pairLink').focus()
+  }
+  function parse(){
+    let parsed
+    const value=$('pairLink').value.trim()
+    try{parsed=Luma.parse(value)}catch{}
+    $('pairJoin').disabled=!parsed?.pair
+    $('pairLink').setAttribute('aria-invalid',String(!!value&&!parsed?.pair))
+    update($('pairPreview'),parsed?.pair?route(parsed.server):value?t('invalidLink'):'')
+  }
+  $('pairLink').oninput=parse
+  $('pairStart').onclose=()=>{$('pairLink').value=''}
+  act('newDevice',()=>newPair())
+  act('pairCreate',()=>{$('pairStart').close();return actions.host()})
+  $('pairPaste').onsubmit=e=>{
+    e.preventDefault()
+    parse()
+    if($('pairJoin').disabled)return
+    const link=$('pairLink').value.trim()
+    $('pairStart').close()
+    actions.join(link)
+  }
+  const post=(s,step,data)=>actions.send(s,{kind:'device',step,data})
+  async function begin(s){
+    if(s.enrolling||s.approved||actions.current()!==s)return
+    s.enrolling=true
+    ui.set('enrolling')
+    context={s,server:service(s.server)}
+    update($('pairCode'),'')
+    $('pairCodePanel').hidden=true
+    $('pairSetup').hidden=true
+    $('pairReview').hidden=true
+    $('pairNext').hidden=true
+    $('pairApprove').hidden=true
+    $('pairCompare').checked=false
+    update($('pairNotice'),t('checking'))
+    update($('pairError'),'')
+    update($('pairStage'),t('setup'))
+    update($('pairService'),route(s.server))
+    const data=await call('begin',{host:s.host,binding:await Luma.binding(s.secret,s.nonce),server:context.server,expiresAt:s.expiresAt})
+    if(context?.s!==s)return
+    context.info=data
+    $('pairMyName').value=data.name
+    for(const id of ['pairControl','pairAgent','pairFind','pairTransfer'])$(id).checked=false
+    $('pairIncoming').checked=s.host && data.canView
+    $('pairIncoming').disabled=!data.canView
+    $('pairControl').disabled=!data.canControl
+    $('pairFolderPath').textContent=''
+    const list=$('pairScreens')
+    list.replaceChildren()
+    for(const d of data.screens){
+      const item=make('label'),input=make('input')
+      input.type='checkbox';input.value=d.slot;input.checked=d.primary
+      item.append(input,icon('monitor',16),make('span',t('display')+' '+d.slot+' · '+d.label),make('small',d.width+'×'+d.height+' · '+d.scale+'%'))
+      list.append(item)
+    }
+    $('pairSetup').hidden=false
+    $('pairNext').hidden=false
+    update($('pairNotice'),data.canView?'':t('blocked'))
+    validate()
+    $('pairMyName').focus()
+    $('pairMyName').select()
+  }
+  act('pairInstead',async()=>{
+    const s=actions.current()
+    if(!s?.host||!s.canPair||s.approved||s.enrolling)return
+    await post(s,'begin')
+    await begin(s)
+  })
+  const checked=()=>Array.from($('pairScreens').querySelectorAll('input:checked'),el=>Number(el.value))
+  function validate(){
+    const incoming=$('pairIncoming').checked
+    $('pairPermissions').hidden=!incoming
+    update($('pairDirection'),t(incoming?'direction':'shareOff'))
+    $('pairFind').disabled=!incoming||!$('pairControl').checked
+    if($('pairFind').disabled)$('pairFind').checked=false
+    $('pairStorage').hidden=!$('pairFind').checked
+    if($('pairStorage').hidden)$('pairTransfer').checked=false
+    const bad=incoming && (checked().length<1||checked().length>4)
+    const invalid=!$('pairMyName').value.trim()||bad||($('pairFind').checked&&!context?.folder)
+    $('pairNext').disabled=!!invalid
+    update($('pairError'),bad?error('scope'):'')
+    $('pairApprove').disabled=!$('pairCompare').checked || !!context?.proof
+  }
+  $('pairSetup').addEventListener('input',validate)
+  $('pairCompare').onchange=validate
+  act('pairIdentify',()=>call('identify'),'pairError')
+  act('pairFolder',async()=>{
+    const c=context
+    const folder=await call('folder')
+    if(c!==context || folder.canceled)return
+    c.folder=folder
+    $('pairFolderPath').textContent=folder.path
+    $('pairTransfer').checked=false
+    validate()
+  },'pairError')
+  function renderReview(review){
+    const {peer,local,code}=review
+    update($('pairCode'),code)
+    $('pairCodePanel').hidden=false
+    $('pairSetup').hidden=true
+    $('pairNext').hidden=true
+    $('pairReview').hidden=false
+    $('pairApprove').hidden=false
+    update($('pairStage'),t('compare'))
+    const area=$('pairSummary')
+    area.replaceChildren()
+    for(const [item,which,from] of [[peer,'peer',local],[local,'owner',peer]]){
+      renderScope(area,t(which)+' · '+item.name+' · '+sys(item)+' '+item.version,item.scope,item.fingerprint)
+      area.lastChild.insertBefore(make('h4',from.name+' → '+item.name),area.lastChild.lastChild)
+    }
+    if(local.scope)area.append(make('p',t('warning'),'trustWarning'))
+    if(local.scope?.find)area.append(make('p',context.folder.path))
+    if(!context.proof)update($('pairNotice'),'')
+    validate()
+  }
+  function review(c,value){
+    if(!value||c!==context)return
+    c.review=value
+    renderReview(value)
+    $('pairPage').querySelector('.pairContent').scrollTop=0
+    $('pairCompare').focus({preventScroll:true})
+  }
+  act('pairNext',async()=>{
+    const c=context
+    if(!c?.info||c.proposed)return
+    const incoming=$('pairIncoming').checked
+    const data={name:$('pairMyName').value.trim(),type:'computer',incoming,slots:incoming?checked():[],
+      control:incoming&&$('pairControl').checked,agent:incoming&&$('pairAgent').checked,
+      find:incoming&&$('pairFind').checked,transfer:incoming&&$('pairTransfer').checked}
+    const result=await call('proposal',data)
+    if(c!==context)return
+    c.proposed=true
+    $('pairNext').hidden=true
+    $('pairSetup').hidden=true
+    update($('pairNotice'),t('waitScope'))
+    await post(c.s,'proposal',result.message)
+    review(c,result.review)
+  },'pairError')
+  async function commit(c){
+    if(c!==context || !c.proof || !c.accepted || c.s.committing)return
+    c.s.committing=true
+    update($('pairNotice'),t('saving'))
+    try{
+      const result=await call('commit')
+      if(c!==context)return
+      c.saved=result.id
+      await post(c.s,'saved')
+      update($('pairNotice'),t('confirmed'))
+      finish(c)
+    } catch(e){c.s.committing=false;abortError(c.s,e)}
+  }
+  function finish(c){
+    if(c!==context||!c.saved||!c.peerSaved)return
+    actions.end(c.s)
+    ui.notice(t('success'))
+  }
+  function abortError(s,e){
+    if(actions.current()!==s)return
+    actions.end(s)
+    ui.notice(error(fail(e)))
+  }
+  act('pairApprove',async()=>{
+    const c=context
+    if(!c?.review||c.proof||!$('pairCompare').checked)return
+    const {id,code}=c.review
+    const signed=await call('approve',{id,code,lang:ui.lang})
+    if(c!==context)return
+    c.proof=true
+    $('pairCompare').disabled=true
+    $('pairApprove').disabled=true
+    update($('pairNotice'),t('waitProof'))
+    await post(c.s,'proof',signed)
+    await commit(c)
+  },'pairError')
+  async function receive(s,msg){
+    const c=context
+    if(!c||c.s!==s)throw Error('expired')
+    try{
+      if(msg.step==='proposal'){
+        review(c,await call('review',msg.data))
+      }else if(msg.step==='proof'){
+        await call('accept',msg.data)
+        c.accepted=true
+        await commit(c)
+      }else if(msg.step==='saved' && c.proof && c.accepted){
+        c.peerSaved=true
+        finish(c)
+      }else throw Error('invalid')
+    }catch(e){abortError(s,e)}
+  }
+  function cancelPair(){
+    context=null
+    $('pairCompare').disabled=false
+    $('pairFolderPath').textContent=''
+    $('pairMyName').value=''
+    $('pairSummary').replaceChildren()
+    $('pairCode').textContent=''
+    call('cancel-pair').catch(()=>{})
+  }
+  act('pairCancel',()=>{if(context)actions.end(context.s)})
+  async function open(id){
+    const r=model.get(id)
+    if(!r)return
+    if(r.session){
+      const s=actions.call(r.session)
+      if(!s)return
+      $('addDialog').close()
+      if(s===actions.current())return ui.releaseFocus()
+      return actions.select(s.lastTarget||s.surfaces[0])
+    }
+    if(!r.canConnect)return
+    if(actions.connected()>=4)throw Error('limit')
+    const result=await call('connect',{id})
+    if(result?.connecting)update($('switchMessage'),t('connecting')+' · '+r.name)
+  }
+  function validateTrusted(ticket,msg){
+    if(msg.trusted!==ticket.id||msg.platform!==ticket.platform||!msg.multi||msg.control!==ticket.scope.control ||
+      !Array.isArray(msg.screens)||msg.screens.length!==ticket.scope.screens.length ||
+      msg.screens.some(s=>!ticket.scope.screens.some(g=>g.slot===s.slot && g.width===s.width && g.height===s.height &&
+        g.label===s.label && g.scale===s.scale)) || !!msg.folder!==ticket.scope.find ||
+      (msg.folder && (msg.folder.name!==ticket.scope.folder||msg.folder.transfer!==ticket.scope.transfer)))
+      throw Error('scope')
+  }
+  async function agent(data){
+    const s=actions.call(data.id)
+    if(!s || s.trusted.origin!=='agent' || s.host || !s.online)return {error:'expired'}
+    if(data.op==='disconnect'){actions.end(s);return {disconnected:true}}
+    if(data.op==='diagnostics')return s.history?.samples?.at(-1)||{pending:true}
+    if(data.op!=='select' || document.querySelector('dialog[open]'))return {error:'busy'}
+    const item=s.surfaces.find(x=>x.slot===data.slot)
+    if(!item)return {error:'display'}
+    if(actions.current()!==s || s.selected!==item)await actions.select(item)
+    return {requested:true}
+  }
+  function onDevice(data){
+    const {type,id,row}=data
+    if(type==='row')patch(id,row)
+    if(type==='start'){
+      $('addDialog').close()
+      update($('switchMessage'),'')
+      actions.launch(data.ticket)
+    }
+    if(type==='close'){
+      const s=actions.call(id)
+      if(s)actions.end(s,data.why)
+    }
+    if(type==='focus'){
+      const s=actions.call(id)
+      if(s && actions.current()!==s)actions.select(s.lastTarget||s.surfaces[0])
+    }
+    if(type==='agent')agent(data).then(result=>call('result',{key:data.key,result})).catch(()=>{})
+    if(type==='pair-expired' && context)abortError(context.s,Error('expired'))
+    if(type==='error')ui.notice(error(data.error))
+  }
+  api.on('devices',onDevice)
+  for(const name of ['online','offline'])window.addEventListener(name,()=>call('network').catch(()=>{}))
+  $('addDialog').addEventListener('close',()=>update($('switchMessage'),''))
+  load().catch(e=>message(e))
+  return {scene,begin,receive,prefill,cancelPair,validate:validateTrusted,
+    release:(id,why)=>call('disconnect',{id,why}).catch(()=>{}),
+    ready:(id,server)=>call('ready',{id,server}),
+    activate:id=>call('activate',{id,lang:ui.lang}),
+    online:id=>call('active',{id}),
+    preference:(id,slot,quality)=>call('preference',{id,slot,quality}).catch(()=>{}),
+    finished:(_ticket,why)=>ui.notice(!why||why==='closed'?t('stopped'):error(why)),
+    failure:fail}
+}

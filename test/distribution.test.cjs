@@ -46,6 +46,6 @@ test('the package includes every local style module and UI resource; tokens rema
     assert.doesNotMatch(css,/transition\s*:\s*all\b|backdrop-filter\s*:|filter\s*:\s*blur/)
     if(name!=='tokens.css')assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i,name)
   }
-  assert.equal(read('ui/style.css').split('\n').filter(line=>line.startsWith('@import')).length,7)
+  assert.equal(read('ui/style.css').split('\n').filter(line=>line.startsWith('@import')).length,8)
   assert.ok(!pack.includes('review/devices'))
 })

@@ -1,7 +1,11 @@
 'use strict'
 
 const { app, BrowserWindow, ipcMain, clipboard, screen, globalShortcut, desktopCapturer, dialog, shell,
-  session, systemPreferences, Menu, powerMonitor } = require('electron')
+  session, systemPreferences, Menu, powerMonitor, safeStorage, net, Tray } = require('electron')
+const {DesktopDevices}=require('./devices/runtime.cjs')
+const {descriptor}=require('./devices/policy.cjs')
+const {permission}=require('./devices/grant.cjs')
+const {reason}=require('./devices/directory.cjs')
 const { networkInterfaces } = require('node:os')
 const { join } = require('node:path')
 const fs = require('node:fs/promises')
@@ -32,7 +36,8 @@ const preferences = {
   sandbox: true, contextIsolation: true, nodeIntegration: false,
   webSecurity: true, backgroundThrottling: false, devTools: !app.isPackaged
 }
-let win, localServer, active, keyboard, pending, offeredDisplays
+let win, localServer, active, keyboard, pending, offeredDisplays, devices, tray
+let liveViewer=false, away=false, leaving=false, background=false, language='en', scene='home'
 let generation = 0, viewing = false, agentFocus = false, reservation
 const displays = {
   pixels: display => process.platform === 'win32' && !rehearsal ?
@@ -70,7 +75,7 @@ function trust(event) {
 }
 function stop(notify = true, requestId) {
   generation++
-  viewing = agentFocus = false
+  viewing = liveViewer = agentFocus = false
   keyboard = false
   localServer?.close()
   localServer = null
@@ -85,6 +90,7 @@ function stop(notify = true, requestId) {
   for (const root of localRoots.values()) root.close()
   localRoots.clear()
   if (old) {
+    if(old.persistent)devices.directory.disconnected(old.persistent.id,'closed')
     clearInterval(old.watchdog)
     globalShortcut.unregister(stopKey)
     old.folder?.close()
@@ -96,6 +102,11 @@ function stop(notify = true, requestId) {
     if (win.isFullScreen()) win.setFullScreen(false)
     if (notify) win.webContents.send('end')
   }
+}
+function emergency() {
+  const id=active?.persistent?.id
+  if(id || viewing)devices?.emergency(id)
+  stop()
 }
 const identifiers = new Set()
 function clearIdentifiers() {
@@ -117,7 +128,7 @@ async function identify(offer) {
     await badge.loadFile(join(__dirname,'../ui/identify.html'),{query:{
       n:String(item.slot), label:item.label || 'LumaDesk', dimensions:details.width+' × '+details.height+' · '+details.scale+'%'
     }}).catch(()=>{})
-    if (!badge.isDestroyed() && offer===offeredDisplays) badge.showInactive()
+    if (!badge.isDestroyed() && (offer===offeredDisplays || offer.snapshot===devices?.displays)) badge.showInactive()
     setTimeout(()=>{if(!badge.isDestroyed()) badge.destroy(); identifiers.delete(badge)},3000)
   }))
   return true
@@ -136,10 +147,12 @@ function pin(s, lang) {
   if (mac) bar.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   bar.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   bar.webContents.on('will-navigate', e => e.preventDefault())
-  bar.once('closed', () => { if (active === s) stop() })
-  bar.webContents.once('render-process-gone', () => { if (active === s) stop() })
+  bar.once('closed', () => { if (active === s) emergency() })
+  bar.webContents.once('render-process-gone', () => { if (active === s) emergency() })
   return bar.loadFile(join(__dirname, '../ui/stop.html'), {
-    query: { lang: lang === 'zh' ? 'zh' : 'en', control: s.control ? '1' : '0', screens: s.grants.map(g => g.slot).join(',') }
+    query: { lang: lang === 'zh' ? 'zh' : 'en',
+      device:s.persistent?devices.directory.snapshot(s.persistent.row).name:'',
+      origin:s.persistent?.origin||'',control: s.control ? '1' : '0', screens: s.grants.map(g => g.slot).join(',') }
   }).then(() => { if (active === s) bar.showInactive() })
 }
 function capturePermission() {
@@ -183,23 +196,26 @@ async function fileOperation(data) {
     else shell.showItemInFolder(file)
   })
 }
-async function displayOptions() {
-  if (active || viewing) throw Error('Busy')
-  const at = generation
+async function readDisplays() {
   let monitors = []
   if (process.platform === 'win32' && !rehearsal) {
     const {execFile} = require('node:child_process')
     monitors = await new Promise(resolve => execFile(join(__dirname,'../native/bin/input.exe'), ['--displays'],
       {windowsHide:true,timeout:1800,maxBuffer:16384}, (err,stdout)=>resolve(err ? [] : monitorRecords(stdout))))
   }
+  return inventory(displays,monitors)
+}
+async function displayOptions() {
+  if (active || viewing || devices?.pair || devices?.directory.sessions.size) throw Error('Busy')
+  const at = generation
+  const snapshot = await readDisplays()
   if (at !== generation || active || viewing) throw Error('Request ended')
-  const snapshot = inventory(displays,monitors)
   offeredDisplays?.root?.close()
   offeredDisplays = { id: randomUUID(), snapshot }
   return { id: offeredDisplays.id, screens: snapshot.map(describe), canControl: canControl() }
 }
-async function approve({ control, lang, selection, requestId, folderToken, allowTransfer, allowReturn }) {
-  if (active || viewing || !offeredDisplays || requestId !== offeredDisplays.id ||
+async function approve({ control, lang, selection, requestId, folderToken, allowTransfer, allowReturn },persistent) {
+  if (active || viewing || !offeredDisplays || offeredDisplays.persistent!==persistent || requestId !== offeredDisplays.id ||
       typeof control !== 'boolean' || (control && !canControl())) throw Error('Permission')
   const permission = capturePermission()
   if (permission === 'denied' || permission === 'restricted') throw Error('Screen permission')
@@ -207,7 +223,10 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   const grants = authorize(offeredDisplays.snapshot, selection, displays)
   const offer = offeredDisplays
   let folder
-  if (control && folderToken) {
+  if (persistent) {
+    if(devices.directory.session(persistent.id)!==persistent)throw Error('expired')
+    folder=offer.root
+  } else if (control && folderToken) {
     if (offer.root?.token !== folderToken) throw Error('Folder not approved')
     folder = offer.root
     if (allowTransfer === true) {
@@ -223,8 +242,8 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   } else offer.root?.close()
   if (offer !== offeredDisplays || active || viewing) { folder?.close(); throw Error('Expired') }
   offeredDisplays = null
-  const s = { grants, control, folder, allowReturn:allowReturn === true, address:localServer?.address, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
-  if (!rehearsal && !globalShortcut.register(stopKey, () => stop())) throw Error('Shortcut')
+  const s = { grants, control, folder, persistent, allowReturn:allowReturn === true, address:localServer?.address, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
+  if (!rehearsal && !globalShortcut.register(stopKey, emergency)) {folder?.close();throw Error('Shortcut')}
   active = s
   try {
     s.route = routeInputs({ grants, control, open: (display, slot, epoch) => createInput({
@@ -238,6 +257,11 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
     }) })
     s.watchdog = setInterval(() => {
       const now = Date.now()
+      if (s.persistent && (devices.locked || devices.sleep || devices.io.locked() ||
+          !devices.io.permitted(control) || !unchanged(s.grants,displays))) {
+        stop()
+        return
+      }
       if (now - s.beat > 30000) {
         stop(false)
         if (!win.isDestroyed()) win.destroy()
@@ -315,6 +339,7 @@ function boot() {
   })
   Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null)
   const wc = win.webContents
+  setupDevices(wc)
   protectCapture()
   wc.setWindowOpenHandler(() => ({ action: 'deny' }))
   wc.on('will-navigate', event => event.preventDefault())
@@ -323,7 +348,7 @@ function boot() {
     if (viewing && input.type === 'keyDown' && input.code === 'KeyD' &&
         input.alt && input.shift && (mac ? input.meta : input.control)) {
       event.preventDefault()
-      stop()
+      emergency()
       return
     }
     if (!keyboard || input.isComposing || input.code === 'Escape' ||
@@ -412,8 +437,13 @@ function boot() {
     }
   })
   ipcMain.on('session', (event, action, data) => {
-    if (action === 'stop' && active?.bar?.webContents === event.sender) return stop()
+    if (action === 'stop' && active?.bar?.webContents === event.sender) return emergency()
     if (!trust(event)) return
+    if (action === 'scene') {
+      scene=data?.state
+      language=data?.lang==='zh'?'zh':'en'
+    }
+    if (action === 'remote-active') liveViewer=data===true
     if (action === 'disarm') stop(false, data?.prior)
     if (action === 'paired' && active) { localServer?.close(); localServer = null }
     if (action === 'viewing') viewing = true
@@ -423,7 +453,10 @@ function boot() {
       active.beat = Date.now()
       if (data?.inspect === true && active.control) active.route.checkWindow()
     }
-    if (action === 'online' && !rehearsal && active?.bar) win.minimize()
+    if (action === 'online' && !rehearsal && active?.bar) {
+      if (active.persistent)win.showInactive()
+      else win.minimize()
+    }
     if (action === 'release' && active?.id === data && active) active.route.release()
     if (action === 'input' && active && active.id === data.id &&
         active.route.send(data.event) && active && data.event.type !== 'release') active.last = Date.now()
@@ -435,7 +468,12 @@ function boot() {
           !unchanged(active.grants, displays)) stop()
     })
   }
-  for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => stop())
+  for(const [event,kind,on] of [['suspend','sleep',true],['resume','sleep',false],
+    ['lock-screen','locked',true],['unlock-screen','locked',false],['user-did-resign-active','locked',true],
+    ['user-did-become-active','locked',false]])powerMonitor.on(event,()=>{
+    devices.transition(kind,on)
+    if(on)stop()
+  })
   wc.on('unresponsive', () => { if (active) { stop(false); win.destroy() } })
   wc.on('render-process-gone', () => { stop(false); app.quit() })
   wc.on('did-start-navigation', () => stop(false))
@@ -443,7 +481,99 @@ function boot() {
     if (pending) { wc.send('link', pending); pending = null }
     if (!rehearsal) win.show()
   })
-  win.on('close', () => stop(false))
+  app.on('before-quit',()=>{leaving=true})
+  app.on('activate',()=>{if(!win.isDestroyed())win.show()})
+  win.on('minimize',()=>{if(background && tray && !active && !viewing && scene==='home')win.hide()})
+  win.on('close', event=>{
+    if(!leaving && background && tray && !active && !viewing && scene==='home'){
+      event.preventDefault()
+      win.hide()
+      return
+    }
+    devices.close()
+    stop(false)
+    tray?.destroy()
+  })
   win.on('closed', () => app.quit())
   win.loadFile(html)
+}
+
+async function configureTray(enabled) {
+  background=!!enabled
+  if(!enabled || rehearsal){
+    tray?.destroy();tray=null
+    return
+  }
+  if(tray)return
+  try{
+    const image=await app.getFileIcon(process.execPath,{size:'normal'})
+    if(!background || tray || win.isDestroyed())return
+    tray=new Tray(image.resize({width:18,height:18}))
+    const show=()=>{win.show();win.focus()}
+    tray.setToolTip('LumaDesk')
+    tray.on('click',show)
+    tray.setContextMenu(Menu.buildFromTemplate([
+      {label:language==='zh'?'打开 LumaDesk':'Open LumaDesk',click:show},
+      {label:language==='zh'?'退出 LumaDesk':'Quit LumaDesk',click:()=>app.quit()}
+    ]))
+  }catch{
+    background=false
+    if(!win.isDestroyed())win.webContents.send('devices',{type:'error',error:'tray'})
+  }
+}
+function setupDevices(wc){
+  const locked=()=>{
+    if(rehearsal)return false
+    try{return ['locked','unknown'].includes(powerMonitor.getSystemIdleState(60))}
+    catch{return true}
+  }
+  const allowed=control=>(!mac || capturePermission()==='granted') && (!control || canControl())
+  devices=new DesktopDevices({
+    safeStorage,profile:app.getPath('userData'),version:app.getVersion(),locked,permitted:allowed,
+    network:()=>({address:rehearsal?'127.0.0.1':privateAddress(),online:rehearsal||net.isOnline()}),
+    busy:()=>!!(active||viewing||localServer||offeredDisplays||!['home','ended','error'].includes(scene)),
+    sharing:()=>!!active,remoteActive:()=>liveViewer,
+    canDial:()=>!active && !localServer && ['home','viewing','ended','error'].includes(scene),
+    control:canControl,inventory:readDisplays,identify:snapshot=>identify({snapshot}),
+    connectedDisplays:screens=>{
+      const keys=inventory(displays).map(s=>descriptor(s).key)
+      return screens.every(s=>keys.includes(s.key))
+    },
+    pick:async()=>{
+      const result=await dialog.showOpenDialog(win,{properties:['openDirectory','noResolveAliases','dontAddToRecent']})
+      return result.canceled?null:result.filePaths[0]
+    },
+    confirm:async({lang,title,detail,action})=>{
+      if(active || liveViewer || locked() || win.isDestroyed())return false
+      const {response}=await dialog.showMessageBox(win,{type:'warning',title:'LumaDesk',message:title,
+        detail,buttons:[lang==='zh'?'取消':'Cancel',action],cancelId:0,defaultId:0,noLink:true})
+      return response===1 && !active && !liveViewer && !locked()
+    },
+    address:()=>localServer?.address,
+    activate:async({s,lang,scope,screens,folder})=>{
+      if(active || viewing || locked() || !allowed(scope.control) ||
+        permission(s.row,s.origin,true)!==scope)throw Error('permission')
+      offeredDisplays?.root?.close()
+      const offer=offeredDisplays={id:randomUUID(),snapshot:screens,root:folder,persistent:s}
+      try {
+        return await approve({control:scope.control,requestId:offer.id,selection:scope.screens.map(d=>d.slot),lang},s)
+      } finally {if(offeredDisplays===offer)offeredDisplays=null}
+    },
+    send:message=>{if(!wc.isDestroyed())wc.send('devices',message)},
+    cut:s=>{if(active?.persistent===s)stop(false)},
+    supportsLogin:app.isPackaged && !rehearsal,
+    login:()=>!rehearsal && app.isPackaged && app.getLoginItemSettings().openAtLogin,
+    setLogin:enabled=>{
+      if(!app.isPackaged||rehearsal)throw Error('unavailable')
+      app.setLoginItemSettings({openAtLogin:enabled})
+      if(app.getLoginItemSettings().openAtLogin!==enabled)throw Error('permission')
+    },
+    background:configureTray
+  })
+  const invoke=async(event,fn)=>{
+    if(!trust(event))return {error:'permission'}
+    try{return {value:await fn()}}catch(e){return {error:reason(e)}}
+  }
+  ipcMain.handle('device-owner',(event,op,data)=>invoke(event,()=>devices.action(op,data)))
+  ipcMain.handle('device-agent',(event,op,id,slot)=>invoke(event,()=>devices.agent(op,id,slot)))
 }

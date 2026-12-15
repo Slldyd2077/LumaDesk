@@ -113,6 +113,10 @@
     hosted: ['Pairing via ', '配对服务 '],
     preparing: ['Creating invitation…', '正在创建邀请…'],
     preparingTip: ['Your screen is still private.', '你的屏幕尚未共享。'],
+    enrolling:['Pair devices','设备配对'],enrollingTip:['Confirm the identity and permissions on both computers.','请在两台电脑上核对身份和权限。'],
+    pairInvite:['Pairing link ready','配对链接已就绪'],
+    pairInviteTip:['Open this link on your other computer. Both owners must confirm. Pairing does not start sharing.', '在另一台电脑打开链接，两端机主分别确认。配对完成不会自动共享。'],
+    pairLink:['Device pairing link','长期配对链接'],
     inviting: ['Invitation ready', '邀请已就绪'],
     invitingTip: [
       'Send this link privately to someone you trust. Keep this window open to approve their request.',
@@ -275,6 +279,7 @@
     $('invite').setAttribute('aria-invalid', String(invalid))
     if (parsed) {
       const preview = [t('via') + parsed.server]
+      if(parsed.pair)preview.unshift(t('pairLink'))
       if (parsed.server === publicServer) preview.push(t('publicPrivacy'))
       if (parsed.server.startsWith('wss:')) preview.push(t('stun'))
       $('inviteTip').textContent = preview.join('\n')
@@ -420,6 +425,7 @@
     parseInvite()
     updateMode()
     if (state !== 'home') describe()
+    actions?.deviceScene?.(state,info)
   }
 
   function tick() {
@@ -432,7 +438,7 @@
   }
 
   function describe() {
-    const heading = state === 'sharing' && info.control ? 'sharingControl' : state
+    const heading = state==='inviting' && info.pair ? 'pairInvite' : state === 'sharing' && info.control ? 'sharingControl' : state
     const exits = { returning:'stopWaiting', approving: 'decline', sharing: 'stopSharing', error: 'back', ended: 'back' }
     document.title = t(heading) + ' · LumaDesk'
     if (state === 'viewing') {
@@ -473,7 +479,8 @@
     const approving = next === 'approving'
     $('top').hidden = $('desk').hidden = viewing
     $('network').hidden = $('home').hidden = next !== 'home'
-    $('session').hidden = viewing || next === 'home'
+    $('session').hidden = viewing || next === 'home' || next==='enrolling'
+    $('pairInstead').hidden = !approving || !data.canPair
     $('viewer').hidden = !viewing
     if (!approving) $('folderConsent').hidden = true
     focusAgent(false)
@@ -507,6 +514,7 @@
 
       $('session').setAttribute('aria-busy',String(['connecting','preparing'].includes(next)))
     }
+    actions?.deviceScene?.(next,data)
     if (next === 'home') {
       document.title = 'LumaDesk'
       parseInvite()
@@ -834,6 +842,7 @@
     video, stage: $('stage'), get lang() { return lang },
     bind(handlers) { actions = handlers },
     set, notice, prefill, releaseFocus, feed, pendingLink, target, permission,
+    network:()=>({...network,buffered}),
     stats(text) {
       const stats=$('stats')
       if (stats.title!==text) stats.title=text

@@ -11,8 +11,11 @@
   <header id="top">
     <h1 class="identity"><img src="mark.svg" alt="" width="28" height="28">LumaDesk</h1>
     <div class="tools">
+      <button id="toLibrary" class="quiet" hidden><i data-icon="back" data-size="16"></i><span data-d="mine"></span></button>
+      <button id="newDevice" hidden><i data-icon="add" data-size="16"></i><span data-d="add"></span></button>
       <button id="lastDiagnostics" class="quiet" aria-haspopup="dialog" hidden><i data-icon="history"></i><span data-t="lastDiagnostics"></span></button>
       <button id="network" class="quiet" aria-haspopup="dialog"><i data-icon="network"></i><span data-t="network"></span></button>
+      <button id="devicePreferences" class="quiet iconButton" aria-haspopup="dialog" hidden><i data-icon="preferences"></i></button>
       <button id="language" class="quiet"><i data-icon="globe"></i><span data-t="language"></span></button>
     </div>
   </header>
@@ -61,6 +64,73 @@
       <div class="footnote">
         <i data-icon="shield" data-size="16"></i><p id="scope"></p>
         <span id="build"></span>
+      </div>
+    </section>
+    <section id="deviceHome" hidden aria-labelledby="devicesHeading">
+      <div class="libraryHead">
+        <div><h2 id="devicesHeading" data-d="mine"></h2><p id="onlineCount"></p></div>
+        <div class="libraryTools">
+          <label class="searchDevice"><i data-icon="search" data-size="16"></i><input id="filterDevices" type="search" spellcheck="false" autocomplete="off"></label>
+          <select id="orderDevices">
+            <option value="custom" data-d="custom"></option><option value="name" data-d="byName"></option>
+            <option value="online" data-d="byStatus"></option><option value="recent" data-d="byTime"></option>
+          </select>
+          <button id="listDevices" class="iconButton" aria-pressed="false"><i data-icon="list"></i></button>
+        </div>
+      </div>
+      <p id="libraryState" role="status"></p>
+      <section id="favorites" hidden><h3 data-d="favorites"></h3><ul id="favoriteDevices" class="devices"></ul></section>
+      <section id="collection"><h3 data-d="computers"></h3><ul id="savedDevices" class="devices"></ul></section>
+      <p id="deviceEmpty" data-d="noDevices" hidden></p>
+      <section class="tempEntry">
+        <i data-icon="link" data-size="20"></i>
+        <div><h3 data-d="temporary"></h3><p data-d="tempHelp"></p></div>
+        <button id="temporaryAccess"><span data-d="temporary"></span><i data-icon="next" data-size="16"></i></button>
+      </section>
+    </section>
+    <section id="pairPage" hidden aria-labelledby="pairHeading">
+      <div class="pairContext">
+        <i data-icon="shield" data-size="24"></i>
+        <h2 id="pairHeading" tabindex="-1" data-d="pair"></h2>
+        <p id="pairStage"></p>
+        <div id="pairCodePanel" hidden><span data-d="checkCode"></span><strong id="pairCode"></strong></div>
+        <p id="pairService"></p>
+      </div>
+      <div class="pairContent">
+        <div id="pairSetup">
+          <label for="pairMyName" data-d="myName"></label>
+          <input id="pairMyName" autocomplete="off" spellcheck="false" maxlength="48">
+          <label class="accessChoice"><input type="checkbox" id="pairIncoming"><span data-d="give"></span></label>
+          <p id="pairDirection"></p>
+          <div id="pairPermissions" hidden>
+            <p class="trustWarning" data-d="warning"></p>
+            <fieldset>
+              <legend><span data-d="allowed"></span><button id="pairIdentify" class="quiet" data-d="identify"></button></legend>
+              <div id="pairScreens"></div>
+            </fieldset>
+            <label><input type="checkbox" id="pairControl"><span data-d="keyboard"></span></label>
+            <p id="globalFocus" data-d="keyboardHint"></p>
+            <label><input type="checkbox" id="pairAgent"><span data-d="agent"></span></label>
+            <label><input type="checkbox" id="pairFind"><span data-d="find"></span></label>
+            <div id="pairStorage" hidden>
+              <button type="button" id="pairFolder"><i data-icon="folder"></i><span data-d="choose"></span></button>
+              <p id="pairFolderPath"></p>
+              <label><input type="checkbox" id="pairTransfer"><span data-d="transfer"></span></label>
+              <p data-d="fileHint"></p>
+            </div>
+          </div>
+        </div>
+        <div id="pairReview" hidden>
+          <div id="pairSummary"></div>
+          <label id="compareLabel"><input type="checkbox" id="pairCompare"><span data-d="compared"></span></label>
+        </div>
+        <p id="pairNotice" role="status"></p>
+        <p id="pairError" role="alert"></p>
+      </div>
+      <div class="choices">
+        <button id="pairCancel" class="danger" data-d="cancelPair"></button>
+        <button id="pairNext" class="primary"><span data-d="review"></span><i data-icon="arrow" data-size="16"></i></button>
+        <button id="pairApprove" class="primary" data-d="confirm" hidden disabled></button>
       </div>
     </section>
     <section id="session" class="sheet" hidden aria-labelledby="heading">
@@ -113,6 +183,7 @@
             <label for="allowReturn"><input type="checkbox" id="allowReturn" aria-describedby="returnInfo"><span data-t="allowReturn"></span></label>
             <p id="returnInfo" data-t="returnInfo"></p>
           </div>
+          <button id="pairInstead" class="quiet" hidden><i data-icon="device" data-size="16"></i><span data-d="instead"></span></button>
           <p id="returnClock" hidden></p>
           <p id="hotkey" hidden></p>
         </div>
@@ -199,6 +270,58 @@
 
   <aside id="notice" role="status"></aside>
 
+  <dialog id="pairStart" aria-labelledby="pairStartHeading">
+    <div class="dialogHeading"><i data-icon="device" data-size="20"></i><h2 id="pairStartHeading" data-d="pair"></h2></div>
+    <p data-d="intro"></p>
+    <button id="pairCreate" class="primary"><i data-icon="link"></i><span data-d="create"></span></button>
+    <p id="pairTransport"></p>
+    <form id="pairPaste" autocomplete="off">
+      <label for="pairLink" data-d="paste"></label>
+      <input id="pairLink" required spellcheck="false" dir="ltr" aria-describedby="pairPreview">
+      <p id="pairPreview" role="status"></p>
+      <div class="choices"><button type="button" data-close data-d="cancel"></button>
+        <button type="submit" id="pairJoin" class="primary" data-d="continue" disabled></button></div>
+    </form>
+  </dialog>
+  <dialog id="deviceInfo" aria-labelledby="deviceInfoHeading">
+    <div class="dialogHeading"><i data-icon="monitor" data-size="20"></i><h2 id="deviceInfoHeading" data-d="manage"></h2></div>
+    <p id="deviceIdentity"></p><p id="deviceStatus" role="status"></p>
+    <div class="editingDevice">
+      <div><label for="renameDevice" data-d="alias"></label><input id="renameDevice" spellcheck="false" autocomplete="off" maxlength="48"></div>
+      <div><label for="deviceType" data-d="appearance"></label>
+        <select id="deviceType">
+          <option value="computer" data-d="computer"></option><option value="desktop" data-d="desktop"></option>
+          <option value="notebook" data-d="notebook"></option><option value="macbook">MacBook</option>
+          <option value="mini">Mac mini</option><option value="imac">iMac</option>
+        </select>
+      </div>
+    </div>
+    <div class="ordering"><button id="pinDevice" class="quiet"></button><button id="moveUp" class="quiet" data-d="up"></button><button id="moveDown" class="quiet" data-d="down"></button></div>
+    <div id="deviceScopes"></div><p id="deviceDates"></p>
+    <div class="authorization">
+      <button id="recheckDevice" data-d="recheck"></button>
+      <button id="deviceNetwork" data-d="network"></button>
+      <button id="pauseDevice"></button>
+      <button id="agentConnect" data-d="agentDial" hidden></button>
+    </div>
+    <p id="deviceInfoNote" role="status"></p>
+    <div class="choices">
+      <button id="revokeDevice" class="danger" data-d="unpair"></button>
+      <button id="removeDevice" class="danger" data-d="remove"></button>
+      <button id="rePair" data-d="rePair"></button>
+      <button data-close data-d="close"></button>
+      <button id="saveDevice" class="primary" data-d="save"></button>
+    </div>
+  </dialog>
+  <dialog id="preferences" aria-labelledby="deviceSettingsHeading">
+    <div class="dialogHeading"><i data-icon="preferences" data-size="20"></i><h2 id="deviceSettingsHeading" data-d="settings"></h2></div>
+    <label><input id="keepOnline" type="checkbox"><span data-d="background"></span></label>
+    <p data-d="backgroundTip"></p>
+    <label><input id="openAtLogin" type="checkbox"><span data-d="login"></span></label>
+    <p id="loginTip"></p>
+    <h3 data-d="localIdentity"></h3><p id="localFingerprint"></p><p id="preferenceError" role="alert"></p>
+    <div class="choices"><button data-close data-d="cancel"></button><button id="savePreferences" class="primary" data-d="save"></button></div>
+  </dialog>
   <dialog id="screenPermission" aria-labelledby="permissionTitle">
     <div class="dialogHeading"><i data-icon="lock" data-size="20"></i><h2 id="permissionTitle" data-t="recording"></h2></div>
     <p id="permissionState" role="status"></p>
@@ -318,6 +441,10 @@
   <dialog id="addDialog" aria-labelledby="addTitle">
     <form id="joinExtra" autocomplete="off">
       <div class="dialogHeading"><i data-icon="device" data-size="20"></i><h2 id="addTitle" data-t="addDevice"></h2></div>
+      <div id="deviceSwitcher" hidden>
+        <h3 data-d="mine"></h3><ul id="activeDevices" class="devices"></ul>
+        <p id="switchMessage" role="status"></p>
+      </div>
       <label for="extraInvite" data-t="invite"></label>
       <input id="extraInvite" dir="ltr" spellcheck="false" required aria-describedby="extraHelp" autofocus>
       <p id="extraHelp" role="status"></p>
@@ -379,6 +506,8 @@
   <script src="reconnect.js"></script>
   <script src="file-channel.js"></script>
   <script src="files.js"></script>
+  <script src="device-view.js"></script>
+  <script src="devices.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

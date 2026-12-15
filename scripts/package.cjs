@@ -18,6 +18,10 @@ const run = (program, args) => execFileSync(program, args, { cwd: root, stdio: '
 function stage(dir) {
   const files = [
     'package.json', 'LICENSE', 'native/index.cjs', 'native/keys.cjs', helper, 'signaling/server.cjs',
+    'src/devices/crypto.cjs', 'src/devices/store.cjs', 'src/devices/grant.cjs', 'src/devices/transport.cjs',
+    'src/devices/presence.cjs', 'src/devices/handshake.cjs', 'src/devices/directory.cjs',
+    'src/devices/policy.cjs', 'src/devices/runtime.cjs', 'signaling/presence.cjs',
+    'ui/devices.css', 'ui/device-view.js', 'ui/devices.js',
     'src/main.cjs', 'src/identify.cjs', 'ui/identify.html', 'ui/identify.css', 'src/displays.cjs', 'src/folder.cjs', 'src/transfers.cjs', 'src/preload.cjs', 'src/stop.cjs',
     'ui/index.html', 'ui/components.js', 'ui/style.css', 'ui/tokens.css', 'ui/controls.css',
     'ui/connection.css', 'ui/remote.css', 'ui/dialogs.css', 'ui/files.css', 'ui/diagnostics.css', 'ui/mark.svg', 'ui/stop.html', 'ui/stop.css',

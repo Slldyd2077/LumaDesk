@@ -1,0 +1,75 @@
+'use strict'
+
+// Only the isolated test application's entry point imports this file. The
+// actual client, its IPC, SQL storage, discovery and WebRTC code run unmodified.
+const {app,dialog}=require('electron')
+const {join,resolve}=require('node:path')
+const {tmpdir}=require('node:os')
+const {randomBytes}=require('node:crypto')
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+const base=process.env.LUMA_TEST_ROOT
+assert.equal(process.env.LUMA_DRY_RUN,'1')
+assert.ok(base && resolve(base).startsWith(resolve(tmpdir())+require('node:path').sep+'luma-paired-'))
+assert.ok(resolve(app.getPath('userData')).startsWith(resolve(base)+require('node:path').sep))
+const source=process.env.LUMA_TEST_SOURCE||join(__dirname,'..')
+const root=join(source,'src')
+const C=require(join(root,'devices/crypto.cjs'))
+const key=Buffer.from(process.env.LUMA_ISOLATED_KEY,'base64url')
+assert.equal(key.length,32)
+delete process.env.LUMA_ISOLATED_KEY
+const store=require(join(root,'devices/store.cjs'))
+if(process.env.LUMA_TEST_OS_VAULT!=='1'){
+  store.systemVault=()=>({
+    protect:async s=>C.seal(key,'temporary-profile',s),
+    recover:async b=>C.open(key,'temporary-profile',b)
+  })
+}else assert.ok(process.env.GITHUB_ACTIONS==='true' && process.env.RUNNER_ENVIRONMENT==='github-hosted')
+const network=require(join(root,'devices/transport.cjs'))
+const open=network.open
+const port=Number(process.env.LUMA_LAB_PORT)
+assert.ok(Number.isInteger(port)&&port>48000&&port<=65000)
+const stats=globalThis.labState={notices:0,allow:true,drop:false,msgCount:0,
+  bytes:0,sockets:0,screenCount:0,realVault:process.env.LUMA_TEST_OS_VAULT==='1'}
+network.open=options=>{
+  assert.ok(options.server==='lan' || process.env.LUMA_TEST_PUBLIC_DEVICES==='1')
+  assert.equal(options.address,'127.0.0.1')
+  stats.sockets++
+  const io=open({...options,localPort:port,onMessage:msg=>{
+    if(!stats.drop){stats.bytes+=msg.length;stats.msgCount++;options.onMessage(msg)}
+  },onClose:()=>{stats.sockets--;options.onClose()}})
+  return {close:()=>io.close(),send(to,envelope){
+    if(stats.drop)return false
+    stats.bytes+=envelope.length
+    return io.send(to,envelope)
+  }}
+}
+dialog.showMessageBox=async(_win,opts)=>{
+  assert.equal(opts.defaultId,0)
+  assert.equal(opts.cancelId,0)
+  stats.notices++
+  return {response:stats.allow?1:0}
+}
+dialog.showOpenDialog=async()=>({canceled:!stats.folder,filePaths:stats.folder?[stats.folder]:[]})
+const {DesktopDevices}=require(join(root,'devices/runtime.cjs'))
+require(join(root,'devices/runtime.cjs')).DesktopDevices=class IsolatedDesktop extends DesktopDevices{
+  constructor(io){
+    const network=io.network
+    const original=io.inventory
+    io.network=()=>({...network(),online:stats.network!==false})
+    io.inventory=()=>{stats.screenCount++;return original()}
+    if(process.env.LUMA_TEST_MOCK_PLATFORMS==='1'){
+      const original=io.locked
+      io.locked=()=>!!stats.locked||original()
+    }
+    super(io)
+    globalThis.labDirectory=this
+  }
+}
+require(join(root,'main.cjs'))
+if(globalThis.lumaDisplays){
+  const monitors=[1,2,3].map((n,i)=>({id:n,label:['Notebook','Studio','Private'][i],rotation:0,
+    scaleFactor:1,bounds:{x:960*i,y:0,width:960,height:540},workArea:{x:960*i,y:20,width:960,height:520}}))
+  globalThis.lumaDisplays.getAllDisplays=()=>monitors.filter(m=>m.id!==stats.excluded)
+  globalThis.lumaDisplays.getPrimaryDisplay=()=>monitors[0]
+}

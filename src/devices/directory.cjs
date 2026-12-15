@@ -1,0 +1,352 @@
+'use strict'
+
+const C=require('./crypto.cjs')
+const G=require('./grant.cjs')
+const H=require('./handshake.cjs')
+const {Presence}=require('./presence.cjs')
+const {check}=C
+const errors=new Set(['invalid','busy','version','display','folder','network','service','timeout','revoked',
+  'paused','locked','permission','asleep','offline','unknown','direction','agent','identity','expired',
+  'consent','canceled','scope','vault','storage','schema','integrity','duplicate','unavailable','closed',
+  'negotiation','capture','relay','activation','interrupted','picture','verify','limit','replayed'])
+const reason=e=>errors.has(e?.message)?e.message:'unavailable'
+const last=(...v)=>Math.max(0,...v.filter(Number.isFinite))
+
+// This directory lives only in the main process. The presence layer cannot
+// authorize a call, and no network message is allowed to create a pairing.
+class Directory {
+  constructor(options){
+    const {store,network,now=Date.now,status=()=> 'available',changed=()=>{},start,end,open}=options
+    Object.assign(this,{store,network,now,status,changed,start,end,open})
+    this.rows=new Map()
+    this.notices=new Map()
+    this.sessions=new Map()
+    this.pending=new Map()
+    this.failures=new Map()
+    this.seen=new Map()
+    this.dirty=new Set()
+  }
+  async load(){
+    const {rows,prefs}=await this.store.load()
+    this.prefs=prefs
+    for(const row of rows) {
+      G.checkRow(row)
+      if(row.tomb)this.notices.set(row.grantId,row)
+      else this.rows.set(row.id,row)
+    }
+    if(this.store.identity)this.boot()
+    return this
+  }
+  boot(){
+    if(this.bus)return
+    this.bus=new Presence({identity:this.store.identity,network:this.network,now:this.now,open:this.open,
+      status:r=>this.hostState(r),
+      onState:(r,state,detail,seen)=>{
+        if(seen && r.lastOnline<seen){r.lastOnline=seen;this.dirty.add(r)}
+        if(state==='online' && detail==='paused')this.stop(r,'paused',false)
+        this.changed(r.id)
+      },onRecord:(row,m)=>this.receive(row,m)})
+    this.bus.start([...this.rows.values(),...this.notices.values()])
+    this.flushAt=this.now()+300000
+    this.timer=setInterval(()=>this.tick(),700)
+    this.timer.unref?.()
+  }
+  hostState(row){
+    if(row.paused || this.failed)return 'paused'
+    if(this.sessions.has(row.id))return 'busy'
+    return this.status(row)
+  }
+  record(id){
+    const r=this.rows.get(id)
+    check(r,'revoked')
+    return r
+  }
+  snapshot(r,agent=false){
+    const peer=G.remote(r),self=G.local(r)
+    if(agent && (!peer.scope?.agent || r.revoked))return null
+    const instance=this.sessions.get(r.id)
+    const dial=this.pending.get(r.id)
+    const visible=!agent || (instance?.origin==='agent' && !instance.host)
+    const {phase='unknown',detail=null,last:seen}=this.bus?.state(r.grantId)||{}
+    const here=this.hostState(r)
+    const online=!!instance?.active || (phase==='online' && detail!=='asleep')
+    const status=r.revoked?'revoked':r.paused||this.failed?'paused':
+      instance?.active && visible?'connected':instance && !visible?'busy':instance||dial?'connecting':
+      phase==='online'?(detail==='available'?'online':detail):phase
+    const access=peer.scope
+    const alias=r.alias||peer.name
+    return {id:r.id,alias:r.alias,name:alias,original:peer.name,type:r.type,platform:peer.platform,version:peer.version,
+      fingerprint:C.fingerprint(peer.sign),pairedAt:r.pairedAt,lastConnected:r.lastConnected,
+      lastOnline:last(r.lastOnline,seen),order:r.order,pinned:r.pinned,quality:r.quality,lastScreen:r.lastScreen,
+      local:agent?null:self.scope,remote:access,server:peer.server,online,status,here,
+      paused:r.paused,revoked:r.revoked,canConnect:!this.failed && !!access && status==='online',
+      error:this.failures.get(r.id)||'',hosting:!!instance?.host,origin:visible?instance?.origin:null,
+      session:visible && instance?.active?instance.id:null}
+  }
+  list(agent=false){
+    return [...this.rows.values()].map(r=>this.snapshot(r,agent)).filter(Boolean)
+  }
+  async commit(pair,guard){
+    const row=pair.record()
+    check(!this.failed && guard(),'expired')
+    check(!this.rows.has(row.id)||this.rows.get(row.id).revoked,'duplicate')
+    await this.store.adopt(pair.identity)
+    pair.alive()
+    check(guard() && !this.closed,'expired')
+    this.store.write({put:[row]})
+    const old=this.rows.get(row.id)
+    this.dirty.delete(old)
+    this.rows.set(row.id,row)
+    this.failures.delete(row.id)
+    if(!this.bus)this.boot()
+    else {this.bus.add(row);this.bus.tick()}
+    pair.closed=true
+    this.changed(row.id)
+    return row.id
+  }
+  update(r,fields){
+    check(this.rows.get(r.id)===r,'revoked')
+    const next={...r,...fields}
+    this.store.write({put:[next]})
+    Object.assign(r,fields)
+    this.dirty.delete(r)
+    this.changed(r.id)
+  }
+  edit(id,patch){
+    const r=this.record(id)
+    check(patch && Object.getPrototypeOf(patch)===Object.prototype)
+    for(const [name,value] of Object.entries(patch)){
+      if(name==='alias')check(value===''||G.clean(value))
+      else if(name==='type')check(G.names.includes(value))
+      else if(name==='pinned')check(typeof value==='boolean')
+      else if(name==='order')check(Number.isSafeInteger(value)&&value>=0)
+      else check(false,'scope')
+    }
+    this.update(r,patch)
+  }
+  preference(id,slot,quality){
+    const s=this.session(id)
+    check(s.active && !s.host && ['detail','motion'].includes(quality),'expired')
+    const screen=G.remote(s.row).scope.screens.find(x=>x.slot===slot)
+    check(screen,'display')
+    if(s.row.lastScreen!==screen.key || s.row.quality!==quality){
+      s.row.lastScreen=screen.key;s.row.quality=quality
+      this.dirty.add(s.row)
+    }
+  }
+  pause(id,value){
+    const r=this.record(id)
+    check(!r.revoked && typeof value==='boolean','revoked')
+    if(value) {r.paused=true;this.stop(r,'paused')}
+    try{this.update(r,{paused:value})}
+    catch(e){this.failed=true;this.changed(id);throw e}
+    this.bus.announce(r.grantId)
+    this.bus.check(r.grantId)
+  }
+  revoke(id,remove=false){
+    const r=this.record(id)
+    if(!r.revoked){
+      r.paused=true
+      this.stop(r,'revoked')
+      const notice=G.notice(this.store.identity,r)
+      r.revoked=true;r.folder=null
+      this.dirty.delete(r)
+      try{this.store.write({put:[notice,...(remove?[]:[r])],remove:remove?[r]:[]})}
+      catch(e){this.failed=true;this.changed(id);throw e}
+      this.notices.set(notice.grantId,notice)
+      this.bus.add(notice)
+      this.bus.tick()
+    }else if(remove)this.store.write({remove:[r]})
+    if(remove){this.rows.delete(id);this.dirty.delete(r)}
+    this.failures.delete(id)
+    this.changed(id)
+  }
+  flush(){
+    for(const r of this.rows.values()){
+      const seen=this.bus?.state(r.grantId).last
+      if(seen && r.lastOnline<seen){r.lastOnline=seen;this.dirty.add(r)}
+    }
+    if(!this.dirty.size)return
+    const put=[...this.dirty].filter(r=>this.rows.get(r.id)===r)
+    this.store.write({put})
+    this.dirty.clear()
+  }
+  receive(row,m){
+    const grant=row.grantId
+    if(m.k==='revoke'){
+      C.verifyProof(G.remote(row).sign,'revoke',grant,m.proof)
+      if(!row.tomb){
+        row.paused=true;row.revoked=true;row.folder=null
+        this.stop(row,'revoked',false)
+        this.update(row,{revoked:true,paused:true,folder:null})
+      }
+      this.bus.send(grant,{k:'revoked',proof:C.signature(this.store.identity.sign,'revoked',grant)})
+      if(!row.tomb)this.bus.forget(grant)
+      return
+    }
+    if(row.tomb){
+      if(m.k==='revoked'){
+        C.verifyProof(row.peer.sign,'revoked',grant,m.proof)
+        this.store.write({remove:[row]})
+        this.notices.delete(grant)
+        this.bus.forget(grant)
+      }
+      return
+    }
+    if(row.revoked||this.rows.get(row.id)!==row||this.failed)return
+    const identity=this.store.identity
+    let p=this.pending.get(row.id)
+    const reply=(hash,why)=>this.bus.send(grant,{k:'refused',hash,why})
+    if(m.k==='dial'){
+      const hash=C.hash('dial',m.body)
+      if(p?.host && p.hash===hash){
+        if(p.packet)this.bus.send(grant,p.packet)
+        return
+      }
+      if(p||this.pending.size||this.sessions.size)return reply(hash,'busy')
+      if(this.seen.has(hash))return reply(hash,'replayed')
+      try{
+        const state=this.hostState(row)
+        check(state==='available',state)
+        check(this.seen.size<512,'busy')
+        p=H.incoming(identity,row,m,this.now())
+        this.seen.set(hash,this.now()+150000)
+        this.sendPending(p)
+      }catch(e){reply(hash,reason(e))}
+      return
+    }
+    if(!p || p.row!==row)return
+    if(m.k==='refused' && p.hash===m.hash){
+      this.stop(row,errors.has(m.why)?m.why:'unavailable',false)
+      return
+    }
+    try{
+      if(!p.host && m.k==='challenge' && !p.session && m.body?.dial===p.hash){
+        H.respond(identity,p,m,this.now())
+        this.sendPending(p)
+      }else if(p.host && m.k==='finish' && m.id===p.session && !p.verified){
+        H.finish(p,m,this.now())
+        const state=this.hostState(row)
+        check(state==='available',state)
+        this.launch(p)
+      }else if(!p.host && m.k==='ready' && !p.verified && m.id===p.session){
+        H.connected(p,m,this.now())
+        this.launch(p,m.server)
+      }
+    }catch(e){this.stop(row,reason(e))}
+  }
+  sendPending(p){
+    this.pending.set(p.row.id,p)
+    this.bus.send(p.row.grantId,p.packet)
+    p.retry=this.now()+1600
+    this.changed(p.row.id)
+  }
+  connect(id,origin) {
+    const r=this.record(id)
+    check(!this.failed && !this.closed,'storage')
+    G.permission(r,origin,false)
+    const existing=this.sessions.get(id)
+    if(existing){
+      check(!existing.host && existing.origin===origin && existing.active,'busy')
+      return {focus:existing.id}
+    }
+    check(!this.pending.size && this.sessions.size<4 && ![...this.sessions.values()].some(s=>s.host),'busy')
+    const {phase,detail}=this.bus.state(r.grantId)
+    check(this.bus.connected(r.grantId),phase==='online'?'offline':phase)
+    check(detail==='available',detail)
+    this.failures.delete(id)
+    const p=H.outgoing(this.store.identity,r,origin,this.now())
+    this.sendPending(p)
+    return {connecting:true}
+  }
+  launch(p,server) {
+    const {row,origin,host,session:id}=p
+    const peer=G.remote(row)
+    const scope=G.permission(row,origin,host)
+    const secret=H.ticket(p,this.now())
+    const session={id,row,origin,host,active:false,started:this.now()}
+    this.sessions.set(row.id,session)
+    const lastScreen=scope.screens.find(x=>x.key===row.lastScreen)?.slot
+    this.start({id,origin,host,device:row.id,secret,server:server||peer.server,lan:peer.server==='lan',
+      name:row.alias||peer.name,localName:G.local(row).name,platform:peer.platform,scope,
+      expiresAt:this.now()+30000,lastScreen,quality:row.quality})
+    this.changed(row.id)
+    this.bus.announce()
+  }
+  ready(id,server){
+    const s=this.session(id)
+    const p=this.pending.get(s.row.id)
+    check(s.host && p?.session===id && this.now()<p.until,'expired')
+    const chosen=G.remote(s.row).server
+    check(chosen==='lan'?server.startsWith('ws:'):server===chosen,'service')
+    H.ready(p,server,this.now())
+    this.sendPending(p)
+  }
+  session(id){
+    const s=[...this.sessions.values()].find(item=>item.id===id)
+    check(s && !this.failed && !this.closed,'expired')
+    G.permission(s.row,s.origin,s.host)
+    return s
+  }
+  active(id){
+    const s=this.session(id)
+    if(s.active)return
+    const p=this.pending.get(s.row.id)
+    check(p?.verified && p.session===id,'expired')
+    H.clear(p);this.pending.delete(s.row.id)
+    s.active=true
+    this.failures.delete(s.row.id)
+    this.update(s.row,{lastConnected:this.now(),lastOnline:this.now()})
+  }
+  stop(r,why,notify=true,initiated=false){
+    const p=this.pending.get(r.id)
+    if(p){
+      this.pending.delete(r.id)
+      if(notify)this.bus.send(r.grantId,{k:'refused',hash:p.hash,why:why||'closed'})
+      H.clear(p)
+    }
+    const s=this.sessions.get(r.id)
+    if(s){
+      this.sessions.delete(r.id)
+      if(!initiated)this.end(s,why)
+    }
+    if(!p&&!s)return
+    if(why && !['closed','canceled','revoked','paused'].includes(why))
+      this.failures.set(r.id,errors.has(why)?why:'unavailable')
+    this.bus.announce()
+    this.changed(r.id)
+  }
+  disconnected(id,why){
+    const s=[...this.sessions.values()].find(item=>item.id===id)
+    if(s)this.stop(s.row,why,true,true)
+  }
+  stopAll(why){
+    for(const p of [...this.pending.values()])this.stop(p.row,why)
+    for(const s of [...this.sessions.values()])this.stop(s.row,why)
+  }
+  tick(){
+    const now=this.now()
+    for(const [key,expires] of this.seen)if(expires<=now)this.seen.delete(key)
+    for(const p of [...this.pending.values()]){
+      if(now>=p.until && !p.used || p.used && now>=p.until+30000){
+        this.stop(p.row,'timeout');continue
+      }
+      if(p.packet && !p.closed && p.retry<=now){
+        p.retry=now+1900
+        this.bus.send(p.row.grantId,p.packet)
+      }
+    }
+    if(now>=this.flushAt){
+      this.flushAt=now+300000
+      try{this.flush()}catch{this.failed=true;this.stopAll('storage')}
+    }
+  }
+  close(){
+    if(this.closed)return
+    this.closed=true
+    clearInterval(this.timer)
+    this.stopAll('closed')
+    try{this.flush()}finally{this.bus?.shutdown();this.store.close()}
+  }
+}
+module.exports={Directory,reason}

@@ -6,6 +6,12 @@
   const translate = (en, zh) => ui.lang === 'zh' ? zh : en
   let session, switchId = 0, switching = false
   const calls = new Set()
+  let devices
+  const onDevices=()=>!!devices
+  function callById(id){return [...calls].find(s=>s.trusted?.id===id && !s.closed)}
+  function cancelPair(s) {
+    if(s?.enrolling)devices?.cancelPair()
+  }
   const recent = recentControls(ui, {request: entry => {
     if (!session) start(false,null,'',entry)
   }})
@@ -56,11 +62,14 @@
     }
     video.srcObject = null
   }
-  function close(s) {
+  function close(s,why) {
     if (!s || s.closed) return
     if (s === session) detach(s)
     s.closed = true
     calls.delete(s)
+    cancelPair(s)
+    if(s.trusted)devices.release(s.trusted.id,why)
+    if(!s.host && api.device)api.post('remote-active',[...calls].some(call=>!call.host&&call.online))
     files.dispose(s)
     s.transition?.finish(false)
     clearTimeout(s.timer)
@@ -76,13 +85,13 @@
   function endAll(reason, returning) {
     ++switchId
     switching = false
-    for (const s of calls) close(s)
+    for (const s of calls) close(s,reason)
     session = null
     video.srcObject = null
     api.post('disarm', returning ? {prior:returning.prior} : null)
     render()
     if (returning) return start(true,{server:returning.server, ...returning.turn},'',returning)
-    if (reason) ui.set(reason === 'closed' ? 'ended' : 'error', { message: translate(...messages[reason]) })
+    if (reason) ui.set(reason === 'closed' ? 'ended' : 'error', { message: translate(...(messages[reason]||messages.verify)) })
     else ui.set('home')
   }
   function end(s, reason) {
@@ -95,9 +104,14 @@
         expiresAt:Date.now()+300000}
     }
     if (!s.host && s.online && (!reason || ['timeout','interrupted'].includes(reason))) recent.offer(s)
-    close(s)
+    close(s,reason)
+    if(s.trusted && !calls.size){
+      endAll()
+      devices.finished(s.trusted,reason)
+      return
+    }
     if (!calls.size) return endAll(returning ? null : reason,returning)
-    const message = reason && (s.label || translate('Connection','连接')) + ' · ' + translate(...messages[reason])
+    const message = reason && (s.label || translate('Connection','连接')) + ' · ' + translate(...(messages[reason]||messages.verify))
     if (foreground) {
       ++switchId
       switching = false
@@ -123,9 +137,16 @@
     session.localOnly = enabled
     session.controls?.local(enabled)
   }
-  async function add(invite, task) {
+  async function add(invite, task, trusted) {
     const prev = session
-    if (switching || !prev?.multi || prev.host || calls.size >= 4) return
+    if (switching || !prev?.multi || prev.host || calls.size >= 4) {
+      if(trusted)devices.release(trusted.id,'busy')
+      return
+    }
+    if(!trusted && Luma.parse(invite).pair) {
+      ui.notice(translate('Finish your current sessions before pairing.','请先结束当前会话，再建立长期配对。'))
+      return
+    }
     session?.controls?.release()
     const turn = ++switchId
     switching = true
@@ -135,7 +156,7 @@
       if (turn !== switchId || prev.closed) return
       session = null
       switching = false
-      await start(false, invite, task)
+      await start(false, invite, task, null, trusted)
     } catch {
       if (turn === switchId) endAll('interrupted')
     }
@@ -183,6 +204,13 @@
           if (!active()) return
           if (!s.stopWatching) s.stopWatching = VideoStats.watch(video,s.metrics,active)
           switching = false
+          if(s.trusted){
+            if(!s.registered){
+              s.registered=true
+              devices.online(s.trusted.id).catch(()=>end(s,'verify'))
+            }
+            devices.preference(s.trusted.id,item.slot,s.mode)
+          }
           render()
           if (notice) ui.notice(notice)
         }
@@ -207,13 +235,14 @@
   function sendSignal(s, message) {
     s.out = s.out.then(async () => {
       const data = await s.cipher.pack(message)
-      if (s === session && !s.online) s.ws.send(data, message.kind)
+      if (s === session && !s.online) s.ws.send(data, message.kind==='device' ? (s.host?'offer':'answer') : message.kind)
     }).catch(() => end(s, 'network'))
+    return s.out
   }
-  async function start(host, data, task = '', returning) {
+  async function start(host, data, task = '', returning, trusted) {
     if (session) return
     const s = session = {
-      host, task, returning:!!returning, surfaces:[], generation:0, gate: Luma.gate(), out: Promise.resolve(), inbox: Promise.resolve(),
+      host, task, trusted, returning:!!returning, surfaces:[], generation:0, gate: Luma.gate(), out: Promise.resolve(), inbox: Promise.resolve(),
       seq: 0, fence: 0, pendingIce: [], mode: 'detail'
     }
     calls.add(s)
@@ -223,7 +252,8 @@
     try {
       s.version = VideoStats.version(await api.request('version').catch(() => null))
       if (session !== s) return
-      const parsed = returning || (host ? { secret: Luma.random(32), expiresAt: Date.now() + 300000 } : Luma.parse(data))
+      const parsed = trusted || returning || (host ? { secret: Luma.random(32), expiresAt: Date.now() + 300000 } : Luma.parse(data))
+      s.pairOnly=!trusted && !returning && (host?data.pair:parsed.pair)===true
       const { secret, expiresAt } = parsed
       s.secret = secret
       s.expiresAt = expiresAt
@@ -241,7 +271,7 @@
       const ws = s.ws = pairingSocket(s.server, room, host)
       ws.onclose = () => {
         // A live data channel can beat the signaling socket on the other end.
-        if (!s.online && !s.pc?.remoteDescription) end(s, s.nonce && !s.approved ? 'withdrawn' : 'network')
+        if (!s.committing && !s.online && !s.pc?.remoteDescription) end(s, s.nonce && !s.approved ? 'withdrawn' : 'network')
       }
       ws.onerror = () => { if (!s.online) end(s, 'network') }
       ws.onmessage = event => {
@@ -251,13 +281,15 @@
             if (event.data !== 'ready') throw Error()
             s.ready = true
             deadline(s, expiresAt - Date.now(), 'expired')
+            if(host && trusted)return devices.ready(trusted.id,s.server)
             if (host && returning) return ui.set('returning', {expiresAt})
-            if (host) return ui.set('inviting', { invite: Luma.invite(s.server, secret, expiresAt), expiresAt })
+            if (host) return ui.set('inviting', { invite: Luma.invite(s.server, secret, expiresAt,s.pairOnly), expiresAt,pair:s.pairOnly })
             s.nonce = Luma.random(16)
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
-            ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1 })
+            if(!trusted && !s.pairOnly)ui.set('waiting', { code })
+            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1,
+              ...(api.device?{devices:2,pair:s.pairOnly,trusted:trusted?.id}:{}) })
           }
           const msg = await s.cipher.unpack(event.data)
           if (s === session && !s.online) await signal(s, msg)
@@ -266,6 +298,13 @@
     } catch { end(s, 'network') }
   }
   async function signal(s, msg) {
+    if(msg.kind==='device'){
+      if(!devices || s.trusted || s.returning || !s.nonce || s.approved || s.pc || calls.size!==1)throw Error()
+      if(!s.host && !s.enrolling && msg.step==='begin')return devices.begin(s)
+      if(!s.enrolling)throw Error()
+      return devices.receive(s,msg)
+    }
+    if(s.enrolling)throw Error('Unexpected pairing operation')
     if (s.host && !s.nonce && msg.kind === 'hello') {
       s.nonce = msg.nonce
       s.sourceStatus = msg.sourceStatus === true
@@ -274,17 +313,31 @@
       s.observe = msg.observe === 1
       s.supportsReturn = msg.returnRequest === 1 && s.multi
       s.diagnostics = s.multi && msg.diagnostics === 1
+      if(s.trusted){
+        if(msg.trusted!==s.trusted.id || !s.multi || msg.pair || msg.devices!==2)throw Error()
+        s.supportsReturn=false
+        return approve(s.trusted.scope.control,[],s.trusted.localName,false)
+      }
+      if(msg.trusted || s.pairOnly!==(msg.pair===true))throw Error()
+      s.canPair=onDevices() && msg.devices===2 && !s.returning && s.multi
+      if(s.pairOnly) {
+        if(!s.canPair)return end(s,'version')
+        await sendSignal(s,{kind:'device',step:'begin'})
+        return devices.begin(s)
+      }
       const options = await api.request('displays')
       s.requestId = options.id
       s.canShareFiles = options.canControl && msg.folderScope === 1 && s.multi
       s.available = options.screens.filter(screen => s.multi || screen.primary)
       const defaultName = (api.platform === 'darwin' ? 'Mac' : 'Windows') + ' · ' + s.nonce.slice(0,4).toUpperCase()
       if (session === s) ui.set('approving', { code, canControl:options.canControl,
-        screens:s.available, defaultName, single:!s.multi, supportsReturn:s.supportsReturn, returning:s.returning })
+        screens:s.available, defaultName, single:!s.multi,canPair:s.canPair, supportsReturn:s.supportsReturn, returning:s.returning })
       if (session === s) files.prepare(s)
       return
     }
     if (!s.host && !s.pc && msg.kind === 'offer' && msg.nonce === s.nonce && msg.sdp.type === 'offer') {
+      if(s.pairOnly)throw Error('Pairing cannot start a session')
+      if(s.trusted)devices.validate(s.trusted,msg)
       s.control = msg.control === true
       s.sourceStatus = msg.sourceStatus === true
       s.remote = msg.platform
@@ -299,10 +352,11 @@
       if (!s.multi && calls.size > 1) return end(s, 'version')
       const platform = s.remote === 'darwin' ? 'Mac' : s.remote === 'win32' ? 'Windows' : 'Desktop'
       const fallback = platform + ' · ' + s.nonce.slice(0,4).toUpperCase()
-      s.label = Surfaces.label(msg.name) || fallback
+      s.label = s.trusted?.name || Surfaces.label(msg.name) || fallback
       if (Array.from(calls).some(other => other !== s && other.label === s.label)) s.label += ' · ' + s.nonce.slice(-4).toUpperCase()
       s.surfaces = (s.multi ? Surfaces.parse(msg.screens) :
         [{slot:1, primary:true, width:0, height:0}]).map(item => ({...item, owner:s, task:s.task}))
+      if(s.trusted)for(const item of s.surfaces)item.mode=s.trusted.quality
       s.turn = msg.turn
       ui.set('connecting')
       try { peer(s) } catch { return end(s, s.turn ? 'relay' : 'negotiation') }
@@ -318,7 +372,7 @@
   }
   function publish(s, kind) {
     s.offered = true
-    sendSignal(s, { kind, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
+    sendSignal(s, { kind, trusted:s.trusted?.id, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
       platform: api.platform, control: s.control, sourceStatus: s.sourceStatus,
       multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
       screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver,label,device,scale}) =>
@@ -330,7 +384,7 @@
   async function approve(control, selection, name, allowReturn) {
     const s = session
     if (!s?.host || !s.nonce || s.approved || s.expiresAt <= Date.now()) return
-    const rights = files.consume(s,control)
+    const rights = s.trusted?{}:files.consume(s,control)
     s.approved = true
     s.control = control
     if (s.turn && !Luma.validTurn(s.turn)) return end(s, 'relay')
@@ -340,7 +394,7 @@
       s.label = Surfaces.label(name)
       s.allowReturn = s.supportsReturn && allowReturn === true
       if (s.allowReturn && s.turn) s.returnTurn = {turn:s.turn.urls, username:s.turn.username,credential:s.turn.credential}
-      const approval = await api.request('approve', { control, lang:ui.lang, selection, requestId:s.requestId, allowReturn:s.allowReturn, ...rights })
+      const approval = s.trusted ? await devices.activate(s.trusted.id) : await api.request('approve', { control, lang:ui.lang, selection, requestId:s.requestId, allowReturn:s.allowReturn, ...rights })
       if (s !== session) return
       stage = 'capture'
       s.folder = approval.folder
@@ -374,8 +428,9 @@
       if (s !== session) return
       await s.pc.setLocalDescription(await s.pc.createOffer())
       publish(s, 'offer')
-    } catch {
+    } catch (error) {
       if (s !== session || s.closed) return
+      if(s.trusted && stage==='activation')return end(s,devices.failure(error))
       const state = await recordingStatus()
       if (s !== session || s.closed) return
       if (api.platform === 'darwin' && (['denied','restricted'].includes(state) ||
@@ -441,13 +496,15 @@
       if (s.host) {
         ui.set('sharing', { control: s.control })
         api.post('online')
+        if(s.trusted)devices.online(s.trusted.id).catch(()=>end(s,'verify'))
         if (s.allowReturn) {
           s.ticket = Luma.random(32)
           s.ordered.send(JSON.stringify({type:'return-ticket',key:s.ticket}))
         }
       } else {
         if (s.surfaces.some(item => !item.track)) return end(s,'picture')
-        select(s.surfaces.find(i=>i.primary) || s.surfaces[0], !!s.localOnly)
+        if(api.device)api.post('remote-active',true)
+        select(s.surfaces.find(i=>i.slot===s.trusted?.lastScreen) || s.surfaces.find(i=>i.primary) || s.surfaces[0], !!s.localOnly)
       }
       s.clock = setInterval(() => {
         if (performance.now() - s.last > 10000) return end(s, 'timeout')
@@ -484,7 +541,7 @@
     try {
       const event = JSON.parse(data)
       if (!s.host) {
-        if (!lossy && s.multi && event.type === 'return-ticket' && !s.ticket &&
+        if (!lossy && s.multi && event.type === 'return-ticket' && !s.trusted && !s.ticket &&
             typeof event.key === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(event.key)) {
           s.ticket = event.key
           return
@@ -665,7 +722,8 @@
       session.localOnly = true
       session.controls?.local(true)
       ui.pendingLink(invite)
-    } else ui.prefill(invite)
+    } else if(!session && devices)devices.prefill(invite)
+    else ui.prefill(invite)
   })
   async function requestKeyFrame(s) {
     const item = s.selected
@@ -691,7 +749,21 @@
     if (api.platform !== 'darwin') return 'granted'
     return api.request('screen-status').catch(() => 'unknown')
   }
+  if(api.device)devices=createDeviceUI(ui,api,{
+    current:()=>session, call:callById, select, end,
+    host:()=>start(true,{...ui.network(),pair:true}),
+    join:link=>start(false,link),
+    send:sendSignal,
+    connected:()=>calls.size,
+    launch:ticket=>{
+      if(!ticket.host && session)return add(null,'',ticket)
+      if(session || switching || calls.size>=4 || (ticket.host && calls.size))return devices.release(ticket.id,'busy')
+      const conf=ui.network()
+      return start(ticket.host,ticket.host?{...conf,server:ticket.lan?'':ticket.server}:null,'',null,ticket)
+    }
+  })
   ui.bind({
+    deviceScene:(scene,info)=>devices?.scene(scene,info),
     host: async data => {
       const status = await recordingStatus()
       if (session) return
@@ -710,6 +782,7 @@
     mode: value => {
       if (session?.ordered?.readyState !== 'open') return
       session.mode = value
+      if(session.trusted && session.selected)devices.preference(session.trusted.id,session.selected.slot,value)
       session.ordered.send(JSON.stringify({ type: 'mode', value }))
     },
     text: sendText,

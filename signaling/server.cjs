@@ -7,6 +7,8 @@ const { WebSocketServer } = require('ws')
 // WebRTC credentials. Rooms disappear when either party leaves.
 async function listen({ host = '127.0.0.1', port = 0, onlyRoom, capacity = 256, ttl = 360000 } = {}) {
   const rooms = new Map()
+  // Embedded invitation listeners accept only their own temporary room.
+  const inbox = !onlyRoom && require('./presence.cjs').mailboxes(capacity)
   const server = createServer((req, res) => {
     const healthy = req.url === '/health'
     res.writeHead(healthy ? 200 : 404, { 'Cache-Control': 'no-store' })
@@ -17,6 +19,7 @@ async function listen({ host = '127.0.0.1', port = 0, onlyRoom, capacity = 256, 
   const hub = new WebSocketServer({ server, maxPayload: 65536, perMessageDeflate: false })
   hub.on('connection', (socket, request) => {
     socket.on('error', () => socket.terminate())
+    if (inbox && request.url==='/v2/presence') return inbox(socket)
     const match = request.url.match(/^\/v1\/(host|guest)\/([a-f0-9]{64})$/)
     if (!match || (onlyRoom && match[2] !== onlyRoom)) return socket.close(1008)
     const [, role, id] = match

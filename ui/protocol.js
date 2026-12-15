@@ -40,19 +40,20 @@ const Luma = (() => {
     }
     return true
   }
-  function invite(server, secret, expiresAt) {
-    return 'lumadesk://join/#' + encode(utf8.encode(JSON.stringify([endpoint(server), secret, expiresAt])))
+  function invite(server, secret, expiresAt, pairing=false) {
+    return (pairing?'lumadesk://pair/#':'lumadesk://join/#') + encode(utf8.encode(JSON.stringify([endpoint(server), secret, expiresAt])))
   }
   function parse(value) {
-    const m = /^lumadesk:\/\/join\/#([\w-]{40,700})$/.exec(value.trim())
+    const m = /^lumadesk:\/\/(join|pair)\/#([\w-]{40,700})$/.exec(value.trim())
     if (!m) throw Error('Invitation')
-    const [server, secret, expiresAt] = JSON.parse(decoder.decode(decode(m[1])))
+    const [server, secret, expiresAt] = JSON.parse(decoder.decode(decode(m[2])))
     if (decode(secret).length !== 32 || !Number.isSafeInteger(expiresAt) ||
         expiresAt <= Date.now() || expiresAt > Date.now() + 600000) throw Error('Expired')
-    return { server: endpoint(server), secret, expiresAt }
+    return { server: endpoint(server), secret, expiresAt, ...(m[1]==='pair'?{pair:true}:{}) }
   }
   const digest = async value => new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(value)))
   const room = async secret => Array.from(await digest('room/v1/' + secret), n => n.toString(16).padStart(2, '0')).join('')
+  const binding=(secret,nonce)=>digest('device/v2/'+secret+'/'+nonce).then(encode)
   async function verifyCode(secret, nonce) {
     if (decode(nonce).length !== 16) throw Error('Nonce')
     const hash = await digest('verify/v1/' + secret + '/' + nonce)
@@ -106,7 +107,7 @@ const Luma = (() => {
       return true
     }
   }
-  return { endpoint, validTurn, invite, parse, room, verifyCode, channel, point, gate, random: n => encode(bytes(n)) }
+  return { endpoint, validTurn, invite, parse, room, verifyCode, binding, channel, point, gate, random: n => encode(bytes(n)) }
 })()
 if (typeof module !== 'undefined') module.exports = Luma
 else window.Luma = Luma
