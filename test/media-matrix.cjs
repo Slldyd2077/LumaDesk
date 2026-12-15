@@ -11,7 +11,11 @@ const dimensions=[[1920,1080],[2560,1440],[2560,1600],[3840,2160]]
 const formats=['VP8','H264','VP9','H265','AV1']
 const group=process.argv[2]||'resolution'
 const trials=[]
-if(group==='codec')for(const codec of [...formats,...formats.slice().reverse()])trials.push({codec,width:1920,height:1080})
+if(group==='high'){
+  for(const [width,height] of dimensions.slice(1)){
+    for(const codec of [...formats,...formats.slice().reverse()])trials.push({codec,width,height,fixed:true})
+  }
+}else if(group==='codec')for(const codec of [...formats,...formats.slice().reverse()])trials.push({codec,width:1920,height:1080})
 else if(group==='resolution'){
   for(const [width,height] of dimensions)for(const arm of 'ABBA')trials.push({width,height,arm,codec:'auto'})
 }else if(group==='load'){
@@ -31,7 +35,7 @@ for(const [index,spec] of trials.entries()){
   const {width,height,arm,codec}=spec
   const env={...process.env,LUMA_BASELINE_CLIENT:arm==='A'?'1':'0',LUMA_CODEC:codec,LUMA_WIDTH:String(width),
     LUMA_HEIGHT:String(height),LUMA_MODE:spec.mode||'detail',LUMA_SAMPLES:'120',LUMA_EXPECT_DELAY:'low',
-    LUMA_FPS:String(spec.fps||0),LUMA_MBPS:String(spec.mbps||0),LUMA_PROBE_EDGE:'0'}
+    LUMA_FPS:String(spec.fps||0),LUMA_MBPS:String(spec.mbps||0),LUMA_PROBE_EDGE:spec.fixed?String(width):'0',LUMA_PROBE_RATE:'60',LUMA_PROBE_MBPS:'16',LUMA_PROBE_HINT:'detail'}
   const processResult=spawnSync(process.execPath,[join(__dirname,'latency.cjs')],{env,timeout:110000,encoding:'utf8'})
   let measurement
   if(processResult.status===0){

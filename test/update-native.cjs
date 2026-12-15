@@ -10,6 +10,6 @@ try{
   const file=join(dir,mac?'check':'check.exe')
   if(mac)run('/usr/bin/xcrun',['swiftc','-module-cache-path',join(dir,'modules'),'native/UpdateKit.swift','test/update-swap.swift','-o',file])
   else run(join(process.env.SystemRoot,'Microsoft.NET','Framework64','v4.0.30319','csc.exe'),
-    ['/nologo','/main:UpdateCheck','/out:'+file,'native/Update.cs','test/update-windows.cs'])
+    ['/nologo','/main:UpdateCheck','/out:'+file,join(__dirname,'..','native','Update.cs'),join(__dirname,'update-windows.cs')])
   run(file,[])
 }finally{rmSync(dir,{recursive:true,force:true,maxRetries:3})}

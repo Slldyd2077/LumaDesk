@@ -14,18 +14,18 @@
 | P0 · **临时协助** | `●●● ●●● ○○○` | 六位核对，一次重连仍需批准 | 独立邀请和短期回访 | 逐次批准 · 无空闲流量 · 禁止代批 | [session](../test/session.cjs) · [reconnect-flow](../test/reconnect-flow.cjs) | 新旧实机间协助 |
 | P0 · **桌面采集** | `●●● ●●● ○○○` | 桌面端已接入，基准源为合成内容 | Electron 逐屏取源，保持回退 | 机主选屏 · 无麦克风 · 标明采集状态 | [session](../test/session.cjs) · [latency](../test/latency.cjs) | DXGI、WGC、ScreenCaptureKit、真实 GPU 数据 |
 | P0 · **编码选择** | `●●● ●●● ○○○` | 协商与自适应已接入 | 实际协商结果与分辨率分别记录 | 不增权 · 测量最慢帧 · 智能体重清晰 | [latency](../test/latency.cjs) · [encoding-probes](../test/encoding-probes.cjs) | 五种编码与真实硬件路径 |
-| P0 · **画面反馈** | `●●● ●●● ○○○` | 区分 RTT、呈现及标记反馈 | 发端和收端统计、单调时钟 | 脱敏 · 采样开销 · 回执不等于结果 | [stats.test](../test/stats.test.cjs) · [diagnostics.test](../test/diagnostics.test.cjs) · [latency](../test/latency.cjs) | 真实应用处理与物理显示 |
+| P0 · **画面反馈** | `●●● ●●● ○○○` | 区分 RTT、呈现及标记反馈 | 发端和收端统计、单调时钟 | 脱敏 · 采样开销 · 回执不等于结果 | [stats.test](../test/stats.test.cjs) · [diagnostics.test](../test/diagnostics.test.cjs) · [latency](../test/latency.cjs) · [field-flow](../test/field-flow.cjs) · [file-latency](../test/file-latency.cjs) | 真实应用处理与物理显示 |
 | P0 · **键鼠顺序** | `●●● ●●● ○○○` | 拖动、和弦、失焦已验 | 移动合并与可靠边界 | 控制权 · 有界积压 · 首帧前停控 | [controls.test](../test/controls.test.cjs) · [interaction](../test/interaction.cjs) · [multi](../test/multi.cjs) | 目标系统物理落点与混合 DPI |
 | P0 · **精确输入** | `●●● ●●● ○○○` | 原样输入、显式文字、路径和换行 | 焦点检查与 Unicode 投递 | 键鼠许可 · 有限长度 · 区分投递与核实 | [field-flow](../test/field-flow.cjs) · [interaction](../test/interaction.cjs) · [windows-browser](../test/windows-browser.cjs) | 真实输入法、密码框、剪贴板 |
 | P0 · **多机多屏** | `●●● ●●● ○○○` | 前台唯一，最多四机四屏 | 独立来源和代次隔离 | 逐屏授权 · 后台目标 2 fps · F6 | [multi](../test/multi.cjs) · [device-actions](../test/device-actions.cjs) | 热拔插与真实焦点 |
-| P0 · **显示缩放** | `●○○ ○○○ ○○○` | 现有适应与全屏，缺少数码缩放 | 共用几何换算，保存本地屏幕偏好 | 不增权 · 无像素读回 · 坐标重算 | — | 1:1、边缘、拖动、尺寸改变 |
-| P0 · **断线恢复** | `●○○ ○○○ ○○○` | 现有断线结束，需安全恢复 | 冻结输入、重新认证与首帧门禁 | 不重放 · 有限重试 · 显式继续 | — | 抖动、切换接入点、信令重启 |
-| P0 · **双向剪贴板** | `●●○ ●●● ○○○` | 隔离客户端内存剪贴板，文字与图片往返通过 | 主机逐次同意读出，可另行允许同步 | 默认关 · 分块与去重 · 独立智能体禁用 | [clipboard.test](../test/clipboard.test.cjs) · [clipboard-consent.test](../test/clipboard-consent.test.cjs) · [clipboard-flow](../test/clipboard-flow.cjs) · [clipboard-once](../test/clipboard-once.cjs) | 系统格式、历史记录和真实跨平台应用 |
+| P0 · **显示缩放** | `●●● ●●● ○○○` | 适应、原始像素、缩放与平移已联调 | 共用几何换算，保存本地屏幕偏好 | 不增权 · 无像素读回 · 坐标重算 | [display-profile.test](../test/display-profile.test.cjs) · [viewport](../test/viewport.cjs) | 1:1、边缘、拖动、尺寸改变 |
+| P0 · **断线恢复** | `●●● ●●● ○○○` | 同一连接短时中断后重新核对，手动继续 | 冻结输入、重新认证与首帧门禁 | 不重放 · 有限重试 · 显式继续 | [recovery.test](../test/recovery.test.cjs) · [recovery](../test/recovery.cjs) | 抖动、切换接入点、信令重启 |
+| P0 · **双向剪贴板** | `●●● ●●● ○○○` | 隔离客户端内存剪贴板，文字与图片往返通过 | 主机逐次同意读出，可另行允许同步 | 默认关 · 分块与去重 · 独立智能体禁用 | [clipboard.test](../test/clipboard.test.cjs) · [clipboard-consent.test](../test/clipboard-consent.test.cjs) · [clipboard-flow](../test/clipboard-flow.cjs) · [clipboard-once](../test/clipboard-once.cjs) | 系统格式、历史记录和真实跨平台应用 |
 | P0 · **单文件双向队列** | `●●● ●●● ○○○` | 按接收字节与摘要回执 | 隔离目录与独立数据通道 | 目录授权 · 让路输入 · 逐项回执 | [transfers.test](../test/transfers.test.cjs) · [transfer-flow](../test/transfer-flow.cjs) · [agent-files](../test/agent-files.cjs) | 慢盘、大文件、真实跨网 |
-| P0 · **批量与文件夹** | `●○○ ○○○ ○○○` | 缺递归、拖入和多选 | 清单、限量枚举、目录逐层核验 | 不扩大目录 · 分批调度 · 汇总结果 | — | 长路径与文件系统差异 |
-| P0 · **断点与冲突** | `●○○ ○○○ ○○○` | 现有重名拒绝、取消清理 | 身份、偏移、摘要与目的地复核 | 替换须批准 · 限制暂存 · 明确原因 | — | 磁盘不足、换盘、断网 |
-| P0 · **权限诊断** | `●●● ●●● ○○○` | Mac 录屏引导与系统限制 | 按需申请，未知保持未知 | 不扩权 · 按需 · 恢复建议 | [layout](../test/layout.cjs) · [native.test](../test/native.test.cjs) | 两端系统权限变化 |
-| P0 · **更新与回滚** | `●○○ ○○○ ○○○` | 现有安装脚本，缺应用内更新 | 渠道、摘要、签名与原子切换 | 机主批准 · 任务保护 · 可验证步骤 | — | 升级兼容性与失败恢复 |
+| P0 · **批量与文件夹** | `●●● ●●● ○○○` | 多选、跨栏拖放、嵌套和空目录已验证 | 清单、限量枚举、目录逐层核验 | 不扩大目录 · 分批调度 · 汇总结果 | [file-desktop](../test/file-desktop.cjs) · [file-workspace.test](../test/file-workspace.test.cjs) | 从系统拖入、长路径与文件系统差异 |
+| P0 · **断点与冲突** | `●●● ●●● ○○○` | 重选同一文件后续传，两端核验已传前缀和最终摘要 | 身份、偏移、摘要与目的地复核 | 替换须批准 · 限制暂存 · 明确原因 | [file-workspace.test](../test/file-workspace.test.cjs) · [file-desktop](../test/file-desktop.cjs) · [file-throughput](../test/file-throughput.cjs) | 物理断网、换盘、本机替换确认框 |
+| P0 · **权限诊断** | `●●● ●●● ○○○` | 本机设置、状态与按需检测，隔离客户端未申请权限 | 按需申请，未知保持未知 | 不扩权 · 按需 · 恢复建议 | [maintenance-ui](../test/maintenance-ui.cjs) · [layout](../test/layout.cjs) · [native.test](../test/native.test.cjs) | 两端系统权限变化 |
+| P0 · **更新与回滚** | `●●● ●●● ○○○` | 已核对真实发布包，隔离目录演练切换，未实装 | 清单与 GitHub 记录交叉核对，用户级安装和回滚 | 机主批准 · 任务保护 · 可验证步骤 | [updates.test](../test/updates.test.cjs) · [update-sources](../test/update-sources.cjs) · [update-native](../test/update-native.cjs) · [maintenance-ui](../test/maintenance-ui.cjs) | 升级兼容性与失败恢复 |
 | P1 · **智能体接口** | `●●● ●●● ○○○` | 已有受限设备接口 | 主进程核验来源，签名握手 | 单独授权 · 按需 · 不可提权 | [device-actions](../test/device-actions.cjs) · [device-desktop](../test/device-desktop.cjs) | 真实 Skydive 与 macOS 权限 |
 | P1 · **结果与焦点** | `●○○ ○○○ ○○○` | 当前提供窗口类别和投递状态 | 按权限查询控件，不读敏感值 | 最少字段 · 按需 · 保留未确认 | — | UIA、AX、焦点被抢 |
 | P1 · **结构化工具与交接** | `●○○ ○○○ ○○○` | 专用接口需版本化 | 最小工具集，按会话和来源校验 | 默认关闭 · 本地 · 不代批 | — | 真实客户工具及撤销 |

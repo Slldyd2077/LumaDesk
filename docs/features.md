@@ -1,4 +1,4 @@
-# 0.5.0 capabilities and limits
+# 0.7.1 capabilities and limits
 
 [简体中文](features.zh-CN.md) · [Update and retest](retest.md) · [Field observations](field-note.md)
 
@@ -12,8 +12,14 @@
 | Keys and agents | Map Mac Command to Ctrl without changing physical Ctrl. Agent focus keeps Escape and Mac Command+D local. Use Esc ↗ for remote Escape. Choose literal typing or Send text for composed input. | IME behavior, application shortcuts and Skydive event order. The video itself is not a text field. |
 | Paths and windows | Windows shortcuts open Explorer, focus the address bar or search the folder. Send a path types one line without submitting. Diagnostics can show the Windows foreground category without a window title. | Confirm focus and contents visually. A posted event does not prove a particular field was active. |
 | Find a file | During approval, the host can select one folder for filename search. Results include relative paths, size and modification time. Show in folder asks the file manager to highlight an item without executing it. | The file manager may only show the enclosing folder. |
-| File queue | With separate transfer consent, press F6 then F, choose a local folder and check the direction. Send, receive, pause, resume or cancel from the two panes. Progress counts acknowledged writes. Completion requires matching SHA-256 and a save receipt. | No overwrites, recursive folder copies or resume after disconnect. Verify unusual file systems, disk space and permissions. |
+| File queue | With separate transfer consent, press F6 then F, choose a local folder and check the direction. Select, drag or batch files and folders between the panes. Progress counts acknowledged writes. Completion requires matching SHA-256 and a save receipt. | Existing files are retained. Paired transfers may be resumed manually while both apps stay open. [Limits and verification](agent-files.md). |
 | Performance | Use standard buffering on unstable Wi-Fi. Open the status at top left for per-display limits, capture and video statistics, queueing, losses, buffering, decode, presentation and input receipts. Save up to 120 redacted samples. | WebRTC negotiates codecs. Hardware HEVC and a particular capture backend such as DXGI are not guaranteed. RTT and presentation estimates are not interchangeable with UU frame latency. |
+
+## Independent permissions and recovery
+
+- [Clipboard](clipboard.md) is off by default. Each end chooses its direction, repeated access and synchronization. Independent agent connections do not inherit clipboard access.
+- Picture settings retain quality, frame rate, bitrate, zoom and codec preferences per device and display. A brief interruption freezes input. Resume only after identity, scope, target and a new picture are checked.
+- [In-app review](updates.md) checks the release on demand. An unverified download or active session blocks installation. Check the installed version and permissions afterward.
 
 ## Folder access
 

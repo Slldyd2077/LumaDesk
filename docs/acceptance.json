@@ -193,7 +193,9 @@
     "tests": [
       "test/stats.test.cjs",
       "test/diagnostics.test.cjs",
-      "test/latency.cjs"
+      "test/latency.cjs",
+      "test/field-flow.cjs",
+      "test/file-latency.cjs"
     ],
     "zh": [
       "画面反馈",
@@ -306,19 +308,27 @@
     "id": "zoom",
     "priority": "P0",
     "evidence": [
-      "plan"
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
     ],
-    "tests": [],
+    "tests": [
+      "test/display-profile.test.cjs",
+      "test/viewport.cjs"
+    ],
     "zh": [
       "显示缩放",
-      "现有适应与全屏，缺少数码缩放",
+      "适应、原始像素、缩放与平移已联调",
       "共用几何换算，保存本地屏幕偏好",
       "不增权 · 无像素读回 · 坐标重算",
       "1:1、边缘、拖动、尺寸改变"
     ],
     "en": [
       "Display scaling",
-      "Fit and fullscreen exist, zoom needed",
+      "Fit, native pixels, zoom and pan checked",
       "Shared geometry, local display preferences",
       "No grant · no readback · remap coordinates",
       "1:1, edges, drag, resize"
@@ -328,19 +338,27 @@
     "id": "recovery",
     "priority": "P0",
     "evidence": [
-      "plan"
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
     ],
-    "tests": [],
+    "tests": [
+      "test/recovery.test.cjs",
+      "test/recovery.cjs"
+    ],
     "zh": [
       "断线恢复",
-      "现有断线结束，需安全恢复",
+      "同一连接短时中断后重新核对，手动继续",
       "冻结输入、重新认证与首帧门禁",
       "不重放 · 有限重试 · 显式继续",
       "抖动、切换接入点、信令重启"
     ],
     "en": [
       "Recovery",
-      "Currently ends on disconnection",
+      "Revalidated a brief interruption on the same transport with manual resume",
       "Freeze, authenticate and wait for a fresh frame",
       "No replay · bounded retries · explicit resume",
       "Roaming, outages and server restart"
@@ -352,6 +370,7 @@
     "evidence": [
       "plan",
       "source",
+      "build",
       "auto",
       "sim",
       "desktop"
@@ -412,44 +431,61 @@
     "id": "batch",
     "priority": "P0",
     "evidence": [
-      "plan"
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
     ],
-    "tests": [],
+    "tests": [
+      "test/file-desktop.cjs",
+      "test/file-workspace.test.cjs"
+    ],
     "zh": [
       "批量与文件夹",
-      "缺递归、拖入和多选",
+      "多选、跨栏拖放、嵌套和空目录已验证",
       "清单、限量枚举、目录逐层核验",
       "不扩大目录 · 分批调度 · 汇总结果",
-      "长路径与文件系统差异"
+      "从系统拖入、长路径与文件系统差异"
     ],
     "en": [
       "Batches and folders",
-      "Recursive, drag and selection needed",
+      "Multi-select, inter-pane drops, nested and empty folders verified",
       "Bounded manifests, validate every directory",
       "No wider scope · batching · aggregate status",
-      "Long paths, different filesystems"
+      "OS-level drag, long paths and filesystem differences"
     ]
   },
   {
     "id": "resume",
     "priority": "P0",
     "evidence": [
-      "plan"
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
     ],
-    "tests": [],
+    "tests": [
+      "test/file-workspace.test.cjs",
+      "test/file-desktop.cjs",
+      "test/file-throughput.cjs"
+    ],
     "zh": [
       "断点与冲突",
-      "现有重名拒绝、取消清理",
+      "重选同一文件后续传，两端核验已传前缀和最终摘要",
       "身份、偏移、摘要与目的地复核",
       "替换须批准 · 限制暂存 · 明确原因",
-      "磁盘不足、换盘、断网"
+      "物理断网、换盘、本机替换确认框"
     ],
     "en": [
       "Resume and conflicts",
-      "Current conflicts preserve originals",
+      "Explicit retry checks both prefixes and the final digest",
       "Recheck identity, offsets, hashes and destination",
       "Confirm replacement · bounded staging · reasons",
-      "Low disk, changed volume, network loss"
+      "Physical network loss, removable drives, native replacement dialog"
     ]
   },
   {
@@ -464,19 +500,20 @@
       "desktop"
     ],
     "tests": [
+      "test/maintenance-ui.cjs",
       "test/layout.cjs",
       "test/native.test.cjs"
     ],
     "zh": [
       "权限诊断",
-      "Mac 录屏引导与系统限制",
+      "本机设置、状态与按需检测，隔离客户端未申请权限",
       "按需申请，未知保持未知",
       "不扩权 · 按需 · 恢复建议",
       "两端系统权限变化"
     ],
     "en": [
       "Permissions",
-      "Mac screen guidance and OS limits",
+      "Local settings and optional checks, no permissions requested in isolated runs",
       "On-demand checks with explicit unknowns",
       "No escalation · on demand · recovery steps",
       "Real permission changes"
@@ -486,20 +523,30 @@
     "id": "updater",
     "priority": "P0",
     "evidence": [
-      "plan"
+      "plan",
+      "source",
+      "build",
+      "auto",
+      "sim",
+      "desktop"
     ],
-    "tests": [],
+    "tests": [
+      "test/updates.test.cjs",
+      "test/update-sources.cjs",
+      "test/update-native.cjs",
+      "test/maintenance-ui.cjs"
+    ],
     "zh": [
       "更新与回滚",
-      "现有安装脚本，缺应用内更新",
-      "渠道、摘要、签名与原子切换",
+      "已核对真实发布包，隔离目录演练切换，未实装",
+      "清单与 GitHub 记录交叉核对，用户级安装和回滚",
       "机主批准 · 任务保护 · 可验证步骤",
       "升级兼容性与失败恢复"
     ],
     "en": [
       "Updates",
-      "Existing install scripts, in-app flow pending",
-      "Channel, digest, signer and atomic handoff",
+      "Release assets verified, directory switch exercised, no owner installation",
+      "Cross-check pinned release and GitHub metadata, user-scoped handoff and rollback",
       "Owner approval · protect tasks · verified steps",
       "Upgrade continuity and rollback"
     ]

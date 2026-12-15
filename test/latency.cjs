@@ -17,13 +17,15 @@ const probeHint = process.env.LUMA_PROBE_HINT || 'detail'
 assert.ok(['motion','detail'].includes(probeHint))
 const probeEdge = Number(process.env.LUMA_PROBE_EDGE || 0)
 const probeRate = Number(process.env.LUMA_PROBE_RATE || 60)
-assert.ok([0,1152,1280,1440,1600,1920,2560].includes(probeEdge) && [40,48,60].includes(probeRate))
+assert.ok([0,1152,1280,1440,1600,1920,2560,3840].includes(probeEdge) && [40,48,60].includes(probeRate))
 const height = Number(process.env.LUMA_HEIGHT || size*9/16)
 const cap = Number(process.env.LUMA_MBPS || 0)
 const fps = Number(process.env.LUMA_FPS || 0)
 assert.ok([size*9/16, size*10/16].includes(height))
 const mode = process.env.LUMA_MODE || 'detail'
 const buffered = process.env.LUMA_BUFFERED === '1'
+const traffic=process.env.LUMA_BACKGROUND_FILE
+if(traffic)assert.ok(['baseline','send','receive'].includes(traffic))
 const count = Number(process.env.LUMA_SAMPLES || 120)
 const codec = process.env.LUMA_CODEC || 'auto'
 assert.ok([960, 1280, 1920, 2560, 3840].includes(size))
@@ -180,11 +182,35 @@ async function run() {
     await h.check('#buffered')
     await h.click('#settings button[type=submit]')
   }
+  let destination
+  const fs=require('node:fs')
+  if(traffic){
+    const dir=[join(profiles,'incoming'),join(profiles,'outgoing')]
+    for(const [i,path] of dir.entries()){
+      fs.mkdirSync(path)
+      await apps[i].evaluate((_e,path)=>globalThis.lumaFolderChoice=path,path)
+    }
+    destination=dir[traffic==='receive'?1:0]
+    const file=join(dir[traffic==='receive'?0:1],'Test.bin')
+    for(let i=0;i<192;i++)fs.appendFileSync(file,require('node:crypto').randomBytes(1024**2))
+  }
+  const saved=()=>{
+    if(!traffic||traffic==='baseline')return 0
+    const entries=fs.readdirSync(destination)
+    const part=entries.find(n=>n.endsWith('.part'))
+    assert.ok(part,'expected one incomplete transfer throughout measurement')
+    return fs.statSync(join(destination,part)).size
+  }
   await h.click('#host')
   await h.waitForSelector('#ticketValue')
   await v.fill('#invite', await h.inputValue('#ticketValue'))
   await v.click('#join')
   await h.waitForSelector('#approve')
+  if(traffic){
+    await h.click('#folderConsent summary')
+    await h.click('#chooseRoot')
+    await h.check('#transferConsent')
+  }
   const start = performance.now()
   await h.click('#approve')
   await v.waitForFunction(() => document.body.dataset.state === 'error' ||
@@ -204,6 +230,20 @@ async function run() {
     }, {cap,fps})
     await v.click('#diagnostics [data-close]')
     await v.click('#resume')
+  }
+  if(traffic){
+    await v.click('#filesButton')
+    await v.click('.chooseLocal')
+    const direction=traffic==='receive'?'receive':'send'
+    const item=v.locator('[data-action='+direction+']')
+    await item.waitFor()
+    if(traffic!=='baseline'){
+      await item.click()
+      await v.waitForFunction(()=>document.querySelector('#fileQueue progress')?.value>0)
+    }
+    await v.keyboard.press('Escape')
+    await v.click('#resume')
+    await v.waitForSelector('#viewer[data-feed=live]')
   }
   await v.evaluate(() => {
     const canvas = document.createElement('canvas')
@@ -276,6 +316,7 @@ async function run() {
   })))
   const {observe,measure}=require('./clock-bounds.cjs')
   const startBounds=await observe(h,v)
+  const fileBefore=saved()
   const initialCost=await metrics()
   const from = await readStats()
   const before = await viewerStats()
@@ -313,6 +354,8 @@ async function run() {
   const after = await viewerStats()
   const finalCost=await metrics()
   const endBounds=await observe(h,v)
+  const fileAfter=saved()
+  if(traffic&&traffic!=='baseline')assert.ok(fileAfter>fileBefore)
   const meanDelay = (name, divisor) => {
     const n = after[divisor] - before[divisor]
     const ms = 1000 * (after[name] - before[name]) / n
@@ -342,6 +385,7 @@ async function run() {
   const pointer=measure(overall,startBounds,endBounds,summary)
   const output = {
     clock:{channel:channel.bounds,pointer:pointer.bounds,errors:[channel.error,pointer.error].filter(Boolean)},
+    transfer:traffic?{kind:traffic,bytesDuringSample:fileAfter-fileBefore}:undefined,
     seconds:+duration.toFixed(3),
     sampleCosts:finalCost.map((row,i)=>({cpuPercent:Math.max(0,+(100*(row.cpu-initialCost[i].cpu)/duration).toFixed(2)),
       workingSetMiB:+row.workingSet.toFixed(1)})),

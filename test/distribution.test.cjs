@@ -26,7 +26,7 @@ test('English and Chinese install instructions link to the pinned release and ag
   }
 })
 test('local links and artwork in both languages resolve from the document', () => {
-  for (const name of ['docs/acceptance.md','docs/acceptance.zh-CN.md','docs/privacy.md','docs/privacy.zh-CN.md','docs/agent-devices.md','docs/agent-devices.zh-CN.md','docs/design.md','docs/design.zh-CN.md','docs/device-trust.md','docs/device-trust.zh-CN.md','review/devices/README.md','docs/agent-files.md','docs/agent-files.zh-CN.md','AGENTS.md','SECURITY.md','README.md','README.zh-CN.md','CONTRIBUTING.md',
+  for (const name of ['docs/updates.md','docs/updates.zh-CN.md','docs/clipboard.md','docs/clipboard.zh-CN.md','docs/acceptance.md','docs/acceptance.zh-CN.md','docs/privacy.md','docs/privacy.zh-CN.md','docs/agent-devices.md','docs/agent-devices.zh-CN.md','docs/design.md','docs/design.zh-CN.md','docs/device-trust.md','docs/device-trust.zh-CN.md','review/devices/README.md','docs/agent-files.md','docs/agent-files.zh-CN.md','AGENTS.md','SECURITY.md','README.md','README.zh-CN.md','CONTRIBUTING.md',
     'docs/features.md','docs/features.zh-CN.md','docs/retest.md','docs/retest.zh-CN.md','docs/field-note.md','docs/field-note.zh-CN.md',
     'docs/latency.md','docs/latency.zh-CN.md','docs/comparison.md','docs/comparison.zh-CN.md','docs/pairing.md','docs/pairing.zh-CN.md']) {
     for (const [,raw] of read(name).matchAll(/(?:\]\(|(?:href|src)=")([^")#\s]+)/g)) {
