@@ -79,6 +79,7 @@ const remote=row=>row.tomb?row.peer:row.grant[opposite(row.role)]
 const local=row=>row.grant[row.role]
 function permission(row,origin,hosting) {
   check(row && !row.tomb && !row.revoked,'revoked')
+  check(!row.keyError,'vault')
   check(!row.paused,'paused')
   const access=(hosting?local(row):remote(row)).scope
   check(access,'direction')

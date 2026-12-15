@@ -236,7 +236,7 @@ class DesktopDevices {
         return d.bus.checkNow(r.grantId)
       }
       case 'network':d.bus?.refresh();return true
-      case 'pause':d.pause(data.id,true);return true
+      case 'pause':await d.pause(data.id,true);return true
       case 'resume':{
         const r=d.record(data.id)
         check(r.paused && !r.revoked,'paused')
@@ -245,7 +245,7 @@ class DesktopDevices {
             code:C.fingerprint(G.remote(r).sign)},r.folder,zh).replace(/^[^\n]+\n/,''),
           zh?'恢复授权':'Resume access')
         check(d.record(data.id)===r,'expired')
-        d.pause(data.id,false);return true
+        await d.pause(data.id,false);return true
       }
       case 'edit':check(!this.io.sharing(),'busy');d.edit(data.id,data.patch);return true
       case 'revoke':
@@ -264,7 +264,8 @@ class DesktopDevices {
         finally{this.confirming=false}
         check(ok && !this.io.sharing() && d.record(data.id)===r,'canceled')
         d.revoke(data.id,remove)
-        return true
+        const removed=await d.store.pending(r.grantId)
+        return {cleanupPending:removed===false}
       }
       case 'settings':{
         check(!this.io.sharing() && !this.confirming,'busy')
@@ -326,7 +327,7 @@ class DesktopDevices {
     const d=this.directory
     for(const s of [...d.sessions.values()]){
       if(s.id===(id||(s.host?s.id:this.selected))){
-        try{d.pause(s.row.id,true)}catch{d.stop(s.row,'paused')}
+        d.pause(s.row.id,true).catch(()=>d.stop(s.row,'paused'))
       }
     }
     d.stopAll('canceled')

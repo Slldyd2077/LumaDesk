@@ -8,11 +8,35 @@ const C=require('./crypto.cjs')
 // The signing and key-agreement identity and the record-encryption key
 // live in a separate OS-protected envelope. SQLite never holds a private key.
 function systemVault(safeStorage) {
+  const grants=require('./keyring.cjs').grants()
+  if(process.platform==='darwin'){
+    // A random keychain reference is the only identity data in the profile.
+    // Separate accounts do not race to initialize a shared browser key.
+    return {
+      grants,
+      async protect(s){
+        const handle=C.nonce()
+        const bytes=Buffer.from(s)
+        try{
+          await grants.set(C.hash('mac-identity',handle),bytes)
+          return Buffer.from('LDK2.'+handle)
+        }finally{bytes.fill(0)}
+      },
+      async recover(buf){
+        const ref=buf.toString()
+        C.check(ref.startsWith('LDK2.') && C.token(ref.slice(5)),'vault')
+        const item=C.hash('mac-identity',ref.slice(5))
+        const bytes=(await grants.read([item])).get(item)
+        C.check(Buffer.isBuffer(bytes),'vault')
+        try{return bytes.toString()}finally{bytes.fill(0)}
+      }
+    }
+  }
   async function requireVault() {
-    C.check(['darwin','win32'].includes(process.platform) && await safeStorage.isAsyncEncryptionAvailable(),'vault')
+    C.check(process.platform==='win32' && await safeStorage.isAsyncEncryptionAvailable(),'vault')
   }
   return {
-    grants:require('./keyring.cjs').grants(),
+    grants,
     async protect(s) { await requireVault(); return safeStorage.encryptStringAsync(s) },
     async recover(buf) { await requireVault();return (await safeStorage.decryptStringAsync(buf)).result }
   }
@@ -46,6 +70,9 @@ class DeviceStore {
   #identity
   #pending
   #keys=new Map()
+  #writing=new Map()
+  #cleanup=new Map()
+  #closed=false
   #recordKey
   #locked=false
   constructor(dir,vault) {
@@ -57,7 +84,7 @@ class DeviceStore {
   get identity(){return this.#identity}
   get locked(){return this.#locked}
   #database(){
-    C.check(!this.#locked,'storage')
+    C.check(!this.#locked && !this.#closed,'storage')
     if(this.#db)return this.#db
     fs.mkdirSync(this.#dir,{recursive:true,mode:0o700})
     C.check(fs.lstatSync(this.#dir).isDirectory(),'storage')
@@ -66,9 +93,10 @@ class DeviceStore {
     try{
       db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=1500; PRAGMA secure_delete=ON; PRAGMA synchronous=FULL;')
       const version=db.prepare('PRAGMA user_version').get().user_version
-      C.check(version===0||version===1||version===2,'schema')
+      C.check(version>=0&&version<=3,'schema')
       if(version===0)db.exec('BEGIN IMMEDIATE; CREATE TABLE devices (key TEXT PRIMARY KEY, payload BLOB NOT NULL) STRICT; CREATE TABLE preferences (id INTEGER PRIMARY KEY CHECK (id=1), value TEXT NOT NULL) STRICT; PRAGMA user_version=1; COMMIT;')
       if(version<2)db.exec('BEGIN IMMEDIATE; CREATE TABLE revoked (grantId TEXT NOT NULL PRIMARY KEY) STRICT; PRAGMA user_version=2; COMMIT;')
+      if(version<3)db.exec('BEGIN IMMEDIATE; CREATE TABLE pending_erase (grantId TEXT PRIMARY KEY) STRICT; PRAGMA user_version=3; COMMIT;')
       if(process.platform!=='win32')fs.chmodSync(this.#path,0o600)
       this.#db=db
       return db
@@ -100,20 +128,32 @@ class DeviceStore {
       this.#identity=id
       const active=rows.filter(r=>!r.tomb && !r.revoked)
       if(active.length){
-        const anchors=this.#vault.grants.read(active.map(anchor))
+        const anchors=await this.#vault.grants.read(active.map(anchor))
+        C.check(!this.#closed,'closed')
         const revoked=this.#db.prepare('SELECT 1 FROM revoked WHERE grantId=?')
         for(const r of active){
           const value=anchors.get(anchor(r))
-          if(!value || revoked.get(r.grantId)){
-            // Restoring an older SQLite file cannot restore a deleted grant.
+          if(value===undefined || revoked.get(r.grantId)){
+            // Recreate a durable notice after a missing key or a DB rollback.
             r.revoked=true;r.paused=true;r.folder=null
+            const notice=require('./grant.cjs').notice(id,r)
+            this.write({put:[r,notice],retire:r})
+            rows.push(notice)
             continue
           }
-          const keys=C.open(this.#recordKey,'grant/2/'+r.grantId,value)
-          r.paused=r.paused||keys.paused
-          this.#remember(r,keys)
+          try{
+            C.check(Buffer.isBuffer(value),'vault')
+            const keys=C.open(this.#recordKey,'grant/2/'+r.grantId,value)
+            r.paused=r.paused||keys.paused
+            this.#remember(r,keys)
+          }catch{
+            // Quarantine just this one relationship. Do not destroy
+            // unrelated grants or misreport a locked key as deleted.
+            Object.defineProperty(r,'keyError',{value:true})
+          }
         }
       }
+      this.cleanup()
       return {rows,prefs}
     }catch(e){
       this.#locked=true
@@ -149,28 +189,49 @@ class DeviceStore {
       typeof keys.paused==='boolean' && keys.folder===C.hash('local-folder',row.folder),'integrity')
     this.#keys.set(row.grantId,{call,agent})
   }
-  install(row,call,agent) {
+  async install(row,call,agent) {
     const id=row.grantId
     C.check(!this.#db.prepare('SELECT 1 FROM revoked WHERE grantId=?').get(id),'revoked')
     const fields={call:C.encode(call),agent:agent?C.encode(agent):null,
       paused:row.paused,folder:C.hash('local-folder',row.folder)}
-    this.#vault.grants.set(anchor(row),C.seal(this.#recordKey,'grant/2/'+id,fields))
-    this.#remember(row,fields)
+    C.check(!this.#writing.has(id),'busy')
+    const job=Promise.resolve().then(()=>this.#vault.grants.set(anchor(row),C.seal(this.#recordKey,'grant/2/'+id,fields)))
+    this.#writing.set(id,job)
+    try{
+      await job
+      C.check(!this.#closed && !this.#db.prepare('SELECT 1 FROM revoked WHERE grantId=?').get(id),'revoked')
+      this.#remember(row,fields)
+    } finally {this.#writing.delete(id)}
   }
   suspended(row,value) {
     const keys=this.keys(row)
-    this.install({...row,paused:value},keys.call,keys.agent)
+    return this.install({...row,paused:value},keys.call,keys.agent)
   }
   keys(row) {
     const keys=this.#keys.get(row.grantId)
     C.check(keys && !row.revoked,'revoked')
     return keys
   }
-  erase(row) {
-    this.#keys.delete(row.grantId)
-    // Deny locally even when an interrupted keychain operation must be retried.
-    this.#db.prepare('INSERT OR IGNORE INTO revoked(grantId) VALUES(?)').run(row.grantId)
-    this.#vault.grants.remove(anchor(row))
+  cleanup(){
+    if(this.#closed || !this.#db || !this.#identity)return
+    const ids=this.#db.prepare('SELECT grantId FROM pending_erase').all()
+    for(const {grantId} of ids){
+      if(!C.token(grantId) || this.#cleanup.has(grantId))continue
+      const item=anchor({grantId,local:C.pub(this.#identity.sign)})
+      // A delayed in-flight update must not restore a deleted OS item.
+      const purge=async()=>{
+        const update=this.#writing.get(grantId)
+        if(update)await update.catch(()=>{})
+        await this.#vault.grants.remove(item)
+        if(!this.#closed)this.#db.prepare('DELETE FROM pending_erase WHERE grantId=?').run(grantId)
+        return true
+      }
+      this.#cleanup.set(grantId,purge().catch(()=>false).finally(()=>this.#cleanup.delete(grantId)))
+    }
+  }
+  pending(grantId){return this.#cleanup.get(grantId)}
+  pendingErase(){
+    return this.#db?.prepare('SELECT count(*) AS n FROM pending_erase').get().n||0
   }
   savePrefs(prefs){
     this.#database().prepare('INSERT OR REPLACE INTO preferences(id,value) VALUES(1,?)').run(JSON.stringify(preferences(prefs)))
@@ -179,11 +240,16 @@ class DeviceStore {
     C.check(C.token(row.id) && C.token(row.grantId),'storage')
     return row.tomb?'notice/'+row.grantId:'peer/'+row.id
   }
-  write({put=[],remove=[]}){
+  write({put=[],remove=[],retire}){
     C.check(this.#identity && !this.#locked,'vault')
     const db=this.#database()
     db.exec('BEGIN IMMEDIATE')
     try{
+      if(retire){
+        C.check(C.token(retire.grantId),'invalid')
+        db.prepare('INSERT OR IGNORE INTO revoked(grantId) VALUES(?)').run(retire.grantId)
+        db.prepare('INSERT OR IGNORE INTO pending_erase(grantId) VALUES(?)').run(retire.grantId)
+      }
       const del=db.prepare('DELETE FROM devices WHERE key=?')
       const set=db.prepare('INSERT OR REPLACE INTO devices(key,payload) VALUES(?,?)')
       for(const row of remove)del.run(this.#rowKey(row))
@@ -194,8 +260,13 @@ class DeviceStore {
       }
       db.exec('COMMIT')
     }catch {db.exec('ROLLBACK');throw Error('storage')}
+    if(retire){
+      this.#keys.delete(retire.grantId)
+      this.cleanup()
+    }
   }
   close(){
+    this.#closed=true
     this.#db?.close()
     this.#db=undefined
     this.#keys.clear()

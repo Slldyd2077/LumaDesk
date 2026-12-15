@@ -6,6 +6,8 @@ const DeviceView=(()=>{
   const strings={
     mine:['My devices','我的设备'],computers:['Computers','已配对电脑'],favorites:['Pinned','已置顶'],
     add:['Add device','添加设备'],pair:['Pair a computer','配对新电脑'],temporary:['Temporary assistance','临时远程协助'],
+    connectionPath:['Signaling','配对网络'],permissions:['Permissions','当前权限'],connectionState:['Availability','设备状态'],
+    deviceDiag:['Network & access','网络与授权诊断'],
     oneTime:['Use invitation','使用临时邀请'],moreOffline:['Waiting for a verified reply','等待已验证的响应'],
     thisSide:['Paused on this computer','本机已暂停'],otherSide:['Paused by the other owner','对方已暂停'],
     noResponse:['No fresh response yet. The last known state is shown.','尚未收到新回应，保留上次状态。'],
@@ -29,6 +31,8 @@ const DeviceView=(()=>{
     login:['Open LumaDesk when I sign in','登录系统后启动 LumaDesk'],
     loginTip:['Starts the app after system sign-in. It cannot sign in or unlock your computer.','仅在登录系统后启动应用，不能登录或解锁电脑。'],
     loginBlocked:['Available in the installed app only.','此项只在已安装的应用中提供。'],
+    cleanup:['Access revoked. System credential cleanup will retry on launch.','授权已撤销。系统凭据尚未清理，将在下次启动时重试。'],
+    removed:['Device removed','设备已移除'],
     localIdentity:['This computer’s fingerprint','本机身份指纹'],
     noIdentity:['Created only after both owners confirm pairing.','双方机主确认配对后才会保存身份。'],
     intro:['Share a private five-minute link or paste one from your other computer. Check both identities and access before pairing.','创建五分钟有效的私密链接，或粘贴另一台电脑的配对链接。两端都要核对身份和权限。'],

@@ -24,6 +24,7 @@
       <div class="sheet">
         <form id="connect" autocomplete="off">
           <div class="joinBody">
+            <p id="deviceFault" role="alert" hidden></p>
             <div class="introGlyph eyebrow"><i data-icon="monitor" data-size="24"></i></div>
             <h2 data-t="connect"></h2>
             <p class="tagline" data-t="tagline"></p>
@@ -298,6 +299,7 @@
     </div>
     <div class="ordering"><button id="pinDevice" class="quiet"></button><button id="moveUp" class="quiet" data-d="up"></button><button id="moveDown" class="quiet" data-d="down"></button></div>
     <div id="deviceScopes"></div><p id="deviceDates"></p>
+    <details id="deviceDiag"><summary data-d="deviceDiag"></summary><p id="deviceNotes"></p></details>
     <div class="authorization">
       <button id="recheckDevice" data-d="recheck"></button>
       <button id="deviceNetwork" data-d="network"></button>

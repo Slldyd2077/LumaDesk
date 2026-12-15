@@ -94,7 +94,11 @@ function createDeviceUI(ui,api,actions) {
     const count=rows.filter(r=>r.online && !r.revoked).length
     update($('onlineCount'),count+' / '+rows.length+' '+t('on'))
     const issue=profile.err||rows.find(r=>['network','service'].includes(r.status))?.status
-    update($('libraryState'),issue?error(issue):'')
+    const help=issue?error(issue):''
+    update($('libraryState'),help)
+    $('libraryState').title=help
+    $('deviceFault').hidden=!profile.err
+    if(profile.err)update($('deviceFault'),error(profile.err))
   }
   function filter(){
     const query=$('filterDevices').value.trim().toLowerCase()
@@ -255,12 +259,16 @@ function createDeviceUI(ui,api,actions) {
   function inspectStatus(r){
     const text=r.status==='paused'?t(r.paused?'thisSide':'otherSide'):status(r)
     update($('deviceStatus'),text+(r.error?' · '+error(r.error):''))
+    const diagnostic=$('deviceNotes')
+    const capability=(!r.remote||r.revoked)?t('none'):scope(r.remote)
+    update(diagnostic,[t('connectionPath')+' · '+route(r.server),t('permissions')+' · '+capability,
+      t('connectionState')+' · '+text+(r.error?' · '+error(r.error):'')].join('\n'))
     const current=$('deviceScopes')
     const rightsKey=[r.id,r.revoked,ui.lang].join()
     if(current.dataset.row!==rightsKey){
       current.dataset.row=rightsKey
       current.replaceChildren()
-      renderScope(current,t('toPeer'),r.revoked?null:r.remote,route(r.server))
+      renderScope(current,t('toPeer'),r.revoked?null:r.remote,'')
       renderScope(current,t('toLocal'),r.revoked?null:r.local,'')
     }
     update($('pauseDevice'),t(r.paused?'resume':'pause'))
@@ -288,6 +296,7 @@ function createDeviceUI(ui,api,actions) {
     $('renameDevice').placeholder=r.original
     $('deviceType').value=r.type
     $('deviceInfoNote').textContent=''
+    $('deviceDiag').open=!!r.error
     inspectStatus(r)
     $('deviceInfo').showModal()
     $('renameDevice').focus()
@@ -323,9 +332,9 @@ function createDeviceUI(ui,api,actions) {
     update($('deviceInfoNote'),t('saved'))
   },'deviceInfoNote')
   for(const [id,op] of [['removeDevice','remove'],['revokeDevice','revoke']])act(id,async()=>{
-    await call(op,{id:selected,lang:ui.lang})
+    const result=await call(op,{id:selected,lang:ui.lang})
     $('deviceInfo').close()
-    ui.notice(t(op==='remove'?'remove':'revoked'))
+    ui.notice(t(result.cleanupPending?'cleanup':op==='remove'?'removed':'revoked'))
   },'deviceInfoNote')
   act('rePair',()=>{$('deviceInfo').close();newPair()})
   act('agentConnect',async()=>{

@@ -52,6 +52,7 @@ class Directory {
     this.timer.unref?.()
   }
   hostState(row){
+    if(row.keyError)return 'permission'
     if(row.paused || this.failed)return 'paused'
     if(row.awaiting)return 'busy'
     if(this.sessions.has(row.id))return 'busy'
@@ -71,7 +72,7 @@ class Directory {
     const {phase='unknown',detail=null,last:seen}=this.bus?.state(r.grantId)||{}
     const here=this.hostState(r)
     const online=!!instance?.active || (phase==='online' && detail!=='asleep')
-    const status=r.revoked?'revoked':r.paused||this.failed?'paused':r.awaiting?'syncing':
+    const status=r.revoked?'revoked':r.keyError?'permission':r.paused||this.failed?'paused':r.awaiting?'syncing':
       instance?.active && visible?'connected':instance && !visible?'busy':instance||dial?'connecting':
       phase==='online'?(detail==='available'?'online':detail):phase
     const access=peer.scope
@@ -81,7 +82,7 @@ class Directory {
       lastOnline:last(r.lastOnline,seen),order:r.order,pinned:r.pinned,quality:r.quality,lastScreen:r.lastScreen,
       local:agent?null:self.scope,remote:access,server:peer.server,online,status,here,
       awaiting:!!r.awaiting,paused:r.paused,revoked:r.revoked,canConnect:!this.failed && !!access && status==='online',
-      error:this.failures.get(r.id)||'',hosting:!!instance?.host,origin:visible?instance?.origin:null,
+      error:r.keyError?'vault':this.failures.get(r.id)||'',hosting:!!instance?.host,origin:visible?instance?.origin:null,
       session:visible && instance?.active?instance.id:null}
   }
   list(agent=false){
@@ -95,9 +96,15 @@ class Directory {
     await this.store.adopt(pair.identity)
     pair.alive()
     check(guard() && !this.closed,'expired')
-    this.store.install(row,pair.call,G.remote(row).scope?.agent?pair.agent:null)
-    try{this.store.write({put:[row]})}
-    catch(e){this.store.erase(row);throw e}
+    try{
+      await this.store.install(row,pair.call,G.remote(row).scope?.agent?pair.agent:null)
+      pair.alive()
+      check(guard() && !this.closed,'expired')
+      this.store.write({put:[row]})
+    }catch(e){
+      if(!this.closed)this.store.write({retire:row})
+      throw e
+    }
     pair.call=pair.agent=null
     const old=this.rows.get(row.id)
     this.dirty.delete(old)
@@ -153,14 +160,31 @@ class Directory {
       this.dirty.add(s.row)
     }
   }
-  pause(id,value){
+  async pause(id,value){
     const r=this.record(id)
     check(!r.revoked && typeof value==='boolean','revoked')
-    if(value) {r.paused=true;this.stop(r,'paused')}
-    try{this.store.suspended(r,value);this.update(r,{paused:value})}
-    catch(e){this.failed=true;this.changed(id);throw e}
-    this.bus.announce(r.grantId)
-    this.bus.check(r.grantId)
+    check(!r.keyError,'vault')
+    if(value){
+      r.paused=true
+      this.stop(r,'paused')
+      this.update(r,{paused:true})
+      this.bus.announce(r.grantId)
+    }
+    try {
+      await this.store.suspended(r,value)
+      if(!this.closed && !r.revoked && !value){
+        this.update(r,{paused:false})
+        this.bus.announce(r.grantId)
+      }
+    }catch(e){
+      if(!r.revoked && !this.closed){
+        r.paused=true
+        this.failures.set(id,'vault')
+        this.changed(id)
+      }
+      throw e
+    }
+    this.bus?.check(r.grantId)
   }
   revoke(id,remove=false){
     const r=this.record(id)
@@ -170,7 +194,7 @@ class Directory {
       const notice=G.notice(this.store.identity,r)
       r.revoked=true;r.folder=null
       this.dirty.delete(r)
-      try{this.store.erase(r);this.store.write({put:[notice,...(remove?[]:[r])],remove:remove?[r]:[]})}
+      try{this.store.write({put:[notice,...(remove?[]:[r])],remove:remove?[r]:[],retire:r})}
       catch(e){this.failed=true;this.changed(id);throw e}
       this.notices.set(notice.grantId,notice)
       this.bus.add(notice)
@@ -197,8 +221,8 @@ class Directory {
       if(!row.tomb){
         row.paused=true;row.revoked=true;row.folder=null
         this.stop(row,'revoked',false)
-        this.store.erase(row)
-        this.update(row,{revoked:true,paused:true,folder:null})
+        this.store.write({put:[row],retire:row})
+        this.changed(row.id)
       }
       this.bus.send(grant,{k:'revoked',proof:C.signature(this.store.identity.sign,'revoked',grant)})
       if(!row.tomb)this.bus.forget(grant)
@@ -213,7 +237,7 @@ class Directory {
       }
       return
     }
-    if(row.revoked||this.rows.get(row.id)!==row||this.failed)return
+    if(row.revoked||row.keyError||this.rows.get(row.id)!==row||this.failed)return
     if(m.k==='saved-query'){
       this.bus.send(grant,{k:'saved',...this.receipt(row.id)})
       return
@@ -368,7 +392,7 @@ class Directory {
     }
     if(!this.receiptAt || now>=this.receiptAt) {
       this.receiptAt=now+2000
-      for(const r of this.rows.values())if(r.awaiting && !r.revoked && !r.paused && this.bus.connected(r.grantId))
+      for(const r of this.rows.values())if(r.awaiting && !r.keyError && !r.revoked && !r.paused && this.bus.connected(r.grantId))
         this.bus.send(r.grantId,{k:'saved-query'})
     }
     if(now>=this.flushAt){

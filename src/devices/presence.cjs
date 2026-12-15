@@ -239,7 +239,6 @@ class Presence {
           this.phase(link,'offline')
         } else if(allowed.includes(m.state)) {
           this.phase(link,'online',m.state)
-        for(const [started,finish] of link.checks)if(sent>=started)finish(m.state==='available'?'online':m.state)
         }
       } else {
         this.onRecord(link.row,m)

@@ -40,8 +40,8 @@ if(process.env.LUMA_TEST_OS_VAULT!=='1'){
     }
     for(const op of ['set','read','remove']){
       const run=vault.grants[op]
-      vault.grants[op]=(...args)=>{
-        try{return run(...args)}
+      vault.grants[op]=async(...args)=>{
+        try{return await run(...args)}
         catch(e){globalThis.labTestError='grant '+op+' '+e.name;throw e}
       }
     }
