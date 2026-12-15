@@ -15,6 +15,7 @@ assert.ok(base && real(base).startsWith(real(tmpdir())+require('node:path').sep+
 assert.ok(real(app.getPath('userData')).startsWith(real(base)+require('node:path').sep))
 const source=process.env.LUMA_TEST_SOURCE||join(__dirname,'..')
 const root=join(source,'src')
+require('node:os').hostname=()=>require('node:path').basename(app.getPath('userData'))
 const C=require(join(root,'devices/crypto.cjs'))
 const key=Buffer.from(process.env.LUMA_ISOLATED_KEY,'base64url')
 assert.equal(key.length,32)
@@ -54,7 +55,7 @@ if(process.env.LUMA_TEST_OS_VAULT!=='1'){
 const network=require(join(root,'devices/transport.cjs'))
 const open=network.open
 const port=Number(process.env.LUMA_LAB_PORT)
-assert.ok(Number.isInteger(port)&&port>48000&&port<=65000)
+assert.ok(Number.isInteger(port)&&port>=1024&&port<=65535)
 const stats=globalThis.labState={notices:0,allow:true,drop:false,msgCount:0,
   bytes:0,sockets:0,screenCount:0,realVault:process.env.LUMA_TEST_OS_VAULT==='1'}
 network.open=options=>{

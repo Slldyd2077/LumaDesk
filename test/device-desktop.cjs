@@ -12,7 +12,22 @@ const output=process.env.LUMA_DEVICE_ART
 const shared=process.env.LUMA_TEST_PUBLIC_DEVICES==='1'
 function lab(){
   const base=mkdtempSync(join(realpathSync(tmpdir()),'luma-paired-'))
-  const port=String(randomInt(50000,61000))
+  let port=String(randomInt(50000,61000))
+  let reserved=false
+  async function reservePort(){
+    if(reserved)return
+    // Ask the OS for a free UDP port. Windows runners may reserve large
+    // portions of the dynamic port range for virtualization.
+    const socket=require('node:dgram').createSocket('udp4')
+    try{
+      await new Promise((resolve,reject)=>{
+        socket.once('error',reject)
+        socket.bind(0,'0.0.0.0',resolve)
+      })
+      port=String(socket.address().port)
+      reserved=true
+    }finally{socket.close()}
+  }
   const folder=join(base,'entry')
   mkdirSync(folder)
   writeFileSync(join(folder,'package.json'),JSON.stringify({name:'isolated-lumadesk',version:pkg.version,main:'entry.cjs'}))
@@ -28,6 +43,7 @@ function lab(){
   }
   async function boot(id,options={}){
     await quit(id)
+    if(process.platform==='win32')await reservePort()
     if(!keys.has(id))keys.set(id,randomBytes(32).toString('base64url'))
     const profile=join(base,id)
     mkdirSync(profile,{recursive:true,mode:0o700})
