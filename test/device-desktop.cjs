@@ -1,7 +1,7 @@
 'use strict'
 
 const {_electron}=require('playwright')
-const {mkdtempSync,mkdirSync,writeFileSync,rmSync,existsSync}=require('node:fs')
+const {mkdtempSync,mkdirSync,writeFileSync,rmSync,realpathSync}=require('node:fs')
 const {join,resolve}=require('node:path')
 const {tmpdir}=require('node:os')
 const {randomInt,randomBytes}=require('node:crypto')
@@ -11,12 +11,13 @@ const pkg=require('../package.json')
 const output=process.env.LUMA_DEVICE_ART
 const shared=process.env.LUMA_TEST_PUBLIC_DEVICES==='1'
 function lab(){
-  const base=mkdtempSync(join(tmpdir(),'luma-paired-'))
+  const base=mkdtempSync(join(realpathSync(tmpdir()),'luma-paired-'))
   const port=String(randomInt(50000,61000))
   const folder=join(base,'entry')
   mkdirSync(folder)
   writeFileSync(join(folder,'package.json'),JSON.stringify({name:'isolated-lumadesk',version:pkg.version,main:'entry.cjs'}))
-  writeFileSync(join(folder,'entry.cjs'),'require('+JSON.stringify(require.resolve('./device-bootstrap.cjs'))+')')
+  const entry=JSON.stringify(require.resolve('./device-bootstrap.cjs'))
+  writeFileSync(join(folder,'entry.cjs'),'try{require('+entry+')}catch(e){console.error("Isolated boot",e.name,e.code,e.stack?.split("\\n").find(line=>line.includes("device-bootstrap.cjs:")));process.exit(1)}')
   const keys=new Map(),apps=new Map()
   async function quit(id){
     const item=apps.get(id)
@@ -29,9 +30,10 @@ function lab(){
     await quit(id)
     if(!keys.has(id))keys.set(id,randomBytes(32).toString('base64url'))
     const profile=join(base,id)
+    mkdirSync(profile,{recursive:true,mode:0o700})
     if(output)mkdirSync(output,{recursive:true})
     const app=await _electron.launch({
-      executablePath:require('electron'),
+      executablePath:require('electron'),timeout:30000,
       args:['--user-data-dir='+profile,'--disable-background-timer-throttling','--disable-backgrounding-occluded-windows',
         '--disable-renderer-backgrounding',folder],
       env:{...process.env,LUMA_DRY_RUN:'1',LUMA_LAB_PORT:port,LUMA_ISOLATED_KEY:keys.get(id),LUMA_TEST_ROOT:base},
@@ -94,7 +96,19 @@ function lab(){
     for(const id of [...apps.keys()])await quit(id).catch(()=>{})
     rmSync(base,{recursive:true,force:true,maxRetries:5})
   }
-  return {base,boot,quit,cleanup,apps}
+  // Synthetic database seeding for capacity/layout tests, never packaged.
+  function testProfile(id) {
+    assert.ok(!apps.has(id) && !keys.has(id))
+    const secret=randomBytes(32)
+    keys.set(id,secret.toString('base64url'))
+    const C=require('../src/devices/crypto.cjs')
+    const {DeviceStore}=require('../src/devices/store.cjs')
+    return new DeviceStore(join(base,id,'device-library'),{
+      protect:async v=>C.seal(secret,'temporary-profile',v),
+      recover:async b=>C.open(secret,'temporary-profile',b)
+    })
+  }
+  return {base,boot,quit,cleanup,apps,testProfile,port:Number(port)}
 }
 
 async function pair(a,b,opts={}){
@@ -119,6 +133,8 @@ async function pair(a,b,opts={}){
   }
   await h.waitForSelector('#pairMyName')
   await v.waitForSelector('#pairMyName')
+  assert.equal(await h.isChecked('#pairIncoming'),false)
+  await h.check('#pairIncoming')
   assert.equal(await h.isChecked('#pairAgent'),false)
   assert.equal(await h.isChecked('#pairControl'),false)
   assert.equal(await v.isChecked('#pairIncoming'),false)

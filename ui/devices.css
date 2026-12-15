@@ -20,8 +20,10 @@
   border-radius:var(--r-control); background:var(--input); min-height:var(--hit); padding:0 var(--s2); cursor:pointer; }
 #orderDevices { max-width:144px; }
 #listDevices { min-height:var(--hit); width:var(--hit); }
-#libraryState { color:var(--warning); margin-top:var(--s3); }
-#deviceHome section { margin-top:var(--s6); }
+#deviceHome #libraryState { display:block; color:var(--warning); height:20px; line-height:20px; font-size:var(--caption);
+  margin-top:var(--s1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#deviceHome section { margin-top:var(--s5); }
+#libraryState + section:not([hidden]),#favorites[hidden] + #collection { margin-top:0; }
 #deviceHome h3 { font-size:var(--body); font-weight:var(--label); }
 #deviceHome h3+ul { margin-top:var(--s3); }
 .devices { list-style:none; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(272px,100%),1fr));
@@ -63,7 +65,7 @@
 @keyframes waitingDevice { to {opacity:.42} }
 .deviceMore { grid-area:more; align-self:center; }
 .deviceTime { grid-area:date; align-self:center; white-space:normal; display:-webkit-box; -webkit-line-clamp:2;
-  -webkit-box-orient:vertical; height:36px; font-variant-numeric:tabular-nums; }
+  -webkit-box-orient:vertical; max-height:36px; font-variant-numeric:tabular-nums; }
 .deviceConnect { grid-area:connect; min-width:92px; justify-self:end; align-self:center; }
 #deviceEmpty { text-align:center; margin-block:var(--s12); }
 .tempEntry { gap:var(--s3); border-top:1px solid var(--line); padding-top:var(--s5); }

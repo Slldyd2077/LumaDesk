@@ -6,8 +6,12 @@ const DeviceView=(()=>{
   const strings={
     mine:['My devices','我的设备'],computers:['Computers','已配对电脑'],favorites:['Pinned','已置顶'],
     add:['Add device','添加设备'],pair:['Pair a computer','配对新电脑'],temporary:['Temporary assistance','临时远程协助'],
+    oneTime:['Use invitation','使用临时邀请'],moreOffline:['Waiting for a verified reply','等待已验证的响应'],
+    thisSide:['Paused on this computer','本机已暂停'],otherSide:['Paused by the other owner','对方已暂停'],
+    needsHost:['The other owner must allow a connection in at least one direction.','双方至少需要选择一个连接方向。'],
+    existing:['Connected','已连接'],localGrant:['Granted here','本机授权'],snapshot:['Check now','立即检查'],
     tempHelp:['An invitation grants access once. Approval is required on the other computer.','使用一次性邀请，每次连接都由被控端确认。'],
-    custom:['Custom order','自定义顺序'],byName:['Name','按名称'],byStatus:['Online first','在线优先'],byTime:['Last connected','最近连接'],
+    custom:['Custom','自定义'],byName:['Name','按名称'],byStatus:['Online','在线优先'],byTime:['Recent','最近连接'],
     sort:['Sort devices','设备排序'],list:['Compact list','紧凑列表'],grid:['Grid view','网格视图'],search:['Search devices','搜索设备'],
     noDevices:['No devices match this search.','没有匹配的设备。'],noAccess:['No incoming access','不允许连接'],
     manage:['Device & permissions','设备与授权'],more:['Manage','管理设备'],connect:['Connect','连接'],switch:['Switch to','切换到'],

@@ -5,13 +5,14 @@
 const {app,dialog}=require('electron')
 const {join,resolve}=require('node:path')
 const {tmpdir}=require('node:os')
-const {randomBytes}=require('node:crypto')
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
 const base=process.env.LUMA_TEST_ROOT
 assert.equal(process.env.LUMA_DRY_RUN,'1')
-assert.ok(base && resolve(base).startsWith(resolve(tmpdir())+require('node:path').sep+'luma-paired-'))
-assert.ok(resolve(app.getPath('userData')).startsWith(resolve(base)+require('node:path').sep))
+// macOS may canonicalize /var to /private/var before Electron starts.
+const real=value=>fs.realpathSync(value)
+assert.ok(base && real(base).startsWith(real(tmpdir())+require('node:path').sep+'luma-paired-'))
+assert.ok(real(app.getPath('userData')).startsWith(real(base)+require('node:path').sep))
 const source=process.env.LUMA_TEST_SOURCE||join(__dirname,'..')
 const root=join(source,'src')
 const C=require(join(root,'devices/crypto.cjs'))

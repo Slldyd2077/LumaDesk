@@ -10,10 +10,17 @@ function createDeviceUI(ui,api,actions) {
   let profile={prefs:{list:false,sort:'custom',background:false}},temporary=false,selected,context
   let state='home',lang='',order=[]
   const sys=row=>row.platform==='darwin'?'macOS':'Windows'
-  const identity=r=>r.name+' · '+r.fingerprint.slice(0,9)
+  const identity=r=>r.name+' · '+r.fingerprint
   const status=r=>t(({network:'localDown',display:'changed'})[r.status]||r.status)
   const time=n=>n?new Date(n).toLocaleString(ui.lang==='zh'?'zh-CN':'en-US',{
     year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):t('never')
+  const shortTime=n=>{
+    if(!n)return t('never')
+    const d=new Date(n)
+    return d.toDateString()===new Date().toDateString()?
+      d.toLocaleTimeString(ui.lang==='zh'?'zh-CN':'en-GB',{hour:'2-digit',minute:'2-digit',hour12:false}):
+      [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('.')
+  }
   const route=v=>v==='lan'||!v||v.startsWith('ws:')?t('lan'):v+' · '+t('public')
   const service=s=>s.startsWith('ws:')?'lan':s
   const scope=rights=>rights ? [rights.control?t('access'):t('view'),rights.agent?t('independent'):'',
@@ -78,7 +85,7 @@ function createDeviceUI(ui,api,actions) {
     if(lang!==ui.lang){
       lang=ui.lang;names()
       for(const r of model.values())paint(r)
-      filter()
+      filter();renderStatus()
     }
     if(next==='home' && model.size && before!=='home')$('filterDevices').focus({preventScroll:true})
   }
@@ -166,8 +173,10 @@ function createDeviceUI(ui,api,actions) {
       update(detail,r.error?error(r.error):allowed)
       detail.title=detail.textContent
       detail.classList.toggle('invalid',!!r.error)
-      update(age,r.online?t('lastSession')+' · '+time(r.lastConnected):t('lastSeen')+' · '+time(r.lastOnline))
-      age.title=age.textContent
+      const when=r.online?r.lastConnected:r.lastOnline
+      const moment=r.online?t('lastSession'):t('lastSeen')
+      update(age,moment+' · '+shortTime(when))
+      age.title=moment+' · '+time(when)
       const existing=!!r.session&&!r.hosting
       button.disabled=!(existing||r.canConnect)
       if(compact)main.disabled=button.disabled
@@ -243,7 +252,16 @@ function createDeviceUI(ui,api,actions) {
       ' · '+x.width+'×'+x.height+' · '+x.scale+'%').join('\n')].join('\n')
   }
   function inspectStatus(r){
-    update($('deviceStatus'),status(r)+(r.error?' · '+error(r.error):''))
+    const text=r.status==='paused'?t(r.paused?'thisSide':'otherSide'):status(r)
+    update($('deviceStatus'),text+(r.error?' · '+error(r.error):''))
+    const current=$('deviceScopes')
+    const rightsKey=[r.id,r.revoked,ui.lang].join()
+    if(current.dataset.row!==rightsKey){
+      current.dataset.row=rightsKey
+      current.replaceChildren()
+      renderScope(current,t('toPeer'),r.revoked?null:r.remote,route(r.server))
+      renderScope(current,t('toLocal'),r.revoked?null:r.local,'')
+    }
     update($('pauseDevice'),t(r.paused?'resume':'pause'))
     $('pauseDevice').hidden=r.revoked
     $('revokeDevice').hidden=r.revoked
@@ -267,10 +285,6 @@ function createDeviceUI(ui,api,actions) {
     $('renameDevice').placeholder=r.original
     $('deviceType').value=r.type
     $('deviceInfoNote').textContent=''
-    const scopes=$('deviceScopes')
-    scopes.replaceChildren()
-    renderScope(scopes,t('toPeer'),r.revoked?null:r.remote,route(r.server))
-    renderScope(scopes,t('toLocal'),r.revoked?null:r.local,r.revoked?t('none'):r.here==='available'?t('online'):t(r.here))
     inspectStatus(r)
     $('deviceInfo').showModal()
     $('renameDevice').focus()
@@ -381,7 +395,7 @@ function createDeviceUI(ui,api,actions) {
     context.info=data
     $('pairMyName').value=data.name
     for(const id of ['pairControl','pairAgent','pairFind','pairTransfer'])$(id).checked=false
-    $('pairIncoming').checked=s.host && data.canView
+    $('pairIncoming').checked=false
     $('pairIncoming').disabled=!data.canView
     $('pairControl').disabled=!data.canControl
     $('pairFolderPath').textContent=''
@@ -602,6 +616,10 @@ function createDeviceUI(ui,api,actions) {
     activate:id=>call('activate',{id,lang:ui.lang}),
     online:id=>call('active',{id}),
     preference:(id,slot,quality)=>call('preference',{id,slot,quality}).catch(()=>{}),
-    finished:(_ticket,why)=>ui.notice(!why||why==='closed'?t('stopped'):error(why)),
+    finished:(ticket,why)=>{
+      const r=model.get(ticket.device)
+      const code=r && ['paused','revoked'].includes(r.status)?r.status:why
+      ui.notice(!code||code==='closed'?t('stopped'):error(code))
+    },
     failure:fail}
 }

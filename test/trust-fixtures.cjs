@@ -15,10 +15,10 @@ function vault(key=C.nonce()){
 }
 const screen={slot:1,label:'Panel',width:1920,height:1080,scale:100,key:C.nonce()}
 const rights=(options={})=>({screens:[screen],control:false,find:false,transfer:false,agent:false,folder:null,...options})
-function exchange(left,right,{server='lan',allow=rights(),reverse=null,name='Desk',at=Date.now,initial}={}){
+function exchange(left,right,{server='lan',allow=rights(),reverse=null,name='Desk',platform='win32',at=Date.now,initial}={}){
   const binding=C.nonce()
   const build=(d,role)=>new Pair({identity:d.store.identity,role,binding,server,version:'0.5.0',
-    platform:role==='host'?'win32':'darwin',now:at,expires:at()+240000})
+    platform:role==='host'?platform:'darwin',now:at,expires:at()+240000})
   const a=build(left,'host'),b=build(right,'guest')
   const l=a.propose({name,type:'desktop',rights:allow})
   const r=b.propose({name:'Viewer',type:'macbook',rights:reverse})

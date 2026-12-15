@@ -122,6 +122,7 @@ class DesktopDevices {
       if(find)check(this.chosen,'folder')
       rights={screens,control,agent,find,transfer,folder:find?this.chosen.name:null}
     }else check(!control && !agent && !find && !transfer && !slots.length,'scope')
+    check(incoming || !p.other || p.other.scope,'scope')
     const message=p.propose({name,type,rights,folder:this.chosen})
     return {message,review:p.review()}
   }
