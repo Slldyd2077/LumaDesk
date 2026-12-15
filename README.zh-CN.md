@@ -29,13 +29,13 @@ github.com/Slldyd2077/LumaDesk
 ```
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" alt="下载 Windows x64 安装程序" width="236"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.2-preview.1/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" alt="下载 Windows x64 安装程序" width="236"></a>
   &nbsp;
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/LumaDesk-macOS-arm64-0.3.0.zip"><img src="docs/brand/macos.svg" alt="下载 Apple 芯片 Mac 压缩包" width="236"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.2-preview.1/LumaDesk-macOS-arm64-0.3.2.zip"><img src="docs/brand/macos.svg" alt="下载 Apple 芯片 Mac 压缩包" width="236"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.3.0-preview.2"><strong>预览版 0.3.0</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.3.2-preview.1"><strong>预览版 0.3.2</strong></a> &nbsp;·&nbsp;
   <a href="install.json">SHA-256 校验值</a> &nbsp;·&nbsp;
   <a href="docs/retest.zh-CN.md">更新与回退</a>
 </p>
@@ -110,7 +110,7 @@ bash scripts/install.sh
 
 「智能体专注」会收起次要控件，保持画面位置不变。<kbd>Esc</kbd> 和 Mac 的 <kbd>⌘</kbd> + <kbd>D</kbd> 留在本机。要向远端发送 Esc，点「Esc ↗」。
 
-想用 [Mac 版 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) 试一试？请在被控端打开[离线测试页](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/probe.html)，保持远程窗口完整可见，再把这段话交给它。
+想用 [Mac 版 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) 试一试？请在被控端打开[离线测试页](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.2-preview.1/probe.html)，保持远程窗口完整可见，再把这段话交给它。
 
 > 只在远程测试页内操作。依次点击 A、E、I 各一次，把「读数」旁的六个字符填入「答案」。填完就停。
 
@@ -130,7 +130,7 @@ bash scripts/install.sh
 
 机主可以指定一个文件夹供你按文件名搜索。对照相对路径、大小和修改时间，就能在文件管理器里定位目标文件，无需打开它。
 
-**[智能体收发指南](docs/agent-files.zh-CN.md)** · 在 0.3.2 候选版中点「收发」，或按 F6 再按 F。选方向后核对目标文件夹，再点文件旁的发送或接收。
+**[智能体收发指南](docs/agent-files.zh-CN.md)** · 点「收发」，或按 F6 再按 F。选方向后核对目标文件夹，再点文件旁的发送或接收。
 
 收发文件需要机主另外授权，你也需要选择本地目录。文件保存成功且双方 SHA-256 摘要一致后，传输才算完成。切换屏幕会暂停队列，断开后无法续传。
 

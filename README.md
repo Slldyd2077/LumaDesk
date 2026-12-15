@@ -30,13 +30,13 @@ Do not start sharing.
 ```
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" alt="Download Windows x64 installer" width="236"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.2-preview.1/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" alt="Download Windows x64 installer" width="236"></a>
   &nbsp;
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/LumaDesk-macOS-arm64-0.3.0.zip"><img src="docs/brand/macos.svg" alt="Download macOS archive for Apple silicon" width="236"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.2-preview.1/LumaDesk-macOS-arm64-0.3.2.zip"><img src="docs/brand/macos.svg" alt="Download macOS archive for Apple silicon" width="236"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.3.0-preview.2"><strong>Preview 0.3.0</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.3.2-preview.1"><strong>Preview 0.3.2</strong></a> &nbsp;·&nbsp;
   <a href="install.json">SHA-256</a> &nbsp;·&nbsp;
   <a href="docs/retest.md">Rollback guide</a>
 </p>
@@ -111,7 +111,7 @@ The host can also disconnect from the floating strip. After switching, check the
 
 **Agent focus** hides secondary controls without moving the picture. Escape and Mac <kbd>⌘</kbd> + <kbd>D</kbd> stay local. Use **Esc ↗** to send Escape to the host.
 
-For [Skydive on Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), keep the viewer visible. Open the [offline test page](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/probe.html) on the host and try this prompt.
+For [Skydive on Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), keep the viewer visible. Open the [offline test page](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.2-preview.1/probe.html) on the host and try this prompt.
 
 > Stay inside the remote test page. Click A, E and I once each, in order. Read the six characters beside Code and type them into Answer. Stop there.
 
@@ -131,7 +131,7 @@ Check the host for **3 AEI** and an exact match. To measure Skydive’s success 
 
 The host can share a single folder for filename searches. Compare the path, size and modification time, then reveal the match in the file manager without opening it.
 
-**[Send or receive with an agent](docs/agent-files.md)** · In the 0.3.2 candidate, click **Transfer** or press **F6** followed by **F**. Select a direction and check the destination before using the button beside a file.
+**[Send or receive with an agent](docs/agent-files.md)** · Click **Transfer** or press **F6** followed by **F**. Select a direction and check the destination before using the button beside a file.
 
 For transfers, the host grants separate permission and the viewer chooses a local folder. A transfer completes after the file is saved and both SHA-256 digests match. Switching displays pauses the queue. Transfers cannot resume after disconnection.
 
