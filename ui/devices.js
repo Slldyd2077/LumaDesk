@@ -614,21 +614,31 @@ function createDeviceUI(ui,api,actions) {
     const s=actions.call(data.id)
     if(!s || s.trusted.origin!=='agent' || s.host || !s.online)return {error:'expired'}
     if(data.op==='disconnect'){actions.end(s);return {disconnected:true}}
+    if(data.op==='tool'){
+      if(data.deadline<=Date.now())return {error:'stale'}
+      if(data.name!=='select_display')return actions.tool(s,data)
+      if(s.toolClient && s.toolClient!==data.client)return {error:'owner'}
+      if(s.localOnly||s.toolsSuspended)return {error:'paused'}
+      data={...data,op:'select',slot:data.args.display,structured:true}
+    }
     if(data.op==='diagnostics')return s.history?.samples?.at(-1)||{pending:true}
     if(data.op!=='select' || document.querySelector('dialog[open]'))return {error:'busy'}
+    if(s.toolsSuspended && actions.current()===s)return {error:'paused'}
     const item=s.surfaces.find(x=>x.slot===data.slot)
     if(!item)return {error:'display'}
     if(s.pendingSelection)return {error:'busy'}
     if(actions.current()!==s || s.selected!==item)await actions.select(item)
     if(s.closed||s.selected!==item||actions.current()!==s)return {error:'busy'}
     const presented=()=>s.selected===item && actions.current()===s && $('viewer').dataset.feed==='live'
-    if(presented())return {presented:true,slot:item.slot}
+    const ready=()=>data.structured?{presented:true,display:item.slot,generation:s.generation,sessionId:s.trusted.id}:
+      {presented:true,slot:item.slot}
+    if(presented())return ready()
     if(s.localOnly)return {error:'paused'}
     return new Promise(resolve=>{
       const done=ok=>{
         clearTimeout(timer)
         if(s.pendingSelection===done)s.pendingSelection=null
-        resolve(ok && s.selected===item && actions.current()===s?{presented:true,slot:item.slot}:{error:'picture'})
+        resolve(ok && s.selected===item && actions.current()===s?ready():{error:'picture'})
       }
       const timer=setTimeout(()=>done(false),18500)
       s.pendingSelection=done
@@ -650,7 +660,8 @@ function createDeviceUI(ui,api,actions) {
       const s=actions.call(id)
       if(s && actions.current()!==s)actions.select(s.lastTarget||s.surfaces[0])
     }
-    if(type==='agent')agent(data).then(result=>call('result',{key:data.key,result})).catch(()=>{})
+    if(type==='agent')agent(data).catch(()=>({error:'unconfirmed'}))
+      .then(result=>call('result',{key:data.key,result})).catch(()=>{})
     if(type==='pair-expired' && context)abortError(context.s,Error('expired'))
     if(type==='error')ui.notice(error(data.error))
   }

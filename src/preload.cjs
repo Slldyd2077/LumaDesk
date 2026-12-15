@@ -55,7 +55,14 @@ contextBridge.exposeInMainWorld('desk', {
 // The caller never supplies an origin. The main process filters the
 // directory, checks the signed agent grant and binds actions to its calls.
 const request=(name,id,slot)=>ipcRenderer.invoke('device-agent',name,id,slot)
+const toolNames=['list_devices','get_device_status','get_device_capabilities','connect_device','disconnect_device',
+  'list_displays','select_display','get_session_status','get_frame_status','wait_for_frame','get_diagnostics',
+  'get_foreground_application','get_focused_control','send_text','send_shortcut','find_file','send_file',
+  'receive_file','get_transfer_status','pause_transfer','resume_transfer','cancel_transfer']
+const tool=(name,args={})=>ipcRenderer.invoke('agent-v1',name,args)
+const methods=Object.fromEntries(toolNames.map(name=>[name,args=>tool(name,args)]))
 contextBridge.exposeInMainWorld('LumaDeskAgent',{
+  version:1,invoke:tool,...methods,
   list:()=>request('list'),
   status:id=>request('status',id),
   capabilities:id=>request('capabilities',id),

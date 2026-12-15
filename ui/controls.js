@@ -37,7 +37,7 @@ function remoteCode(code, local, remote, enabled) {
 function shortcutKeys(name, remote) {
   const mac = remote === 'darwin'
   const mod = mac ? 'MetaLeft' : 'ControlLeft'
-  const common = { escape:['Escape'], copy:[mod,'KeyC'], paste:[mod,'KeyV'], undo:[mod,'KeyZ'],
+  const common = { escape:['Escape'],selectAll:[mod,'KeyA'],browserAddress:[mod,'KeyL'], copy:[mod,'KeyC'], paste:[mod,'KeyV'], undo:[mod,'KeyZ'],
     switch:[mac ? mod : 'AltLeft','Tab'] }
   if (Object.hasOwn(common,name)) return common[name]
   if (remote !== 'win32') return
@@ -72,8 +72,9 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
       video.srcObject?.getVideoTracks()[0] === track && !video.paused && !video.ended &&
       video.readyState >= 2 && video.videoWidth > 1 && video.videoHeight > 1
   }
+  function ready(){return online() && peer.control && !local && presented && playable()}
   function controlling() {
-    return online() && peer.control && !local && presented && playable()
+    return ready() && !peer.exclusive
   }
   function send(input, lossy = false, created) {
     if (!controlling()) return false
@@ -254,7 +255,7 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
     for (const code of combo.reverse()) send({ type: 'key', code, down: false })
   }
   return {
-    key, setTrack, sourceState, send, shortcut, release, controlling,
+    key, setTrack, sourceState, send, shortcut, release, controlling, ready,
     start() { ui.feed('waiting'); awaitFrame() },
     local(enabled) {
       if (enabled) release()

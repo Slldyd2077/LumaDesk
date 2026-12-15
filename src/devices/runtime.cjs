@@ -306,6 +306,12 @@ class DesktopDevices {
     const s=d.sessions.get(id)
     check(s?.active && s.origin==='agent' && !s.host && !r.paused,'agent')
     if(op==='select')check(info.remote.screens.some(d=>d.slot===slot),'display')
+    return this.forward(s,op,{slot})
+  }
+  forward(s,op,details){
+    this.available()
+    check(this.directory.sessions.get(s.row.id)===s && s.active && !s.host && s.origin==='agent','expired')
+    G.permission(s.row,'agent',false)
     check(this.agentRequests.size<8,'busy')
     const key=C.nonce()
     return new Promise(resolve=>{
@@ -315,7 +321,7 @@ class DesktopDevices {
       }
       const timer=setTimeout(()=>finish({error:'timeout'}),24000)
       this.agentRequests.set(key,{finish,s,op})
-      this.io.send({type:'agent',key,op,slot,id:s.id})
+      this.io.send({type:'agent',key,op,...details,id:s.id})
     })
   }
   answer({key,result}){

@@ -75,6 +75,11 @@ body[data-state=viewing] { overflow:hidden; }
 #keys kbd { margin-left:auto; font-size:var(--caption); }
 #windowsKeys { border-bottom:1px solid var(--line); padding-bottom:var(--s1); margin-bottom:var(--s1); }
 #literal { margin-bottom:var(--s1); }
+#operatorChoices:has(#useTools:not([hidden])) { border-block:1px solid var(--line); padding-block:var(--s1); margin-block:var(--s1); }
+#operatorChoices #useTools { color:var(--accent); }
+#viewer[data-input-owner=tools] #access { color:var(--accent); }
+#viewer[data-input-owner=tools] #access span:first-child { background:var(--accent); }
+#viewer:is([data-input-owner=tools],[data-input-owner=observe]) #video { cursor:default; }
 #keys [data-key=release] { color:var(--accent); }
 
 /* Use identical slots for still thumbnails and the selected device. */

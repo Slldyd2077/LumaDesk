@@ -609,5 +609,77 @@ function createFileDesk(ui, api, actions) {
     session?.files?.queue.clear()
     $('fileMessage').textContent=''
   }
-  return {prepare,consume,attach,select,detach,dispose,interrupt}
+  // Tool references are scoped to the selected session and origin. A
+  // command can never supply an OS path, pick a folder or replace a file.
+  async function agentTransfer(s,{name,args,client},valid){
+    const f=s.files
+    if(!f || f.ended || s!==session || !valid())return {error:'expired'}
+    const guarded=item=>item && item.client===client && item.slot===args.display &&
+      item.generation===args.generation && item.epoch===s.controllerEpoch
+    const tag=()=>({client,slot:args.display,generation:args.generation,epoch:s.controllerEpoch})
+    if(name==='find_file'){
+      const local=args.side==='local'
+      if(local&&!f.token)return {error:'folder'}
+      const query=local?f.local:f.remote
+      const first=await query({op:'find',query:args.query})
+      if(first.error)return {error:first.error}
+      const hits=[]
+      if(!Number.isInteger(first.pages)||first.pages<0||first.pages>20)return {error:'invalid'}
+      f.toolItems||=new Map()
+      for(let index=0;index<first.pages;index++){
+        if(!valid())return {error:'switched'}
+        const page=index?await query({op:'page',search:first.search,index}):first
+        if(!valid())return {error:'switched'}
+        if(page.error)return {error:page.error}
+        if(page.search!==first.search||page.index!==index||!Array.isArray(page.rows)||page.rows.length>6)
+          return {error:'invalid'}
+        for(const item of page.rows){
+          const {relative,size,modified,id}=item
+          if(item.directory || typeof relative!=='string' || relative.length>1500 || !relative.isWellFormed() ||
+            relative.split('/').some(v=>!v||v.startsWith('.'))||/[\p{Cc}\p{Cf}\\:]/u.test(relative)||
+            typeof id!=='string'||id.length>88||!Number.isSafeInteger(size)||size<0||!Number.isFinite(modified))continue
+          const fileId=Luma.random(16)
+          while(f.toolItems.size>=256)f.toolItems.delete(f.toolItems.keys().next().value)
+          f.toolItems.set(fileId,{...tag(),item:{id,relative,size,modified},local,until:performance.now()+120000})
+          hits.push({fileId,relative,size,modified})
+        }
+      }
+      if(!valid())return {error:'switched'}
+      return {side:args.side,matches:hits,partial:first.partial===true||hits.length!==first.total,
+        result:hits.length===0?'no_match':hits.length===1?'one_match':'choose_exact_path'}
+    }
+    if(!f.transfer||!f.token)return {error:'folder'}
+    const queue=f.queue
+    function status(job){
+      const verified=job.state==='complete' && !!job.digest
+      return {transferId:job.transferId,direction:job.push?'send':'receive',state:job.state,
+        relative:job.item.relative,destination:job.destination,received:job.received,size:job.size,
+        verified,sha256:verified?job.digest:null,errorCode:job.error?String(job.error).slice(0,40):null}
+    }
+    if(name==='send_file'||name==='receive_file'){
+      const item=f.toolItems?.get(args.fileId),push=name==='send_file'
+      if(!guarded(item)||item.local!==push||performance.now()>=item.until)return {error:'changed'}
+      if(queue.pending(push,item.item,null))return {error:'duplicate'}
+      if(!queue.enqueue(push,item.item,null,push?f.root:f.localName))return {error:'limit'}
+      f.toolItems.delete(args.fileId)
+      const job=queue.jobs.at(-1)
+      job.transferId=Luma.random(16)
+      job.agentClient=client
+      job.agentDisplay=args.display
+      schedule(s)
+      return status(job)
+    }
+    const job=queue.jobs.find(j=>j.transferId===args.transferId&&j.agentClient===client&&j.agentDisplay===args.display)
+    if(!job)return {error:'missing'}
+    if(name==='get_transfer_status')return status(job)
+    if(Files.terminal(job)||job.state==='verifying')return {error:'changed'}
+    if(name==='pause_transfer')queue.pause(job)
+    else if(name==='resume_transfer'){
+      if(job.state!=='paused')return {error:'changed'}
+      queue.resume(job)
+    }else if(name==='cancel_transfer')queue.cancel(job)
+    else return {error:'denied'}
+    return status(job)
+  }
+  return {prepare,consume,attach,select,detach,dispose,interrupt,tool:agentTransfer}
 }

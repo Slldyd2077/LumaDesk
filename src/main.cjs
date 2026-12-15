@@ -761,4 +761,10 @@ function setupDevices(wc){
   }
   ipcMain.handle('device-owner',(event,op,data)=>invoke(event,()=>devices.action(op,data)))
   ipcMain.handle('device-agent',(event,op,id,slot)=>invoke(event,()=>devices.agent(op,id,slot)))
+  const tools=require('./agent/tools.cjs').api(devices,{available:()=>!leaving && !active &&
+    !serviceDesk?.busy && !devices.io.locked() && !devices.locked && !devices.sleep})
+  ipcMain.handle('agent-v1',(event,name,args)=>{
+    if(!trust(event))return {version:1,ok:false,error:'NOT_ALLOWED'}
+    return tools.run(name,args)
+  })
 }

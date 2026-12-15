@@ -344,12 +344,15 @@
     $('accessText').textContent = t(live ? info.control ? 'control' : 'readOnly' :
       status === 'local' ? 'localFocus' : status === 'waiting' ? 'pictureWaiting' : 'picturePaused')
     $('access').setAttribute('aria-label',$('accessText').textContent + ' · ' + t('performance'))
+    update($('resume'),t('resume'))
+    $('resume').title=t('resume')
     $('resume').hidden = status !== 'local' && !canPlay
     $('resumeText').hidden = $('resume').hidden
     for (const id of ['map', 'shortcuts', 'type', 'remoteEsc']) $(id).disabled = !live
     video.tabIndex = live ? 0 : -1
     if (!live && $('keys').matches(':popover-open')) $('keys').hidePopover()
     validateText()
+    actions?.ownerState?.()
   }
   function target(name,versions='') {
     $('target').textContent = name

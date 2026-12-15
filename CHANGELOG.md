@@ -7,6 +7,9 @@
 - Show idle warnings in the session and file workspace. A deliberate confirmation can refresh the idle timer. The four-hour limit remains in effect.
 - 在会话和文件工作区提示空闲截止时间。主动确认后可重置空闲计时，四小时会话上限保持不变。
 
+- Check the exact target, fresh frames and each file receipt through a versioned agent interface. F6 stops tool input. Observation and human takeover remain visible in the toolbar.
+- 智能体可用版本化接口核对输入目标、最新画面和每项文件回执。按 F6 停止工具输入，工具栏显示仅观察和本机接管状态。
+
 ## 0.7.1 · Local checks and reviewed updates · 本机检查与更新审查
 
 - Check the current copy, permissions and release channel from Settings. Review the source, file size, digest and signing limitations before deciding whether to update.

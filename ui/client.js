@@ -46,6 +46,8 @@
   }})
   const files = createFileDesk(ui,api,{local})
   const exchange=createExchange(ui,api,()=>session)
+  const operator=agentControl({ui,current:()=>session,select,switching:()=>switching,files,refresh,
+    focus:(s,data,valid)=>s.focusBridge?.perform(data,valid)||{error:'denied'}})
   api.on('clipboard-off',id=>{
     const s=session
     if(s?.host && s.grant===id && s.exchange)exchange.disable(s)
@@ -105,6 +107,8 @@
     if (!s || s.host) return
     s.pendingSelection?.(false)
     s.pendingText?.finish('unconfirmed')
+    s.pendingOperation?.finish('unconfirmed')
+    s.focusRecord=null
     s.stopWatching?.()
     s.stopWatching = null
     exchange.clear(s)
@@ -199,6 +203,9 @@
   }
   function local(enabled) {
     if (!session || session.host || session.recovering) return
+    if(!enabled && (session.exclusive||session.toolsSuspended) && session.trusted?.origin==='agent')
+      return operator.handoff('human')
+    if(enabled)operator.suspend(session)
     if(enabled && session.exchange)exchange.suspend(session)
     session.localOnly = enabled
     session.controls?.local(enabled)
@@ -552,6 +559,7 @@
       freeze:async()=>{
         if(s.transition || s.routing || (session===s && switching))throw Error('Selection changed')
         s.recovering=true
+        operator.suspend(s)
         s.pendingText?.finish('unconfirmed')
         s.pendingSelection?.(false)
         exchange.clear(s)
@@ -924,6 +932,7 @@
   api.on('end', () => { recent.clear(); endAll() })
   api.on('link', invite => {
     if (session && !session.host) {
+      operator.suspend(session)
       session.localOnly = true
       session.controls?.local(true)
       ui.pendingLink(invite)
@@ -956,7 +965,7 @@
   }
   if(api.device)devices=createDeviceUI(ui,api,{
     exchange,
-    current:()=>session, call:callById, select, end,
+    current:()=>session, call:callById, select, end,tool:operator.execute,
     host:()=>start(true,{...ui.network(),pair:true}),
     join:link=>start(false,link),
     send:sendSignal,
@@ -974,6 +983,7 @@
       if(scene!=='approving')document.getElementById('clipConsent').hidden=true
       exchange.translate()
     },
+    ownerState:operator.draw,
     picture:()=>diagnostics.openPicture(),
     host: async data => {
       const status = await recordingStatus()
@@ -1009,6 +1019,7 @@
       if (!session?.controls) return
       session.agent = enabled
       api.post('agent', enabled)
+      operator.draw()
     }
   })
 })()
