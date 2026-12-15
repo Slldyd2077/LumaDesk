@@ -27,7 +27,7 @@ async function main(){
     const file=path.slice(1)
     assert.ok(extractFile(archive,join(file)).equals(fs.readFileSync(file)),file)
   }
-  for(const file of ['input','trust']){
+  for(const file of ['input','trust','update']){
     const p=join(archive+'.unpacked','native','bin',file+(windows?'.exe':''))
     assert.ok(fs.statSync(p).isFile())
   }

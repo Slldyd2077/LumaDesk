@@ -1,7 +1,7 @@
 'use strict'
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {mkdtemp,rm,writeFile,readFile,readdir,symlink}=require('node:fs/promises')
+const {mkdtemp,realpath,rm,writeFile,readFile,readdir,symlink}=require('node:fs/promises')
 const {tmpdir}=require('node:os')
 const {join}=require('node:path')
 const {createHash}=require('node:crypto')
@@ -30,7 +30,7 @@ test('release channel, repository, digest, size, signature and URL must agree',a
   assert.throws(()=>C.compare('1.0.0-preview','1.0.0'))
 })
 test('download reports actual bytes, refuses modified or incomplete files and removes failed stages',async t=>{
-  const dir=await mkdtemp(join(tmpdir(),'luma-catalog-'))
+  const dir=await mkdtemp(join(await realpath(tmpdir()),'luma-catalog-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const original=Buffer.from('test download bytes')
   const info={...asset,size:original.length,sha256:createHash('sha256').update(original).digest('hex')}
