@@ -139,19 +139,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PEER: cross-public-${{ github.run_attempt }}-${{ matrix.peer }}
-        run: |
-          set -eu
-          for step in {1..160}; do
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name' | grep -Fxq "$PEER"; then
-              exit 0
-            fi
-            sleep 10
-          done
-          exit 1
-      - uses: actions/download-artifact@v4
-        with:
-          name: cross-public-${{ github.run_attempt }}-${{ matrix.peer }}
-          path: dist/cross/peer
+        run: python test/cross-bootstrap.py
       - name: Run two-direction WebRTC on generated desktops
         run: node test/device-cross.cjs trial
         env:
