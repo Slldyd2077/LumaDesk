@@ -114,7 +114,7 @@ jobs:
           - os: windows-2025
             side: win
             peer: mac
-          - os: macos-26
+          - os: macos-15-intel
             side: mac
             peer: win
     steps:
@@ -206,6 +206,7 @@ jobs:
         if: success() || failure()
       - run: node test/viewport.cjs
       - run: node test/recovery.cjs
+      - run: node test/clipboard-flow.cjs
       - run: npm run test:multi
       - run: npm run test:agent-files
       - run: node test/compat.cjs
