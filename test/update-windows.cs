@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Diagnostics;
+[assembly:System.Reflection.AssemblyProduct("LumaDesk")]
+[assembly:System.Reflection.AssemblyInformationalVersion("0.8.0")]
 internal static class UpdateCheck {
     static string Read(string dir){return File.ReadAllText(Path.Combine(dir,"version"));}
     static void Make(string dir,string version){
@@ -42,8 +44,20 @@ internal static class UpdateCheck {
                     Make(app,"partial");
                     File.WriteAllText(Path.Combine(app,"unexpected.dll"),"incomplete");
                     return true;
-                },delegate{return false;},noRecord));
+                },delegate{return false;},noRecord,delegate{InstallTransaction.Recover(app,b2,original,root);}));
             Require(InstallTransaction.Fingerprint(app)==original);
+            // A new app process may appear while the independent wizard
+            // is open. Automatic recovery must leave the changed tree alone.
+            var race=Path.Combine(root,"Restarted");
+            Reject(delegate{
+                bool running=false;
+                InstallTransaction.Switch(app,race,root,original,delegate{Make(app,"reopened");running=true;return false;},
+                    delegate{return false;},noRecord,delegate{throw new Exception("Must not restore");},delegate{return !running;});
+            });
+            Require(Read(app)=="reopened" && InstallTransaction.Fingerprint(race)==original);
+            Reject(delegate{InstallTransaction.Recover(app,race,original,root,delegate{return false;});});
+            Require(Read(app)=="reopened");
+            InstallTransaction.Recover(app,race,original,root);
             var b3=Path.Combine(root,"Previous3");
             Require(InstallTransaction.Switch(app,b3,root,original,
                 delegate{Require(Read(app)=="old");Make(app,"new");return true;},delegate{return Read(app)=="new";},noRecord));
@@ -58,6 +72,12 @@ internal static class UpdateCheck {
                     delegate(string name,string hash){File.AppendAllText(Path.Combine(b1,"LumaDesk.exe"),"late");});
             });
             Require(InstallTransaction.Fingerprint(app)==upgraded);
+            Reject(delegate{
+                InstallTransaction.Switch(app,b2,root,original,null,delegate{return true;},
+                    delegate(string name,string hash){Make(app,"another-complete-install");});
+            });
+            Require(Read(app)=="another-complete-install");
+            Make(app,"new");
             Require(InstallTransaction.Switch(app,b2,root,original,null,delegate{return Read(app)=="old";},noRecord));
             Require(InstallTransaction.Fingerprint(app)==original);
             // Simulate a killed wizard by starting with only part of the new tree.
@@ -65,6 +85,21 @@ internal static class UpdateCheck {
             File.Delete(Path.Combine(app,"version"));
             InstallTransaction.Recover(app,b2,original,root);
             Require(InstallTransaction.Fingerprint(app)==original);
+            var partial=Path.Combine(root,"PartiallyInstalled");
+            Require(ReleaseHandoff.Repairable(partial,"0.7.1","0.8.0"));
+            Directory.CreateDirectory(partial);
+            File.Copy(Process.GetCurrentProcess().MainModule.FileName,Path.Combine(partial,"LumaDesk.exe"));
+            Require(ReleaseHandoff.Repairable(partial,"0.7.1","0.8.0"));
+            Require(ReleaseHandoff.Repairable(partial,"0.8.0","0.8.1"));
+            Require(!ReleaseHandoff.Repairable(partial,"0.6.0","0.7.0"));
+            var bin=Path.Combine(partial,"resources","app.asar.unpacked","native","bin");
+            Directory.CreateDirectory(bin);
+            File.WriteAllText(Path.Combine(partial,"resources","app.asar"),"fixture");
+            Require(ReleaseHandoff.Repairable(partial,"0.7.1","0.8.0"));
+            File.WriteAllText(Path.Combine(bin,"trust.exe"),"fixture");
+            Require(!ReleaseHandoff.Repairable(partial,"0.7.1","0.8.0"));
+            Require(!ReleaseHandoff.Repairable(partial,"0.6.0","0.7.0"));
+            Require(ReleaseHandoff.Repairable(partial,"0.8.0","0.8.1"));
             using(UpdateGuard.Acquire(root)){
                 var probe=new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName,"probe-lock \""+root+"\"");
                 probe.UseShellExecute=false;

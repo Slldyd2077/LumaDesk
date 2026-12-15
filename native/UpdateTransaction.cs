@@ -90,19 +90,20 @@ internal static class InstallTransaction {
         }
     }
     // Interrupted recovery can be retried from the untouched side copy.
-    internal static void Recover(string target,string source,string hash,string work) {
+    internal static void Recover(string target,string source,string hash,string work,Func<bool> permitted=null) {
         Check(Plain(work) && Fingerprint(source)==hash);
         if(Plain(target) && Fingerprint(target)==hash)return;
         string id=Guid.NewGuid().ToString("N");
         string stage=Path.Combine(work,"Stage-"+id);
         Snapshot(source,stage,hash);
-        Check(Fingerprint(source)==hash);
+        Check(Fingerprint(source)==hash && (permitted==null || permitted()));
         Directory.CreateDirectory(target);
         Apply(stage,target,Path.Combine(work,"Preserved-"+id));
         Check(Fingerprint(target)==hash);
     }
     internal static bool Switch(string target,string backup,string work,string previousHash,Func<bool> launch,
-                                Func<bool> verify,Action<string,string> saveRecovery) {
+                                Func<bool> verify,Action<string,string> saveRecovery,
+                                Action repairChanged=null,Func<bool> idle=null) {
         Check(Plain(target)&&Plain(work));
         bool rollback=launch==null;
         if(rollback) Check(Fingerprint(backup)==previousHash);
@@ -110,21 +111,34 @@ internal static class InstallTransaction {
         string original=rollback?Fingerprint(target):previousHash;
         Snapshot(target,restoreFrom,original);
         saveRecovery(Path.GetFileName(restoreFrom),original);
-        bool ok=false;
+        bool ok=false,applying=false;
         try{
             if(rollback){
                 // Re-read the backup after waiting for shutdown and before
                 // changing any installed file. The original backup is retained.
                 Check(Fingerprint(backup)==previousHash);
-                Recover(target,backup,previousHash,work);
+                Recover(target,backup,previousHash,work,delegate{
+                    applying=Fingerprint(target)==original && (idle==null || idle());
+                    return applying;
+                });
                 Check(Fingerprint(target)==previousHash);
-            }else if(!launch())return false;
+            }else{
+                Check(Fingerprint(target)==original && (idle==null || idle()));
+                applying=true;
+                if(!launch())return false;
+            }
             ok=verify() && (!rollback || Fingerprint(target)==previousHash);
             return ok;
         }finally{
-            if(!ok){
-                if(rollback)Recover(target,restoreFrom,original,work);
-                else using(UpdateGuard.ExcludeWizard())Recover(target,restoreFrom,original,work);
+            if(!ok && applying){
+                if(rollback)Recover(target,restoreFrom,original,work,idle);
+                else using(UpdateGuard.ExcludeWizard()){
+                    if(UpdateGuard.Snapshot(target)!=original){
+                        Check(repairChanged!=null && (idle==null || idle()));
+                        repairChanged();
+                        Check(Fingerprint(target)==original);
+                    }
+                }
             }
         }
     }

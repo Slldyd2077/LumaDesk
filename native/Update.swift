@@ -46,7 +46,7 @@ struct ReleaseHandoff {
         let target = home.appendingPathComponent("LumaDesk.app", isDirectory: true)
         let backup = dir.appendingPathComponent("Previous.app", isDirectory: true)
         let candidate = install ? dir.appendingPathComponent("review/LumaDesk-darwin-arm64/LumaDesk.app") : backup
-        let result = dir.appendingPathComponent("outcome")
+        let result = dir.appendingPathComponent(install ? "outcome" : "rollback-status")
         guard BundleSwap.directory(dir),
               URL(fileURLWithPath: args[0]).deletingLastPathComponent().standardizedFileURL.path == dir.path,
               let original = NSRunningApplication(processIdentifier: parentPID),
@@ -72,6 +72,7 @@ struct ReleaseHandoff {
               valid(target, version: args[3]), valid(candidate, version: args[4], code: args[5]) else {
             throw HandoffError.invalid
         }
+        try "pending".write(to: result, atomically: true, encoding: .utf8)
         if install { try fm.moveItem(at: candidate, to: backup) }
         let ok = try BundleSwap.exchange(target, backup) {
             valid(target, version: args[4], code: args[5]) && valid(backup, version: args[3])

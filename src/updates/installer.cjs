@@ -124,15 +124,18 @@ async function inspectWindows(file){
   flag(stdout.trim()==='NotSigned','signature')
   return 'unsigned'
 }
-function outcome(note,version,last){
+function outcome(note,version,last,retry){
   if(!note || !idValid(note.id) || !validVersion(note.before) || !validVersion(note.after) ||
      !digestValid(note.priorHash) || note.schema!==3)return null
+  if(retry==='restored')last='restored'
   const verified=version===note.after && last==='installed'
+  const interrupted=verified && !!retry
   const prior=version===note.before
   const restored=prior && last==='restored'
   const failed=prior && last==='recovered'
   return {id:note.id,previous:note.before,priorHash:note.priorHash,
-    outcome:verified?'installed':restored?'restored':failed?'recovered':'unconfirmed',
+    outcome:interrupted?(retry==='recovered'?'recovered':'unconfirmed'):
+      verified?'installed':restored?'restored':failed?'recovered':'unconfirmed',
     canRestore:verified && note.before!==note.after}
 }
 function installer({app,enabled,confirm,changed,idle,foreground,reveal}){
@@ -154,9 +157,8 @@ function installer({app,enabled,confirm,changed,idle,foreground,reveal}){
     const result=join(dir,'outcome')
     const last=await regular(result).catch(()=>false)?(await fs.readFile(result,'utf8')).trim():''
     const rollback=join(dir,'rollback-status')
-    const retry=!mac && await regular(rollback).catch(()=>false)?(await fs.readFile(rollback,'utf8')).trim():''
-    const info=outcome(note,running,retry==='restored'?'restored':last)
-    if(info?.canRestore && retry && retry!=='restored')info.outcome=retry==='recovered'?'recovered':'unconfirmed'
+    const retry=await regular(rollback).catch(()=>false)?(await fs.readFile(rollback,'utf8')).trim():''
+    const info=outcome(note,running,last,retry)
     if(info?.canRestore){
       info.canRestore=await plain(backup(dir)).catch(()=>false) && await targetOK() &&
         await fingerprint(backup(dir))===note.priorHash

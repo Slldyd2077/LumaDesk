@@ -65,6 +65,13 @@ test('zip path checks and restore receipt distinguish current, unconfirmed and f
   }
   const note={schema:3,id:'e'.repeat(32),priorHash:'c'.repeat(64),before:'0.7.0',after:'0.7.1'}
   assert.ok(outcome(note,'0.7.1','installed').canRestore)
+  for(const retry of ['pending','interrupted','recovered']){
+    const after=outcome(note,'0.7.1','installed',retry)
+    assert.ok(after.canRestore)
+    assert.equal(after.outcome,retry==='recovered'?'recovered':'unconfirmed')
+  }
+  assert.equal(outcome(note,'0.7.0','installed','restored').outcome,'restored')
+  assert.equal(outcome(note,'0.7.1','installed','restored').canRestore,false)
   assert.equal(outcome(note,'0.7.0','installed').canRestore,false)
   assert.equal(outcome(note,'0.7.0','restored').outcome,'restored')
   assert.equal(outcome(note,'0.7.0','recovered').outcome,'recovered')
