@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - run: npm run build:native
       - run: npm test
+      - name: Verify native case, spaces and Unicode in a dedicated field
+        run: ./scripts/windows-text.ps1
       - name: Locate the Inno Setup compiler
         shell: pwsh
         run: |
