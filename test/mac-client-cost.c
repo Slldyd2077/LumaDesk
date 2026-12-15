@@ -16,10 +16,21 @@ int main(int argc, const char *argv[]) {
     if(pid<2) return 2;
     struct rusage_info_v6 r={0};
     if (proc_pid_rusage(pid, RUSAGE_INFO_V6, (rusage_info_t *)&r)) continue;
-    printf("%d %.9f %.9f %.3f %.0f\n",pid,
+    int fds=proc_pidinfo(pid,PROC_PIDLISTFDS,0,NULL,0);
+    int used=-1;
+    if (fds>0) {
+      int cap=fds+64*(int)sizeof(struct proc_fdinfo);
+      void *values=malloc(cap);
+      if (values) {
+        int n=proc_pidinfo(pid,PROC_PIDLISTFDS,0,values,cap);
+        if(n>0) used=n/(int)sizeof(struct proc_fdinfo);
+        free(values);
+      }
+    }
+    printf("%d %.9f %.9f %.3f %.0f %d\n",pid,
       ((double)r.ri_user_time+(double)r.ri_system_time)*secondsPerTick,
       (double)r.ri_energy_nj/1e9,(double)r.ri_phys_footprint/1048576.,
-      (double)r.ri_pkg_idle_wkups);
+      (double)r.ri_pkg_idle_wkups,used);
   }
   return 0;
 }

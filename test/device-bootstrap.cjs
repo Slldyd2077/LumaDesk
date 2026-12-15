@@ -56,7 +56,7 @@ const network=require(join(root,'devices/transport.cjs'))
 const open=network.open
 const port=Number(process.env.LUMA_LAB_PORT)
 assert.ok(Number.isInteger(port)&&port>=1024&&port<=65535)
-const stats=globalThis.labState={notices:0,allow:true,drop:false,msgCount:0,
+const stats=globalThis.labState={folderQueries:0,inputStarts:0,notices:0,allow:true,drop:false,msgCount:0,
   bytes:0,sockets:0,screenCount:0,realVault:process.env.LUMA_TEST_OS_VAULT==='1'}
 network.open=options=>{
   assert.ok(options.server==='lan' || process.env.LUMA_TEST_PUBLIC_DEVICES==='1')
@@ -78,6 +78,12 @@ dialog.showMessageBox=async(_win,opts)=>{
   return {response:stats.allow?1:0}
 }
 dialog.showOpenDialog=async()=>({canceled:!stats.folder,filePaths:stats.folder?[stats.folder]:[]})
+const input=require(join(source,'native/index.cjs'))
+const openInput=input.createInput
+input.createInput=(...args)=>{stats.inputStarts++;return openInput(...args)}
+const scope=require(join(root,'folder.cjs'))
+const openFolder=scope.openFolder
+scope.openFolder=(...args)=>{stats.folderQueries++;return openFolder(...args)}
 const {DesktopDevices}=require(join(root,'devices/runtime.cjs'))
 require(join(root,'devices/runtime.cjs')).DesktopDevices=class IsolatedDesktop extends DesktopDevices{
   constructor(io){
