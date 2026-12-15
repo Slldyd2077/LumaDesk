@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="260" height="140" viewBox="0 0 260 140" role="img">
+  <title>文件传输</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.00" stop-color="#20174f"/><stop offset="1.00" stop-color="#423281"/></linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.00" stop-color="#836bff"/><stop offset="1.00" stop-color="#b9acff"/></linearGradient>
+    <path id="spark" d="M0-24C2-6 6-3 22 0C6 2 2 7 0 24C-2 7-6 2-22 0C-6-3-2-6 0-24Z"/>
+    <pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="6.5" cy="6.5" r=".75" fill="white" opacity=".16"/></pattern>
+  </defs>
+  <rect width="260" height="140" rx="16" fill="url(#sky)"/>
+  <rect width="260" height="96" rx="16" fill="url(#grid)"/>
+  <g transform="translate(130 54)" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M-51 20v-45q0-8 8-8h27l12 10h37q8 0 8 8v35q0 8-8 8h-76q-8 0-8-8z" fill="#7b70f4" stroke="#c6bcff"/>
+    <rect x="-32" y="-24" width="60" height="34" rx="3" fill="#e7ebff" transform="rotate(7)"/>
+    <path d="M-51 21l8-29q2-7 9-7h78q8 0 6 7L42 21q-2 7-9 7h-78q-8 0-6-7Z" fill="url(#ink)" stroke="#dbdbff"/>
+    <circle cx="42" cy="14" r="20" fill="#191648" stroke="#bebfff"/>
+    <path d="M32 10h19l-5-5m6 13H33l5 5" fill="none" stroke="white" stroke-linecap="round" stroke-width="2.6"/>
+  </g>
+  <path d="M225 112h12m-6-6 6 6-6 6" stroke="#c4d7ff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="19" y="119" font-family="Inter, 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="600" fill="#fff">文件传输</text>
+</svg>
