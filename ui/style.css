@@ -474,3 +474,19 @@ button:enabled:active { transform:scale(.985); transition-duration:0s; }
 #screenPermission .choices button { padding:6px; }
 
 #literal[aria-pressed="true"]::after { content:'✓'; margin-left:auto; }
+
+#recent.sheet { display:block; margin-top:14px; padding:16px 22px; border-radius:18px; }
+#recent h2 { font-size:16px; }
+#recentRows > div { display:flex; align-items:center; gap:10px; margin:10px 0; }
+#recentRows strong { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#recentRows time, #returnClock { font-variant-numeric:tabular-nums; }
+#recentRows button { min-height:36px; font-size:13px; padding:0 12px; }
+#returnOption { text-align:start; }
+#returnOption label { display:flex; align-items:start; gap:9px; margin:14px 0 3px; }
+#returnOption input { width:17px; height:17px; margin:2px 0; accent-color:var(--primary); flex:none; }
+#returnOption p,#recent p { font-size:13px; }
+#returnClock { margin-top:14px; }
+@media(max-width:490px) {
+  #recentRows > div { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  #recent.sheet { padding:14px; }
+}

@@ -24,7 +24,7 @@ const preferences = {
   webSecurity: true, backgroundThrottling: false, devTools: !app.isPackaged
 }
 let win, localServer, active, keyboard, pending, offeredDisplays
-let generation = 0, viewing = false, agentFocus = false
+let generation = 0, viewing = false, agentFocus = false, reservation
 const displays = {
   getPrimaryDisplay: () => screen.getPrimaryDisplay(),
   getAllDisplays: () => screen.getAllDisplays()
@@ -57,13 +57,17 @@ function trust(event) {
   return win && !win.isDestroyed() && event.sender === win.webContents &&
     event.senderFrame === win.webContents.mainFrame && event.senderFrame.url === pathToFileURL(html).href
 }
-function stop(notify = true) {
+function stop(notify = true, requestId) {
   generation++
   viewing = agentFocus = false
   keyboard = false
   localServer?.close()
   localServer = null
   const old = active
+  // This address was allocated by our own prior listener. The renderer
+  // cannot ask the main process to bind an arbitrary address or port.
+  reservation = old?.allowReturn && old.id === requestId && old.address
+    ? { id:old.id, address:old.address, until:Date.now()+300000 } : undefined
   offeredDisplays?.root?.close()
   active = offeredDisplays = null
   for (const root of localRoots.values()) root.close()
@@ -149,7 +153,7 @@ function displayOptions() {
   offeredDisplays = { id: randomUUID(), snapshot }
   return { id: offeredDisplays.id, screens: snapshot.map(describe), canControl: canControl() }
 }
-async function approve({ control, lang, selection, requestId, folderToken, allowTransfer }) {
+async function approve({ control, lang, selection, requestId, folderToken, allowTransfer, allowReturn }) {
   if (active || viewing || !offeredDisplays || requestId !== offeredDisplays.id ||
       typeof control !== 'boolean' || (control && !canControl())) throw Error('Permission')
   const permission = capturePermission()
@@ -173,7 +177,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   } else offer.root?.close()
   if (offer !== offeredDisplays || active || viewing) { folder?.close(); throw Error('Expired') }
   offeredDisplays = null
-  const s = { grants, control, folder, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
+  const s = { grants, control, folder, allowReturn:allowReturn === true, address:localServer?.address, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
   if (!rehearsal && !globalShortcut.register(stopKey, () => stop())) throw Error('Shortcut')
   active = s
   try {
@@ -229,12 +233,21 @@ function protectCapture() {
     } catch { callback({}) }
   })
 }
-async function lan(room) {
+async function lan(room, prior) {
   if (active || localServer || !/^[a-f0-9]{64}$/.test(room)) throw Error('Room')
   const id = ++generation
   const host = rehearsal ? '127.0.0.1' : privateAddress()
   if (!host) throw Error('LAN')
-  const service = await listen({ host, onlyRoom: room, capacity: 1 })
+  let port = 0
+  if (prior) {
+    const permit = reservation
+    reservation = null
+    if (prior !== permit?.id || Date.now() >= permit.until) throw Error('Expired')
+    const endpoint = new URL(permit.address)
+    if (endpoint.hostname !== host) throw Error('Network changed')
+    port = Number(endpoint.port)
+  }
+  const service = await listen({ host, port, onlyRoom:room, capacity:1 })
   if (id !== generation) { service.close(); throw Error('Cancelled') }
   localServer = service
   return service.address
@@ -328,6 +341,7 @@ function boot() {
         } catch { return 'error' }
       }
       case 'lan': return lan(data)
+      case 'return-lan': return lan(data.room, data.prior)
       case 'displays': return displayOptions()
       case 'approve': return approve(data)
       case 'select': {
@@ -350,7 +364,7 @@ function boot() {
   ipcMain.on('session', (event, action, data) => {
     if (action === 'stop' && active?.bar?.webContents === event.sender) return stop()
     if (!trust(event)) return
-    if (action === 'disarm') stop(false)
+    if (action === 'disarm') stop(false, data?.prior)
     if (action === 'paired' && active) { localServer?.close(); localServer = null }
     if (action === 'viewing') viewing = true
     if (action === 'agent' && viewing) agentFocus = data === true

@@ -6,6 +6,9 @@
   const translate = (en, zh) => ui.lang === 'zh' ? zh : en
   let session, switchId = 0, switching = false
   const calls = new Set()
+  const recent = recentControls(ui, {request: entry => {
+    if (!session) start(false,null,'',entry)
+  }})
   const diagnostics = createDiagnostics(ui, api, {local})
   const deck = createDeck(ui, {
     select: item => select(item), add: (invite, task) => add(invite, task),
@@ -67,14 +70,15 @@
     s.pc?.close()
     for (const item of s.surfaces) item.track?.stop()
   }
-  function endAll(reason) {
+  function endAll(reason, returning) {
     ++switchId
     switching = false
     for (const s of calls) close(s)
     session = null
     video.srcObject = null
-    api.post('disarm')
+    api.post('disarm', returning ? {prior:returning.prior} : null)
     render()
+    if (returning) return start(true,{server:returning.server, ...returning.turn},'',returning)
     if (reason) ui.set(reason === 'closed' ? 'ended' : 'error', { message: translate(...messages[reason]) })
     else ui.set('home')
   }
@@ -82,8 +86,14 @@
     if (!s) return endAll(reason)
     if (s.closed) return
     const foreground = s === session
+    let returning
+    if (s.online && s.ticket && s.host && ['closed','interrupted','timeout'].includes(reason)) {
+      returning = {secret:s.ticket,server:s.server,lan:s.embedded,prior:s.grant,turn:s.returnTurn,
+        expiresAt:Date.now()+300000}
+    }
+    if (!s.host && s.online && (!reason || ['timeout','interrupted'].includes(reason))) recent.offer(s)
     close(s)
-    if (!calls.size) return endAll(reason)
+    if (!calls.size) return endAll(returning ? null : reason,returning)
     const message = reason && (s.label || translate('Connection','连接')) + ' · ' + translate(...messages[reason])
     if (foreground) {
       ++switchId
@@ -196,10 +206,10 @@
       if (s === session && !s.online) s.ws.send(data, message.kind)
     }).catch(() => end(s, 'network'))
   }
-  async function start(host, data, task = '') {
+  async function start(host, data, task = '', returning) {
     if (session) return
     const s = session = {
-      host, task, surfaces:[], generation:0, gate: Luma.gate(), out: Promise.resolve(), inbox: Promise.resolve(),
+      host, task, returning:!!returning, surfaces:[], generation:0, gate: Luma.gate(), out: Promise.resolve(), inbox: Promise.resolve(),
       seq: 0, fence: 0, pendingIce: [], mode: 'detail'
     }
     calls.add(s)
@@ -209,14 +219,18 @@
     try {
       s.version = VideoStats.version(await api.request('version').catch(() => null))
       if (session !== s) return
-      const parsed = host ? { secret: Luma.random(32), expiresAt: Date.now() + 300000 } : Luma.parse(data)
+      const parsed = returning || (host ? { secret: Luma.random(32), expiresAt: Date.now() + 300000 } : Luma.parse(data))
       const { secret, expiresAt } = parsed
       s.secret = secret
       s.expiresAt = expiresAt
       s.cipher = await Luma.channel(secret, host)
       const room = await Luma.room(secret)
       if (session !== s) return
-      s.server = host ? Luma.endpoint(data.server || await api.request('lan', room)) : parsed.server
+      s.embedded = host && (returning ? returning.lan : !data.server)
+      s.server = host ? Luma.endpoint(s.embedded ?
+        (returning ? await api.request('return-lan',{room,prior:returning.prior}) : await api.request('lan',room)) :
+        data.server) : parsed.server
+      if (returning && returning.server !== s.server) throw Error('Address changed')
       if (session !== s) return
       if (host && data.turn) s.turn = { urls: data.turn, username: data.username, credential: data.credential }
       const ws = s.ws = pairingSocket(s.server, room, host)
@@ -232,12 +246,13 @@
             if (event.data !== 'ready') throw Error()
             s.ready = true
             deadline(s, expiresAt - Date.now(), 'expired')
+            if (host && returning) return ui.set('returning', {expiresAt})
             if (host) return ui.set('inviting', { invite: Luma.invite(s.server, secret, expiresAt), expiresAt })
             s.nonce = Luma.random(16)
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, multi:1, diagnostics:1 })
+            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, multi:1, diagnostics:1,returnRequest:1 })
           }
           const msg = await s.cipher.unpack(event.data)
           if (s === session && !s.online) await signal(s, msg)
@@ -251,13 +266,14 @@
       s.sourceStatus = msg.sourceStatus === true
       const code = await Luma.verifyCode(s.secret, s.nonce)
       s.multi = msg.multi === 1
+      s.supportsReturn = msg.returnRequest === 1 && s.multi
       s.diagnostics = s.multi && msg.diagnostics === 1
       const options = await api.request('displays')
       s.requestId = options.id
       s.available = options.screens.filter(screen => s.multi || screen.primary)
       const defaultName = (api.platform === 'darwin' ? 'Mac' : 'Windows') + ' · ' + s.nonce.slice(0,4).toUpperCase()
       if (session === s) ui.set('approving', { code, canControl:options.canControl,
-        screens:s.available, defaultName, single:!s.multi })
+        screens:s.available, defaultName, single:!s.multi, supportsReturn:s.supportsReturn, returning:s.returning })
       return
     }
     if (!s.host && !s.pc && msg.kind === 'offer' && msg.nonce === s.nonce && msg.sdp.type === 'offer') {
@@ -299,7 +315,7 @@
     for (const candidate of s.pendingIce) sendSignal(s, { kind: 'ice', candidate })
     s.pendingIce = null
   }
-  async function approve(control, selection, name) {
+  async function approve(control, selection, name, allowReturn) {
     const s = session
     if (!s?.host || !s.nonce || s.approved || s.expiresAt <= Date.now()) return
     s.approved = true
@@ -309,7 +325,9 @@
     ui.set('connecting')
     try {
       s.label = Surfaces.label(name)
-      const approval = await api.request('approve', { control, lang:ui.lang, selection, requestId:s.requestId })
+      s.allowReturn = s.supportsReturn && allowReturn === true
+      if (s.allowReturn && s.turn) s.returnTurn = {turn:s.turn.urls, username:s.turn.username,credential:s.turn.credential}
+      const approval = await api.request('approve', { control, lang:ui.lang, selection, requestId:s.requestId, allowReturn:s.allowReturn })
       if (s !== session) return
       stage = 'capture'
       s.grant = approval.id
@@ -405,6 +423,10 @@
       if (s.host) {
         ui.set('sharing', { control: s.control })
         api.post('online')
+        if (s.allowReturn) {
+          s.ticket = Luma.random(32)
+          s.ordered.send(JSON.stringify({type:'return-ticket',key:s.ticket}))
+        }
       } else {
         if (s.surfaces.some(item => !item.track)) return end(s,'picture')
         select(s.surfaces[0], !!s.localOnly)
@@ -444,6 +466,11 @@
     try {
       const event = JSON.parse(data)
       if (!s.host) {
+        if (!lossy && s.multi && event.type === 'return-ticket' && !s.ticket &&
+            typeof event.key === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(event.key)) {
+          s.ticket = event.key
+          return
+        }
         if (!lossy && s.diagnostics && event.type === 'stats') {
           if (event.generation === s.generation && event.slot === s.selected?.slot) {
             s.hostStats = VideoStats.clean(event.values)
@@ -599,7 +626,7 @@
   })
   api.on('toolbar', () => ui.releaseFocus())
   api.on('key', event => session?.controls?.key(event))
-  api.on('end', () => endAll())
+  api.on('end', () => { recent.clear(); endAll() })
   api.on('link', invite => {
     if (session && !session.host) {
       session.localOnly = true

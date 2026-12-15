@@ -4,6 +4,14 @@
   const publicServer = 'wss://0.peerjs.com'
   const copy = {
     language: ['中文', 'English'],
+    recent: ['Recent computers','最近连接'],
+    recentTip: ['One request per entry. Approval is required again. Expires after five minutes or on quit.', '每台电脑可再次请求一次。仍须对方批准，五分钟后或退出应用即失效。'],
+    allowReturn: ['Allow one new request for five minutes after disconnect','断开后五分钟内，允许对方再次请求一次'],
+    returnInfo: ['You must approve again. No password is saved. Stop or lock this computer to revoke.', '重连需重新批准，不保存密码。主动停止或锁屏即撤销。'],
+    returning: ['Waiting for a new request', '等待对方再次请求'],
+    returningTip: ['Sharing has stopped. The previous guest may request a new session once. No access is active.', '屏幕共享与键鼠控制都已停止。上一位访客可以再次请求一次，仍需你批准。'],
+    stopWaiting: ['Stop waiting', '停止等待'],
+    newRequest: ['Approve a new session?', '是否允许重新连接？'],
     recording: ['Screen recording on this Mac', '这台 Mac 的屏幕录制权限'],
     stepSettings: ['In System Settings → Privacy & Security → Screen & System Audio Recording, enable LumaDesk.', '在「系统设置 → 隐私与安全性 → 屏幕与系统录音」中允许 LumaDesk。'],
     stepRestart: ['If macOS asks you to quit and reopen, do so. You can also restart LumaDesk here.', '若系统提示退出并重新打开，请按提示操作。也可以在这里重启 LumaDesk。'],
@@ -372,14 +380,15 @@
   function tick() {
     const seconds = Math.max(0, Math.ceil((info.expiresAt - Date.now()) / 1000))
     const time = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
-    $('expiry').textContent = seconds ? t('expires') + time : t('expired')
+    const line = state === 'returning' ? $('returnClock') : $('expiry')
+    line.textContent = seconds ? t('expires') + time : t('expired')
     $('copy').disabled = !seconds
     if (!seconds) clearInterval(expiryTimer)
   }
 
   function describe() {
     const heading = state === 'sharing' && info.control ? 'sharingControl' : state
-    const exits = { approving: 'decline', sharing: 'stopSharing', error: 'back', ended: 'back' }
+    const exits = { returning:'stopWaiting', approving: 'decline', sharing: 'stopSharing', error: 'back', ended: 'back' }
     document.title = t(heading) + ' · LumaDesk'
     if (state === 'viewing') {
       $('accessText').textContent = t(info.control ? 'control' : 'readOnly')
@@ -392,10 +401,10 @@
       }
       return
     }
-    $('heading').textContent = t(heading)
+    $('heading').textContent = state === 'approving' && info.returning ? t('newRequest') : t(heading)
     $('guide').textContent = ['error','ended'].includes(state) ? info.message : t(heading + 'Tip')
     $('cancel').textContent = t(exits[state] || 'cancel')
-    if (state === 'inviting') tick()
+    if (state === 'inviting' || state === 'returning') tick()
     if (state === 'sharing') {
       const mac = navigator.platform.startsWith('Mac')
       $('hotkey').textContent = t('emergency') + (mac ? '⌘ + ⌥ + Shift + D' : 'Ctrl + Alt + Shift + D')
@@ -426,6 +435,9 @@
     if (viewing) $('stats').after($('notice'))
     else document.body.append($('notice'))
     $('ticket').hidden = next !== 'inviting'
+    $('returnClock').hidden = next !== 'returning'
+    $('returnOption').hidden = !approving || !data.supportsReturn
+    $('allowReturn').checked = false
     $('ticketValue').value = data.invite || ''
     $('verify').hidden = !approving && next !== 'waiting'
     $('code').textContent = data.code || ''
@@ -448,7 +460,7 @@
       return
     }
     describe()
-    if (next === 'inviting') expiryTimer = setInterval(tick, 1000)
+    if (next === 'inviting' || next === 'returning') expiryTimer = setInterval(tick, 1000)
     if (viewing) {
       $('invite').value = ''
       mode = data.mode || 'detail'
@@ -491,7 +503,7 @@
     }
   }
   function approve(control) {
-    if (!info.screens || validateSelection()) actions.approve(control, chosen(), $('shareName').value.trim())
+    if (!info.screens || validateSelection()) actions.approve(control, chosen(), $('shareName').value.trim(), $('allowReturn').checked)
   }
   $('viewOnly').onclick = () => approve(false)
   $('approve').onclick = () => approve(true)

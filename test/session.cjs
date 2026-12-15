@@ -168,6 +168,14 @@ async function pair(host, guest, button, interrupted = false) {
 async function run() {
   const a = await launch('A')
   const b = await launch('B')
+  if (process.env.LUMA_RETURN_TEST === '1') {
+    if (process.env.LUMA_PUBLIC_TEST === '1') {
+      await a.page.click('#network')
+      await a.page.check('#public')
+      await a.page.click('#settings button[type=submit]')
+    }
+    return require('./reconnect-flow.cjs')(a,b)
+  }
   if (process.env.LUMA_PUBLIC_TEST === '1') {
     await a.page.click('#network')
     await a.page.check('#public')
