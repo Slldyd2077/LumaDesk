@@ -168,6 +168,7 @@ async function pair(host, guest, button, interrupted = false) {
 async function run() {
   const a = await launch('A')
   const b = await launch('B')
+  if (process.env.LUMA_FILES_TEST === '1') return require('./transfer-flow.cjs')(a,b,profiles)
   if (process.env.LUMA_RETURN_TEST === '1') {
     if (process.env.LUMA_PUBLIC_TEST === '1') {
       await a.page.click('#network')

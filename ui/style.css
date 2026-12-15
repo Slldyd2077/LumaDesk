@@ -490,3 +490,48 @@ button:enabled:active { transform:scale(.985); transition-duration:0s; }
   #recentRows > div { display:grid; grid-template-columns:minmax(0,1fr) auto; }
   #recent.sheet { padding:14px; }
 }
+
+/* Folder consent is independent of screen approval and never preselected. */
+#folderConsent { text-align:start; }
+#folderConsent summary { font-weight:600; }
+#folderConsent p, #fileDialog p { overflow-wrap:anywhere; font-size:13px; }
+#folderConsent button { padding:0 12px; font-size:14px; min-height:34px; margin:7px 0; }
+#folderConsent label { display:flex; align-items:start; gap:8px; margin-top:8px; }
+#folderConsent input { width:17px; height:17px; accent-color:var(--primary); flex:none; margin:2px 0; }
+#folderWarning, [data-phase="failed"] small { color:var(--danger); }
+#filesButton[data-pending] { color:var(--focus); background:var(--tint); }
+#fileDialog { width:min(930px,100% - 20px); }
+#fileDialog[open] { display:flex; flex-direction:column; }
+#fileTitle { overflow-wrap:anywhere; }
+.fileBody { overflow:auto; overscroll-behavior:contain; padding:6px; margin:8px -6px; }
+#filePanes { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+#filePanes.dual { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.filePane { background:var(--field); border-radius:14px; padding:14px; min-width:0; }
+#fileDialog h3 { font-size:15px; margin:0 0 7px; }
+#fileDialog .pathLabel { color:var(--text); font-weight:550; margin-bottom:5px; }
+.fileTools, .fileSearch, .filePages, .rowTools { display:flex; align-items:center; gap:6px; }
+.fileSearch, .filePages { margin:8px 0; }
+#fileDialog button { font-size:13px; padding:0 10px; min-height:34px; border-radius:8px; white-space:nowrap; }
+#fileDialog input { font-size:14px; padding:6px 10px; min-width:0; }
+#fileDialog .choices { position:static; margin:0; padding-block:6px 0; }
+#fileDialog small { font-size:12px; color:var(--muted); overflow-wrap:anywhere; display:block; }
+#fileDialog ul { padding:0; list-style:none; margin:8px 0 0; }
+.fileList, #fileQueue { max-height:250px; overflow:auto; }
+.fileList li, .transferRow { display:flex; gap:6px; align-items:center; padding:9px 2px; border-bottom:1px solid var(--line); }
+.fileList li > div:first-child, .transferRow > div { flex:1; min-width:0; }
+.fileList b, .transferRow b { display:block; font-size:13px; font-weight:550; overflow-wrap:anywhere; user-select:text; }
+.filePages { justify-content:space-between; }
+#fileDialog .queueItem { background:var(--tint); color:var(--focus); }
+#fileDialog #queueTitle { margin-top:20px; }
+.transferRow progress { width:100%; accent-color:var(--primary); height:7px; }
+#fileDialog [data-phase="failed"] small { color:var(--danger); }
+#fileDialog [data-phase="complete"] small { color:var(--success); }
+@media (max-width:760px) {
+  #filePanes.dual { grid-template-columns:minmax(0,1fr); }
+  #fileDialog { --pad:16px; }
+  .fileList li, .transferRow { flex-wrap:wrap; }
+  .fileList li > div:first-child, .transferRow > div { flex-basis:100%; }
+}
+@media (max-width:380px) {
+  #viewer .bar .tools:has(#filesButton:not([hidden])) #map { display:none; }
+}

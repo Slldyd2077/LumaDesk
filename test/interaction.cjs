@@ -13,6 +13,7 @@ async function intercept(page) {
       }
       createDataChannel(name, options) {
         const dc = super.createDataChannel(name, options)
+        if (name==='files') return dc
         const send = dc.send.bind(dc)
         dc.send = data => {
           if (data.startsWith('{')) {

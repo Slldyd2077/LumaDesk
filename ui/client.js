@@ -9,6 +9,7 @@
   const recent = recentControls(ui, {request: entry => {
     if (!session) start(false,null,'',entry)
   }})
+  const files = createFileDesk(ui,api,{local})
   const diagnostics = createDiagnostics(ui, api, {local})
   const deck = createDeck(ui, {
     select: item => select(item), add: (invite, task) => add(invite, task),
@@ -40,6 +41,7 @@
     s.pendingText?.finish('unconfirmed')
     s.stopWatching?.()
     s.stopWatching = null
+    files.detach(s)
     diagnostics.end(s)
     s.controls?.dispose()
     s.controls = null
@@ -59,6 +61,7 @@
     if (s === session) detach(s)
     s.closed = true
     calls.delete(s)
+    files.dispose(s)
     s.transition?.finish(false)
     clearTimeout(s.timer)
     clearTimeout(s.pictureTimer)
@@ -168,6 +171,7 @@
       ui.set('viewing', { control:s.control, cross:s.map, platform:s.remote, local:api.platform, target:s.label,
         pending:true, mode:s.mode, agent:s.agent, literal:s.literal })
       render()
+      files.select(s)
       await Surfaces.request(s, item)
       if (turn !== switchId || s.closed) return
       const active = () => session === s && s.selected === item && turn === switchId && !s.closed
@@ -252,7 +256,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, multi:1, diagnostics:1,returnRequest:1 })
+            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, multi:1, diagnostics:1,returnRequest:1,folderScope:1 })
           }
           const msg = await s.cipher.unpack(event.data)
           if (s === session && !s.online) await signal(s, msg)
@@ -270,10 +274,12 @@
       s.diagnostics = s.multi && msg.diagnostics === 1
       const options = await api.request('displays')
       s.requestId = options.id
+      s.canShareFiles = options.canControl && msg.folderScope === 1 && s.multi
       s.available = options.screens.filter(screen => s.multi || screen.primary)
       const defaultName = (api.platform === 'darwin' ? 'Mac' : 'Windows') + ' · ' + s.nonce.slice(0,4).toUpperCase()
       if (session === s) ui.set('approving', { code, canControl:options.canControl,
         screens:s.available, defaultName, single:!s.multi, supportsReturn:s.supportsReturn, returning:s.returning })
+      if (session === s) files.prepare(s)
       return
     }
     if (!s.host && !s.pc && msg.kind === 'offer' && msg.nonce === s.nonce && msg.sdp.type === 'offer') {
@@ -282,6 +288,9 @@
       s.remote = msg.platform
       s.cross = s.remote !== api.platform
       s.multi = msg.multi === 1
+      if (s.multi && s.control && msg.folder && typeof msg.folder.name === 'string') {
+        s.folder = { name:Surfaces.label(msg.folder.name,255),transfer:msg.folder.transfer === true }
+      }
       s.hostVersion = VideoStats.version(msg.build)
       s.diagnostics = s.multi && msg.diagnostics === 1
       if (!s.multi && calls.size > 1) return end(s, 'version')
@@ -308,7 +317,7 @@
     s.offered = true
     sendSignal(s, { kind, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
       platform: api.platform, control: s.control, sourceStatus: s.sourceStatus,
-      multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, name:s.host ? s.label : undefined,
+      multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
       screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver}) =>
         ({ slot,primary,width,height,mid:transceiver.mid })) : undefined,
       turn: s.host ? s.turn : undefined })
@@ -318,6 +327,7 @@
   async function approve(control, selection, name, allowReturn) {
     const s = session
     if (!s?.host || !s.nonce || s.approved || s.expiresAt <= Date.now()) return
+    const rights = files.consume(s,control)
     s.approved = true
     s.control = control
     if (s.turn && !Luma.validTurn(s.turn)) return end(s, 'relay')
@@ -327,9 +337,10 @@
       s.label = Surfaces.label(name)
       s.allowReturn = s.supportsReturn && allowReturn === true
       if (s.allowReturn && s.turn) s.returnTurn = {turn:s.turn.urls, username:s.turn.username,credential:s.turn.credential}
-      const approval = await api.request('approve', { control, lang:ui.lang, selection, requestId:s.requestId, allowReturn:s.allowReturn })
+      const approval = await api.request('approve', { control, lang:ui.lang, selection, requestId:s.requestId, allowReturn:s.allowReturn, ...rights })
       if (s !== session) return
       stage = 'capture'
+      s.folder = approval.folder
       s.grant = approval.id
       s.privateIP = approval.address
       for (const screen of approval.screens) {
@@ -411,6 +422,7 @@
     const moves = s.moves = pc.createDataChannel('pointer', {
       negotiated: true, id: 1, ordered: false, maxRetransmits: 0
     })
+    files.attach(s)
     ordered.onopen = () => {
       if (s !== session) return
       s.online = true

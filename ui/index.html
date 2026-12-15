@@ -90,6 +90,18 @@
           <p id="displayHelp" role="status"></p>
         </fieldset>
       </div>
+      <details id="folderConsent" hidden>
+        <summary data-t="chooseFiles"></summary>
+        <p data-t="chooseHelp"></p>
+        <button type="button" id="chooseRoot" data-t="chooseRoot"></button>
+        <p id="folderWarning" role="alert"></p>
+        <div id="folderAccess" hidden>
+          <p id="chosenFolder"></p>
+          <button type="button" id="removeRoot" data-t="removeFolder"></button>
+          <label for="transferConsent"><input type="checkbox" id="transferConsent" aria-describedby="transferInfo"><span data-t="allowTransfer"></span></label>
+          <p id="transferInfo" data-t="transferInfo"></p>
+        </div>
+      </details>
       <div id="returnOption" hidden>
         <label for="allowReturn"><input type="checkbox" id="allowReturn" aria-describedby="returnInfo"><span data-t="allowReturn"></span></label>
         <p id="returnInfo" data-t="returnInfo"></p>
@@ -128,6 +140,10 @@
         <button id="shortcuts" popovertarget="keys" class="quiet">
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8"/></svg>
           <span class="wide" data-t="shortcuts"></span>
+        </button>
+        <button id="filesButton" class="quiet" aria-haspopup="dialog" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 18V5h6l3 3h9v11H3zm5-5h8m-3-3 3 3-3 3"/></svg>
+          <span class="wide" data-t="files"></span>
         </button>
         <button id="type" class="quiet" aria-haspopup="dialog">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8V5h14v3m-7-3v14m-4 0h8"/></svg>
@@ -178,6 +194,20 @@
       <button id="checkRecording" data-t="recheck"></button>
       <button id="restartApp" data-t="restart"></button>
       <button id="openRecording" class="primary" data-t="systemSettings"></button>
+    </div>
+  </dialog>
+  <dialog id="fileDialog" aria-labelledby="fileTitle">
+    <h2 id="fileTitle"></h2>
+    <p id="fileInfo"></p>
+    <div class="fileBody">
+      <div id="filePanes"></div>
+      <h3 id="queueTitle" hidden data-t="queue"></h3>
+      <ul id="fileQueue"></ul>
+    </div>
+    <p id="fileMessage" role="status"></p>
+    <div class="choices">
+      <button id="clearJobs" hidden data-t="clearJobs"></button>
+      <button data-close data-t="closePanel"></button>
     </div>
   </dialog>
   <dialog id="diagnostics" aria-labelledby="diagnosticsTitle">
@@ -310,6 +340,8 @@
   <script src="stats.js"></script>
   <script src="diagnostics.js"></script>
   <script src="reconnect.js"></script>
+  <script src="file-channel.js"></script>
+  <script src="files.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

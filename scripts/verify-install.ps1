@@ -27,6 +27,14 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Installed application failed the WebRTC test' }
   node test/multi.cjs
   if ($LASTEXITCODE -ne 0) { throw 'Installed application failed the multi-display isolation test' }
+  $env:LUMA_RETURN_TEST = '1'
+  node test/session.cjs
+  if ($LASTEXITCODE -ne 0) { throw 'Return-request test failed' }
+  Remove-Item Env:LUMA_RETURN_TEST
+  $env:LUMA_FILES_TEST = '1'
+  node test/session.cjs
+  if ($LASTEXITCODE -ne 0) { throw 'Two-way file test failed' }
+  Remove-Item Env:LUMA_FILES_TEST
 } finally {
   Invoke-Installer (Join-Path $target 'unins000.exe')
 }

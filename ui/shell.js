@@ -4,6 +4,16 @@
   const publicServer = 'wss://0.peerjs.com'
   const copy = {
     language: ['中文', 'English'],
+    files: ['Files','文件'],
+    filesButton: ['Search and transfer files','查找与传输文件'],
+    chooseFiles: ['Optional file access','可选文件权限'],
+    chooseRoot: ['Choose a folder','选择文件夹'],
+    removeFolder: ['Remove','移除'],
+    chooseHelp: ['Allow file name searches and highlights in ONE folder for this session. Only applies when you allow control.', '仅允许本次在选定文件夹中按名称搜索和定位。选择允许控制后生效。'],
+    allowTransfer: ['Also allow two-way transfers','同时允许双向传输'],
+    transferInfo: ['The guest can browse subfolders, copy out regular files and add new files here. No overwrites. Ends with this session.', '对方将能浏览子目录，下载普通文件并写入新文件。不覆盖已有文件，断开即失效。'],
+    queue: ['Transfer queue','传输队列'],
+    clearJobs: ['Clear finished','清理已结束任务'],
     recent: ['Recent computers','最近连接'],
     recentTip: ['One request per entry. Approval is required again. Expires after five minutes or on quit.', '每台电脑可再次请求一次。仍须对方批准，五分钟后或退出应用即失效。'],
     allowReturn: ['Allow one new request for five minutes after disconnect','断开后五分钟内，允许对方再次请求一次'],
@@ -365,7 +375,7 @@
       for (const box of $('displayChoices').querySelectorAll('input')) box.checked = existing.includes(Number(box.value))
       validateSelection()
     }
-    for (const id of ['network', 'addDevice', 'editTask', 'endAll', 'focusAgent', 'remoteEsc', 'map', 'shortcuts', 'type', 'fullscreen', 'stop']) label(id, t(id))
+    for (const id of ['network', 'filesButton', 'addDevice', 'editTask', 'endAll', 'focusAgent', 'remoteEsc', 'map', 'shortcuts', 'type', 'fullscreen', 'stop']) label(id, t(id))
     // Avoid a native tooltip covering remote pixels when a pointer rests on the video.
     video.setAttribute('aria-label', t('viewing'))
     const hint = t('performance') + ' · ' + t('toolbar') + 'F6' + (navigator.platform.startsWith('Mac') ? t('macKeys') : '')
@@ -430,6 +440,7 @@
     $('network').hidden = $('home').hidden = next !== 'home'
     $('session').hidden = viewing || next === 'home'
     $('viewer').hidden = !viewing
+    if (!approving) $('folderConsent').hidden = true
     focusAgent(false)
     $('stats').textContent = ''
     if (viewing) $('stats').after($('notice'))
