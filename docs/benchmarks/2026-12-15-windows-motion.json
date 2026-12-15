@@ -1455,5 +1455,1170 @@
         "trial": "08-2560-detail"
       }
     ]
+  },
+  {
+    "group": "installed",
+    "commit": "0af6a11",
+    "run": "https://github.com/Slldyd2077/LumaDesk/actions/runs/49545021104",
+    "samples": [
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "win32",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 1920,
+        "sourceHeight": 1080,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 720,
+        "seconds": 5.383,
+        "firstPictureMs": 2555,
+        "meanEncodeMs": 5.73,
+        "encodedFps": 42,
+        "decodedFps": 42,
+        "presentedFps": 38.3,
+        "callbacksFps": 35.5,
+        "dropped": 0,
+        "meanJitterMs": 3.9,
+        "videoMbps": 3.66,
+        "frameGapMs": {
+          "samples": 190,
+          "p50": 16.1,
+          "p95": 48.2,
+          "p99": 78.7
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.5,
+          "p95": 1.5,
+          "p99": 2.4
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 23.6,
+          "p95": 78,
+          "p99": 114.6
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 46.9,
+          "p95": 91.3,
+          "p99": 118.9
+        },
+        "trial": "scroll-1920"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "win32",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.54,
+        "firstPictureMs": 2596,
+        "meanEncodeMs": 6.86,
+        "encodedFps": 44.4,
+        "decodedFps": 43.8,
+        "presentedFps": 40.8,
+        "callbacksFps": 38.5,
+        "dropped": 0,
+        "meanJitterMs": 6.96,
+        "videoMbps": 5.48,
+        "frameGapMs": {
+          "samples": 212,
+          "p50": 16.1,
+          "p95": 48.1,
+          "p99": 62.7
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.5,
+          "p95": 2.5,
+          "p99": 3.1
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 34.2,
+          "p95": 90.4,
+          "p99": 95.4
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 62.9,
+          "p95": 102.2,
+          "p99": 106.4
+        },
+        "trial": "scroll-2560"
+      }
+    ]
+  },
+  {
+    "group": "adaptive-repeat",
+    "commit": "3205163",
+    "run": "https://github.com/Slldyd2077/LumaDesk/actions/runs/49546939330",
+    "samples": [
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "win32",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 7.534,
+        "firstPictureMs": 2616,
+        "meanEncodeMs": 8.66,
+        "encodedFps": 10.5,
+        "decodedFps": 10.7,
+        "presentedFps": 10.8,
+        "callbacksFps": 10.5,
+        "dropped": 0,
+        "meanJitterMs": 37.98,
+        "videoMbps": 1.28,
+        "frameGapMs": {
+          "samples": 78,
+          "p50": 78.8,
+          "p95": 187.8,
+          "p99": 235
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.6,
+          "p95": 4.1,
+          "p99": 4.9
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 129.7,
+          "p95": 247.9,
+          "p99": 253.4
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 155.1,
+          "p95": 258.2,
+          "p99": 264.8
+        },
+        "trial": "01-2560-detail",
+        "stages": [
+          {
+            "sourceFps": 45,
+            "encodedFps": 8,
+            "targetMbps": 1.56,
+            "availableMbps": 1.97,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 43.65,
+            "encodedFps": 10.07,
+            "targetMbps": 1.75,
+            "availableMbps": 2.21,
+            "encodeMs": 9.33,
+            "sendQueueMs": 38.45,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 43.22,
+            "encodedFps": 13.96,
+            "targetMbps": 1.19,
+            "availableMbps": 2.44,
+            "encodeMs": 8.71,
+            "sendQueueMs": 19.33,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 43.24,
+            "encodedFps": 9.98,
+            "targetMbps": 1.17,
+            "availableMbps": 2.46,
+            "encodeMs": 8.73,
+            "sendQueueMs": 8.86,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 43.91,
+            "encodedFps": 8.65,
+            "targetMbps": 1.27,
+            "availableMbps": 2.46,
+            "encodeMs": 8.23,
+            "sendQueueMs": 11.23,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 43.6,
+            "encodedFps": 9.39,
+            "targetMbps": 1.28,
+            "availableMbps": 2.47,
+            "encodeMs": 9.36,
+            "sendQueueMs": 8.83,
+            "reason": "none"
+          }
+        ]
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "win32",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 1920,
+        "sourceHeight": 1080,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 720,
+        "seconds": 5.396,
+        "firstPictureMs": 2320,
+        "meanEncodeMs": 8.19,
+        "encodedFps": 43.7,
+        "decodedFps": 43.7,
+        "presentedFps": 38.2,
+        "callbacksFps": 35.2,
+        "dropped": 0,
+        "meanJitterMs": 5.48,
+        "videoMbps": 3.24,
+        "frameGapMs": {
+          "samples": 189,
+          "p50": 16.4,
+          "p95": 62.9,
+          "p99": 94.1
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.8,
+          "p95": 2.5,
+          "p99": 3.1
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 31.8,
+          "p95": 67.6,
+          "p99": 91.8
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 48.9,
+          "p95": 102.8,
+          "p99": 103.7
+        },
+        "trial": "02-1920-detail"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "win32",
+        "cores": 4,
+        "mode": "motion",
+        "codec": "video/VP8",
+        "sourceWidth": 1920,
+        "sourceHeight": 1080,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 720,
+        "seconds": 5.566,
+        "firstPictureMs": 2306,
+        "meanEncodeMs": 8.05,
+        "encodedFps": 40.8,
+        "decodedFps": 40.8,
+        "presentedFps": 39.7,
+        "callbacksFps": 37,
+        "dropped": 0,
+        "meanJitterMs": 2.76,
+        "videoMbps": 3.52,
+        "frameGapMs": {
+          "samples": 205,
+          "p50": 16.2,
+          "p95": 48,
+          "p99": 68.5
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.8,
+          "p95": 2.6,
+          "p99": 3.3
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 38.6,
+          "p95": 59.2,
+          "p99": 70.9
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 60.2,
+          "p95": 80.3,
+          "p99": 88.2
+        },
+        "trial": "03-1920-motion"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "win32",
+        "cores": 4,
+        "mode": "motion",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.551,
+        "firstPictureMs": 2258,
+        "meanEncodeMs": 9.43,
+        "encodedFps": 42.5,
+        "decodedFps": 42.5,
+        "presentedFps": 39.8,
+        "callbacksFps": 37.7,
+        "dropped": 0,
+        "meanJitterMs": 5.83,
+        "videoMbps": 5.23,
+        "frameGapMs": {
+          "samples": 208,
+          "p50": 16.2,
+          "p95": 48,
+          "p99": 62.1
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.6,
+          "p95": 3.9,
+          "p99": 4.6
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 35.7,
+          "p95": 94.1,
+          "p99": 98.2
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 56.3,
+          "p95": 101.7,
+          "p99": 107.1
+        },
+        "trial": "04-2560-motion"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "win32",
+        "cores": 4,
+        "mode": "motion",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.508,
+        "firstPictureMs": 2316,
+        "meanEncodeMs": 10.89,
+        "encodedFps": 37.9,
+        "decodedFps": 37.9,
+        "presentedFps": 37.2,
+        "callbacksFps": 35.2,
+        "dropped": 0,
+        "meanJitterMs": 8.05,
+        "videoMbps": 4.6,
+        "frameGapMs": {
+          "samples": 193,
+          "p50": 16.4,
+          "p95": 62.3,
+          "p99": 64.4
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.7,
+          "p95": 4.8,
+          "p99": 5.9
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 36.8,
+          "p95": 73.2,
+          "p99": 101
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 59.7,
+          "p95": 104.9,
+          "p99": 122.9
+        },
+        "trial": "05-2560-motion"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "win32",
+        "cores": 4,
+        "mode": "motion",
+        "codec": "video/VP8",
+        "sourceWidth": 1920,
+        "sourceHeight": 1080,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 720,
+        "seconds": 5.301,
+        "firstPictureMs": 2323,
+        "meanEncodeMs": 7.89,
+        "encodedFps": 41.3,
+        "decodedFps": 41.3,
+        "presentedFps": 39.2,
+        "callbacksFps": 36,
+        "dropped": 0,
+        "meanJitterMs": 4.22,
+        "videoMbps": 3.6,
+        "frameGapMs": {
+          "samples": 190,
+          "p50": 16.4,
+          "p95": 48.5,
+          "p99": 78.9
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.5,
+          "p95": 1.7,
+          "p99": 2.8
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 31.7,
+          "p95": 49,
+          "p99": 50.2
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 45.4,
+          "p95": 70.3,
+          "p99": 75.4
+        },
+        "trial": "06-1920-motion"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "win32",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 1920,
+        "sourceHeight": 1080,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 720,
+        "seconds": 5.507,
+        "firstPictureMs": 2337,
+        "meanEncodeMs": 7.96,
+        "encodedFps": 42.5,
+        "decodedFps": 42.5,
+        "presentedFps": 38.9,
+        "callbacksFps": 35.8,
+        "dropped": 0,
+        "meanJitterMs": 4.27,
+        "videoMbps": 3.49,
+        "frameGapMs": {
+          "samples": 196,
+          "p50": 16.3,
+          "p95": 50.2,
+          "p99": 79.3
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.6,
+          "p95": 2.2,
+          "p99": 2.4
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 29.9,
+          "p95": 47.6,
+          "p99": 54.4
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 55,
+          "p95": 80.4,
+          "p99": 111.6
+        },
+        "trial": "07-1920-detail"
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "win32",
+        "cores": 4,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.36,
+        "firstPictureMs": 2399,
+        "meanEncodeMs": 9.17,
+        "encodedFps": 41.5,
+        "decodedFps": 41.4,
+        "presentedFps": 40.9,
+        "callbacksFps": 37.7,
+        "dropped": 0,
+        "meanJitterMs": 3.96,
+        "videoMbps": 4.76,
+        "frameGapMs": {
+          "samples": 201,
+          "p50": 16.1,
+          "p95": 48.1,
+          "p99": 63.1
+        },
+        "pointerToHostMs": {
+          "samples": 120,
+          "p50": 0.6,
+          "p95": 4.6,
+          "p99": 5.3
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 29,
+          "p95": 59.6,
+          "p99": 67.5
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 46.8,
+          "p95": 80.6,
+          "p99": 86
+        },
+        "trial": "08-2560-detail"
+      }
+    ]
+  },
+  {
+    "group": "mac-ceiling",
+    "commit": "3205163 + LUMA_PROBE_MBPS",
+    "run": "local generated video",
+    "samples": [
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "darwin",
+        "cores": 8,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 48,
+          "hint": "detail",
+          "mbps": 1.3
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.281,
+        "firstPictureMs": 903,
+        "meanEncodeMs": 5.27,
+        "encodedFps": 17.7,
+        "decodedFps": 17.7,
+        "presentedFps": 17,
+        "callbacksFps": 17,
+        "dropped": 0,
+        "meanJitterMs": 17.07,
+        "videoMbps": 1.32,
+        "frameGapMs": {
+          "samples": 89,
+          "p50": 49.7,
+          "p95": 133.3,
+          "p99": 167.4
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.8,
+          "p95": 1.2,
+          "p99": 1.7
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 45.6,
+          "p95": 93.5,
+          "p99": 136.3
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 72.3,
+          "p95": 108.7,
+          "p99": 151.7
+        },
+        "trial": "0-1280-detail-1.3",
+        "stages": [
+          {
+            "sourceFps": 47,
+            "encodedFps": 9,
+            "targetMbps": 1.08,
+            "availableMbps": 2.72,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.92,
+            "encodedFps": 15.97,
+            "targetMbps": 1.08,
+            "availableMbps": 2.72,
+            "encodeMs": 14.17,
+            "sendQueueMs": 2.84,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 48.77,
+            "encodedFps": 16.7,
+            "targetMbps": 1.26,
+            "availableMbps": 2.72,
+            "encodeMs": 6.28,
+            "sendQueueMs": 2.58,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.33,
+            "encodedFps": 14.66,
+            "targetMbps": 1.28,
+            "availableMbps": 2.72,
+            "encodeMs": 5.5,
+            "sendQueueMs": 1.44,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.99,
+            "encodedFps": 19.33,
+            "targetMbps": 1.3,
+            "availableMbps": 2.43,
+            "encodeMs": 4.45,
+            "sendQueueMs": 1.68,
+            "reason": "none"
+          }
+        ]
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "darwin",
+        "cores": 8,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 48,
+          "hint": "motion",
+          "mbps": 1.3
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 5.218,
+        "firstPictureMs": 832,
+        "meanEncodeMs": 4.26,
+        "encodedFps": 17.4,
+        "decodedFps": 17,
+        "presentedFps": 16.9,
+        "callbacksFps": 16.9,
+        "dropped": 0,
+        "meanJitterMs": 10.76,
+        "videoMbps": 1.21,
+        "frameGapMs": {
+          "samples": 87,
+          "p50": 50.2,
+          "p95": 137.2,
+          "p99": 236.7
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.7,
+          "p95": 1,
+          "p99": 1.3
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 48.5,
+          "p95": 143.1,
+          "p99": 147.8
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 65.8,
+          "p95": 146.8,
+          "p99": 160.4
+        },
+        "trial": "1-1280-motion-1.3",
+        "stages": [
+          {
+            "sourceFps": 48,
+            "encodedFps": 5,
+            "targetMbps": 1.08,
+            "availableMbps": 2.64,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 48.02,
+            "encodedFps": 14.67,
+            "targetMbps": 1.08,
+            "availableMbps": 2.64,
+            "encodeMs": 4.32,
+            "sendQueueMs": 0.01,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.84,
+            "encodedFps": 18.6,
+            "targetMbps": 1.3,
+            "availableMbps": 2.64,
+            "encodeMs": 4.11,
+            "sendQueueMs": 0.59,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.5,
+            "encodedFps": 17.39,
+            "targetMbps": 1.27,
+            "availableMbps": 2.64,
+            "encodeMs": 4.23,
+            "sendQueueMs": 5.44,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 48.64,
+            "encodedFps": 15.99,
+            "targetMbps": 1.26,
+            "availableMbps": 2.64,
+            "encodeMs": 4.25,
+            "sendQueueMs": 0.39,
+            "reason": "none"
+          }
+        ]
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "darwin",
+        "cores": 8,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1152,
+          "fps": 48,
+          "hint": "motion",
+          "mbps": 1.3
+        },
+        "minWidth": 1152,
+        "maxWidth": 1152,
+        "width": 1152,
+        "height": 720,
+        "seconds": 5.886,
+        "firstPictureMs": 829,
+        "meanEncodeMs": 8.03,
+        "encodedFps": 10.8,
+        "decodedFps": 11,
+        "presentedFps": 10.9,
+        "callbacksFps": 10.9,
+        "dropped": 0,
+        "meanJitterMs": 25.51,
+        "videoMbps": 1.23,
+        "frameGapMs": {
+          "samples": 63,
+          "p50": 84.4,
+          "p95": 135.2,
+          "p99": 183.8
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 1,
+          "p95": 1.2,
+          "p99": 2.3
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 83.2,
+          "p95": 167.1,
+          "p99": 207.9
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 89.1,
+          "p95": 171.2,
+          "p99": 223.4
+        },
+        "trial": "2-1152-motion-1.3",
+        "stages": [
+          {
+            "sourceFps": 47,
+            "encodedFps": 6,
+            "targetMbps": 1.08,
+            "availableMbps": 2.38,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.9,
+            "encodedFps": 8.65,
+            "targetMbps": 1.08,
+            "availableMbps": 2.38,
+            "encodeMs": 8.77,
+            "sendQueueMs": 0.03,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 48.86,
+            "encodedFps": 10.04,
+            "targetMbps": 1.3,
+            "availableMbps": 2.38,
+            "encodeMs": 6.73,
+            "sendQueueMs": 0.02,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.35,
+            "encodedFps": 11.34,
+            "targetMbps": 1.3,
+            "availableMbps": 2.38,
+            "encodeMs": 7.71,
+            "sendQueueMs": 0.02,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.89,
+            "encodedFps": 10.64,
+            "targetMbps": 1.29,
+            "availableMbps": 2.38,
+            "encodeMs": 7.5,
+            "sendQueueMs": 0.02,
+            "reason": "none"
+          }
+        ]
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "darwin",
+        "cores": 8,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1152,
+          "fps": 48,
+          "hint": "detail",
+          "mbps": 1.3
+        },
+        "minWidth": 1152,
+        "maxWidth": 1152,
+        "width": 1152,
+        "height": 720,
+        "seconds": 5.959,
+        "firstPictureMs": 818,
+        "meanEncodeMs": 7.19,
+        "encodedFps": 10.7,
+        "decodedFps": 10.7,
+        "presentedFps": 10.7,
+        "callbacksFps": 10.7,
+        "dropped": 0,
+        "meanJitterMs": 30.84,
+        "videoMbps": 1.27,
+        "frameGapMs": {
+          "samples": 63,
+          "p50": 83.9,
+          "p95": 134.1,
+          "p99": 250.6
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.8,
+          "p95": 1.2,
+          "p99": 1.6
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 98.7,
+          "p95": 140.5,
+          "p99": 149.6
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 108.9,
+          "p95": 142.6,
+          "p99": 157.9
+        },
+        "trial": "3-1152-detail-1.3",
+        "stages": [
+          {
+            "sourceFps": 47,
+            "encodedFps": 8,
+            "targetMbps": 1.08,
+            "availableMbps": 2.64,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 48.25,
+            "encodedFps": 9.38,
+            "targetMbps": 1.08,
+            "availableMbps": 2.64,
+            "encodeMs": 8.64,
+            "sendQueueMs": 0.03,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 48,
+            "encodedFps": 9.33,
+            "targetMbps": 1.3,
+            "availableMbps": 2.64,
+            "encodeMs": 7.71,
+            "sendQueueMs": 0.02,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.91,
+            "encodedFps": 10.65,
+            "targetMbps": 1.3,
+            "availableMbps": 2.64,
+            "encodeMs": 7.13,
+            "sendQueueMs": 0.02,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.88,
+            "encodedFps": 11.3,
+            "targetMbps": 1.3,
+            "availableMbps": 2.5,
+            "encodeMs": 7.06,
+            "sendQueueMs": 0.63,
+            "reason": "none"
+          }
+        ]
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "darwin",
+        "cores": 8,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 48,
+          "hint": "detail",
+          "mbps": 2
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 4.858,
+        "firstPictureMs": 652,
+        "meanEncodeMs": 5.17,
+        "encodedFps": 25.8,
+        "decodedFps": 25.8,
+        "presentedFps": 25.1,
+        "callbacksFps": 25.1,
+        "dropped": 0,
+        "meanJitterMs": 2.4,
+        "videoMbps": 2,
+        "frameGapMs": {
+          "samples": 121,
+          "p50": 41.7,
+          "p95": 67.3,
+          "p99": 84.4
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.8,
+          "p95": 1.2,
+          "p99": 1.9
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 33.4,
+          "p95": 68.4,
+          "p99": 85.9
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 44.4,
+          "p95": 84.9,
+          "p99": 94.4
+        },
+        "trial": "4-1280-detail-2",
+        "stages": [
+          {
+            "sourceFps": 47,
+            "encodedFps": 20,
+            "targetMbps": 1.67,
+            "availableMbps": 3.76,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.87,
+            "encodedFps": 25.26,
+            "targetMbps": 2,
+            "availableMbps": 3.76,
+            "encodeMs": 6.95,
+            "sendQueueMs": 0,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 48.86,
+            "encodedFps": 26.77,
+            "targetMbps": 2,
+            "availableMbps": 3.76,
+            "encodeMs": 5.53,
+            "sendQueueMs": 0.59,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.33,
+            "encodedFps": 25.33,
+            "targetMbps": 2,
+            "availableMbps": 3.78,
+            "encodeMs": 4.34,
+            "sendQueueMs": 0.61,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.96,
+            "encodedFps": 25.98,
+            "targetMbps": 1.95,
+            "availableMbps": 4.11,
+            "encodeMs": 4.33,
+            "sendQueueMs": 0.99,
+            "reason": "none"
+          }
+        ]
+      },
+      {
+        "version": "0.3.3",
+        "viewerVersion": "0.3.3",
+        "platform": "darwin",
+        "cores": 8,
+        "mode": "detail",
+        "codec": "video/VP8",
+        "sourceWidth": 2560,
+        "sourceHeight": 1600,
+        "fixedProbe": {
+          "edge": 1280,
+          "fps": 48,
+          "hint": "motion",
+          "mbps": 2
+        },
+        "minWidth": 1280,
+        "maxWidth": 1280,
+        "width": 1280,
+        "height": 800,
+        "seconds": 4.647,
+        "firstPictureMs": 801,
+        "meanEncodeMs": 8.19,
+        "encodedFps": 28.5,
+        "decodedFps": 28.5,
+        "presentedFps": 28.6,
+        "callbacksFps": 28.6,
+        "dropped": 0,
+        "meanJitterMs": 0.75,
+        "videoMbps": 1.95,
+        "frameGapMs": {
+          "samples": 132,
+          "p50": 40.6,
+          "p95": 66.2,
+          "p99": 67.9
+        },
+        "pointerToHostMs": {
+          "samples": 80,
+          "p50": 0.9,
+          "p95": 1.8,
+          "p99": 2.2
+        },
+        "wheelToDecodeMs": {
+          "samples": 20,
+          "p50": 25.9,
+          "p95": 54.9,
+          "p99": 59.8
+        },
+        "wheelToVideoMs": {
+          "samples": 20,
+          "p50": 37.6,
+          "p95": 67,
+          "p99": 71.8
+        },
+        "trial": "5-1280-motion-2",
+        "stages": [
+          {
+            "sourceFps": 47,
+            "encodedFps": 14,
+            "targetMbps": 1.67,
+            "availableMbps": 4.06,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.92,
+            "encodedFps": 19.3,
+            "targetMbps": 1.67,
+            "availableMbps": 4.06,
+            "encodeMs": 8.93,
+            "sendQueueMs": 0,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.86,
+            "encodedFps": 29.91,
+            "targetMbps": 2,
+            "availableMbps": 4.06,
+            "encodeMs": 6.44,
+            "sendQueueMs": 0.16,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 48.93,
+            "encodedFps": 26.81,
+            "targetMbps": 2,
+            "availableMbps": 4.06,
+            "encodeMs": 11.27,
+            "sendQueueMs": 0,
+            "reason": "none"
+          },
+          {
+            "sourceFps": 47.29,
+            "encodedFps": 29.3,
+            "targetMbps": 2,
+            "availableMbps": 4.06,
+            "encodeMs": 6.89,
+            "sendQueueMs": 0,
+            "reason": "none"
+          }
+        ]
+      }
+    ]
   }
 ]

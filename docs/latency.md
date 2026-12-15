@@ -80,7 +80,7 @@ On a Windows VM the 1920 × 1080 source delivered 26.0 presented fps with a medi
 
 ## 0.3.3 development branch · Motion on Windows
 
-[All 28 trial summaries](benchmarks/2026-12-15-windows-motion.json) · [Device simulation and file UI](https://github.com/Slldyd2077/LumaDesk/actions/runs/49544111528)
+[44 trials including repeat runs and bitrate controls](benchmarks/2026-12-15-windows-motion.json) · [Device simulation and file UI](https://github.com/Slldyd2077/LumaDesk/actions/runs/49544111528)
 
 Two isolated Electron instances shared one Windows VM with four logical processors. Real WebRTC carried a synthetic scrolling document. Every trial used a fresh connection. Presented fps counts frames the video element submitted to the compositor.
 
@@ -96,6 +96,14 @@ Two isolated Electron instances shared one Windows VM with four logical processo
 A Windows host reporting one to four logical processors and a source long edge of at least 1600 pixels starts with a 1280-pixel long edge and 48 fps ceiling unless the encoder reports efficient operation. Detail requests higher resolution after two still intervals. Motion keeps the smaller picture. A manual frame-rate setting disables this extra scaling. Congestion control still applies. Background previews are unchanged. Check moving text for reduced legibility.
 
 Install Playwright Chromium and run `npm run test:quiet-display` to check actual received sizes during movement, stillness and resumed input. This local Chromium test simulates the Windows hardware profile. Physical capture, application processing and monitor scanout remain unmeasured. The results cannot establish a real-device minimum, UU performance or Skydive task success.
+
+### Second adaptive series and installed application
+
+Across both adaptive series, **15/16** runs exceeded 30 presented fps. In the [repeat series](https://github.com/Slldyd2077/LumaDesk/actions/runs/49546939330) with identical runtime code, the first 2560 × 1600 trial delivered just **10.8 fps**. Wheel-to-marker P50 was **155.1 ms** and P95 was 258.2 ms. The other seven runs reached 37.2–40.9 fps. The slow run reported roughly 43 source fps and an encoder target of 1.17–1.75 Mbps. These observations alone cannot isolate a cause.
+
+A [separate Windows installation run](https://github.com/Slldyd2077/LumaDesk/actions/runs/49545021104) delivered 38.3 and 40.8 fps from the 1080p and 1600p sources at 1280 × 720 and 1280 × 800. Median marker delays were 46.9 and 62.9 ms. These two trials are separate from the sixteen adaptive runs.
+
+On a local Mac, fixed VP8 at 1280 × 800 with a 48 fps target delivered 16.9–17.0 fps at a 1.3 Mbps ceiling and 25.1–28.6 fps at 2 Mbps. Reducing the long edge to 1152 pixels at 1.3 Mbps yielded only 10.7–10.9 fps. Lower resolution does not always help. Reproduce a controlled case with `LUMA_WIDTH=2560 LUMA_HEIGHT=1600 LUMA_CODEC=VP8 LUMA_PROBE_EDGE=1280 LUMA_PROBE_RATE=48 LUMA_PROBE_MBPS=1.3 npm run test:latency`. Fixed ceilings are experimental controls. They cannot reproduce the field network.
 
 ## Summarize a field report locally
 

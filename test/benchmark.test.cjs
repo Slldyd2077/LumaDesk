@@ -72,9 +72,20 @@ test('local measurements use one computer and no network', () => {
 
 test('the adaptive Windows table matches every reported run in both languages', () => {
   const records = require('../docs/benchmarks/2026-12-15-windows-motion.json')
-  assert.deepEqual(records.map(group=>group.samples.length),[8,12,8])
+  assert.deepEqual(records.map(group=>group.samples.length),[8,12,8,2,8,6])
   const automatic = records.find(group=>group.group==='adaptive').samples
   const range = values => [Math.min(...values),Math.max(...values)].map(n=>n.toFixed(1)).join('–')
+  const repeats = records.find(group=>group.group==='adaptive-repeat').samples
+  const both=[...automatic,...repeats]
+  assert.equal(both.length,16)
+  assert.equal(both.filter(x=>x.presentedFps>30).length,15)
+  const exception=both.find(x=>x.presentedFps<=30)
+  assert.equal(exception.presentedFps,10.8)
+  assert.equal(exception.wheelToVideoMs.p50,155.1)
+  for (const doc of ['latency.md','latency.zh-CN.md']) {
+    const text=readFileSync(join(__dirname,'../docs',doc),'utf8')
+    for (const observation of ['15/16','10.8','155.1']) assert.ok(text.includes(observation))
+  }
   for (const width of [1920,2560]) {
     const samples = automatic.filter(x=>x.sourceWidth===width)
     assert.equal(samples.length,4)

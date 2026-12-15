@@ -5,7 +5,7 @@ const {summarize}=require('../scripts/diagnostics.cjs')
 test('diagnostic summary keeps idle frames, selected sample ages, missing values and measured resolution transitions',()=>{
   const report={schema:1,viewer:'0.3.3',host:'0.3.2',hostOS:'win32',viewerOS:'darwin',samples:[
     {ageMs:1000,presentedFps:0,receivedWidth:2560,receivedHeight:1600,networkRttMs:1,codec:'VP8'},
-    {ageMs:2400,presentedFps:12,receivedWidth:1280,receivedHeight:800,adjustment:'motion-budget'},
+    {ageMs:2400,presentedFps:12,targetMbps:1.2,availableMbps:2.4,rateCapMbps:16,receivedWidth:1280,receivedHeight:800,adjustment:'motion-budget'},
     {ageMs:4000,presentedFps:40,receivedWidth:1280,receivedHeight:800,route:'P2P',lostPackets:0},
     {ageMs:5500,presentedFps:48,networkRttMs:7,decodeMs:3},
     {ageMs:7000,receivedWidth:2560,receivedHeight:1600,adjustment:'still'}
@@ -16,6 +16,9 @@ test('diagnostic summary keeps idle frames, selected sample ages, missing values
   assert.deepEqual(all.fps.presentedFps,{samples:4,min:0,p50:12,p95:48,max:48})
   assert.equal(all.timingsMs.networkRttMs.samples,2)
   assert.equal(all.timingsMs.inputAckMs,null)
+  assert.equal(all.transport.targetMbps.p50,1.2)
+  assert.equal(all.transport.availableMbps.p50,2.4)
+  assert.equal(all.transport.rateCapMbps.p50,16)
   assert.deepEqual(all.sizes.map(s=>s.size),['2560x1600','1280x800','2560x1600'])
   const active=summarize(report,4,5.5)
   assert.equal(active.samples,2)

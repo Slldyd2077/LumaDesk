@@ -11,6 +11,8 @@ const { setTimeout: delay } = require('node:timers/promises')
 const profiles = mkdtempSync(join(tmpdir(), 'lumadesk-perf-'))
 const apps = []
 const size = Number(process.env.LUMA_WIDTH || 1920)
+const probeMbps = Number(process.env.LUMA_PROBE_MBPS || 16)
+assert.ok(Number.isFinite(probeMbps) && probeMbps>=1 && probeMbps<=50)
 const probeHint = process.env.LUMA_PROBE_HINT || 'detail'
 assert.ok(['motion','detail'].includes(probeHint))
 const probeEdge = Number(process.env.LUMA_PROBE_EDGE || 0)
@@ -60,7 +62,7 @@ async function launch(role) {
     }
     for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => log.push(name))
   })
-  await page.evaluate(({ role, size, height, codec, probeEdge, probeRate, probeHint }) => {
+  await page.evaluate(({ role, size, height, codec, probeEdge, probeRate, probeHint, probeMbps }) => {
     const now = () => performance.timeOrigin + performance.now()
     const marks = window.trial = { received: [], sent: [], dispatch: [], painted: [], frames: [] }
     let marker = 0
@@ -110,7 +112,7 @@ async function launch(role) {
     if (role==='host' && probeEdge) {
       // Controlled experiment only. Suppress adaptation so a scale change
       // mid-run cannot be mistaken for a codec improvement.
-      const settings={maxBitrate:16000000,maxFramerate:probeRate,scaleResolutionDownBy:Math.max(1,size/probeEdge)}
+      const settings={maxBitrate:Math.round(probeMbps*1e6),maxFramerate:probeRate,scaleResolutionDownBy:Math.max(1,size/probeEdge)}
       window.Quality.initial=()=>({...settings})
       window.Quality.tune=async (sender,_pc,_mode,state)=>{
         if(state.applied) return
@@ -157,7 +159,7 @@ async function launch(role) {
       }, 16)
       return stream
     }
-  }, { role, size, height, codec, probeEdge, probeRate, probeHint })
+  }, { role, size, height, codec, probeEdge, probeRate, probeHint, probeMbps })
   return page
 }
 
@@ -322,7 +324,7 @@ async function run() {
     maxWidth:Math.max(...shown.map(frame => frame[2])),
     wheelToVideoMs:summary(vData.presented.map((at,i) => at-vData.painted[i])),
     viewerVersion:await apps[1].evaluate(({app}) => app.getVersion()),
-    buffered, fixedProbe:probeEdge?{edge:probeEdge,fps:probeRate,hint:probeHint}:undefined,
+    buffered, fixedProbe:probeEdge?{edge:probeEdge,fps:probeRate,hint:probeHint,mbps:probeMbps}:undefined,
     cores:await h.evaluate(()=>navigator.hardwareConcurrency),metrics:vData.metrics,
     hostDisplayEvents: await apps[0].evaluate(() => globalThis.rehearsalSignals),
     version: await apps[0].evaluate(({app}) => app.getVersion()), platform: process.platform,
