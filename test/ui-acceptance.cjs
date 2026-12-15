@@ -208,7 +208,7 @@ async function review(browser,caseRow,record=false){
       assert.deepEqual(result.progressMoves,[],mode)
       assert.deepEqual(result.moves,[],mode)
     }
-    await show(()=>shell.notice(''))
+    await show(()=>{shell.notice('');shell.stats('P2P · 9 ms RTT · 1280×800 · 38 fps · VP8')})
     await page.click('#type')
     await page.fill('#text','LumaDesk test\n文档、路径与文件名\nD:\\Design\\Round 2')
     await take('text')
@@ -262,6 +262,7 @@ async function main(){
   try {
     const wanted=Number(process.env.LUMA_ONLY_WIDTH)
     for(const row of scenarios.filter(x=>!wanted||x[0]===wanted)) await review(browser,row,recording&&row[0]===1120)
+    if(!comparison && !wanted) await require('./toolbar.cjs')(browser)
     if(output) await fs.writeFile(join(output,'assertions.json'),JSON.stringify(results,null,2))
     if(process.env.LUMA_ASSERTIONS) await fs.writeFile(process.env.LUMA_ASSERTIONS,JSON.stringify(results,null,2))
   } finally {await browser.close()}

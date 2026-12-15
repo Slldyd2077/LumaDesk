@@ -33,7 +33,7 @@ body[data-state=viewing] { overflow:hidden; }
 #addDevice[hidden]+.rule,.bar .tools:has(#type[hidden]) #type+.rule {display:none;}
 #mode,#remoteEsc { width:76px; }
 #remoteEsc .icon { transform:rotate(-45deg); }
-#viewer.focused #mode { display:none; }
+#viewer.focused #remoteEsc:not([hidden]) + #mode { display:none; }
 #map { font-variant-numeric:tabular-nums; width:102px; }
 #map:lang(zh) { width:80px; }
 #filesButton { position:relative; }
@@ -93,7 +93,7 @@ body[data-state=viewing] { overflow:hidden; }
   #mode,#remoteEsc { width:48px; }
   #remoteEsc .icon { display:none; }
 }
-@media(max-width:1070px) {
+@media(max-width:1112px) {
   .bar { gap:var(--s1); padding-inline:var(--s2); }
   .bar .tools button { padding-inline:6px; }
   #access .icon { display:none; }
@@ -101,26 +101,33 @@ body[data-state=viewing] { overflow:hidden; }
   .bar .tools .rule { margin-inline:2px; }
   #mode,#remoteEsc { width:40px; }
 }
-@media(max-width:940px) {
+@media(max-width:1024px) {
   #viewer { --slot:32px; }
   .bar .tools button { padding-inline:4px; gap:4px; }
-  .bar .tools .wide,#focusAgent .agentLabel { display:none; }
   #access { padding-inline:4px; }
   .bar .tools .rule { margin-inline:1px; }
   #viewer .bar #map { font-size:var(--caption); }
-  #filesButton .icon { display:none; }
 }
-@media(max-width:760px) {
+@media(852px < width <= 1024px) {
+  #filesButton .icon,#type .icon { display:none; }
+}
+@media(852px < width <= 944px),(max-width:660px) {
+  #focusAgent .agentLabel { display:none; }
+}
+@media(max-width:852px) {
   #viewer { --bar:92px; --strip:80px; }
   .bar { grid-template-columns:minmax(0,1fr); grid-template-rows:48px 40px; gap:0; padding:0 var(--s2); }
   .bar .tools { justify-content:flex-end; gap:var(--s1); }
   #editTask,#stats,.bar #notice { padding-inline:var(--s1); }
   #access .icon { display:block; }
+}
+@media(max-width:760px) {
   #screens { padding:var(--s1) var(--s2); }
   .tile { width:196px; grid-template-columns:48px minmax(0,1fr) auto; gap:var(--s2); }
   .tile video,.tile .activeMonitor { width:48px; height:36px; }
 }
-@media(max-width:530px) {
+@media(max-width:550px) {
+  #filesButton .icon { display:none; }
   .bar .tools { justify-content:space-between; gap:0; }
   .bar .tools .rule,#access .icon,#type .typeLabel { display:none; }
   .bar .tools > button { min-width:30px; padding-inline:4px; }

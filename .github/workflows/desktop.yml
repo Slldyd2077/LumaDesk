@@ -60,6 +60,7 @@ jobs:
       - run: npm run test:ui
         env:
           LUMA_ASSERTIONS: dist/checks/controls.json
+          LUMA_TOOLBAR: dist/checks/toolbar.json
       - run: npm run test:native-scale
         env:
           LUMA_SCALE_RESULTS: dist/checks/native.json
@@ -99,6 +100,33 @@ jobs:
         run: npm run test:native-scale -- --packaged
         env:
           LUMA_SCALE_RESULTS: dist/checks/packaged.json
+          LUMA_SCALE_OUTPUT: dist/synthetic-ui/packaged
+      - name: Render 0.3.3 on a synthetic desktop
+        run: npm run test:ui
+        env:
+          LUMA_UI_SOURCE: dist/ui-before
+          LUMA_DESIGN_OUTPUT: dist/synthetic-ui/before
+          LUMA_ONLY_WIDTH: '1120'
+      - name: Render the same desktop with the proposed UI
+        run: npm run test:ui
+        env:
+          LUMA_DESIGN_OUTPUT: dist/synthetic-ui/after
+          LUMA_ONLY_WIDTH: '1120'
+      # Only deterministic still images made on this runner. Never include
+      # invitations, arbitrary runner paths, recordings or installer binaries.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-synthetic-${{ matrix.os }}
+          path: |
+            dist/synthetic-ui/*/*/home.png
+            dist/synthetic-ui/*/*/approval.png
+            dist/synthetic-ui/*/*/viewer.png
+            dist/synthetic-ui/*/*/diagnostics.png
+            dist/synthetic-ui/packaged/*-home.png
+            dist/synthetic-ui/packaged/*-identify.png
+            dist/synthetic-ui/packaged/*-stop.png
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:

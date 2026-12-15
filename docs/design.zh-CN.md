@@ -38,3 +38,17 @@
 3. **智能体**　按可访问名称与键盘执行真实任务。保留元素 ID、数据属性和快捷键。核对重复名称、双击穿透、目标坐标和成功依据。控制权切换必须经过释放旧输入和确认新目标的原有保护。
 4. **性能**　记录渲染主线程时间、布局、样式计算、帧间隔和内存。用相同输入序列交替测基线与候选。把渲染器开销、视频编码、网络与人的主观感受分别记录。
 5. **复测**　完成重大功能后回到整页，检查是否减少了确认成本与误触，是否挤占其他任务。记录系统、主题、语言、缩放、窗口尺寸、失败和未验证项。证据使用合成资料。不要上传真实邀请、桌面内容或录屏。
+
+## 复现验收
+
+在独立检出目录运行 `npm ci`、`npm run build:native` 和 `npx --no-install playwright install --only-shell chromium`。准备对照时，按[界面工作流](../.github/workflows/desktop.yml)从 `78c5326` 导出 0.3.3 到 `dist/ui-before`，再运行 `npm test`。这样也会逐个核对历史界面定位属性。
+
+| 命令 | 验证内容 |
+| --- | --- |
+| `npm run test:ui` 和 `npm run test:layout` | 中英文、明暗主题、不同缩放与窄窗、键盘焦点、审批与诊断。工具栏在换行断点两侧都要检查控制和仅查看状态。 |
+| `npm run test:native-scale` | 在临时配置下验证 Electron、屏幕编号和本机急停浮条。先运行 `npm run package` 后再附加 `-- --packaged` 可验证打包结果，过程中不安装。 |
+| `npm run test:agent-files` 和 `npm run test:file-walkthrough` | 用两端的真实 WebRTC 通道和隔离目录校验收发、暂停、重名、回执和列表位置。 |
+| `npm run test:ui-performance` | 设置 `LUMA_BEFORE=dist/ui-before` 后，交替测量两套界面的主线程、布局、回收后堆内存和刷新成本。 |
+| `npm run test:ui-video` | 按旧、新、新、旧的顺序播放同机合成的 1080p 滚动桌面。同步查看呈现帧率、实际分辨率和标记反馈。 |
+
+本地录制可指定 `LUMA_DESIGN_OUTPUT`、`LUMA_WALKTHROUGH=1`，或在文件联测时指定 `LUMA_FILES_OUTPUT`。文件联测会生成短期邀请，分享录像前裁去建连部分。云端只保留数值结果和运行器内合成的指定静帧。录制帧率、应用呈现帧率和网络 RTT 各有独立含义。真实设备验收另行记录。

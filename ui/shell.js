@@ -638,6 +638,9 @@
   function focusAgent(enabled) {
     $('viewer').classList.toggle('focused', enabled)
     $('remoteEsc').hidden = !enabled || !info.control
+    // View-only sessions have no remote Escape action. Keep the quality
+    // slot in place and show its locked agent preset instead.
+    $('mode').disabled = enabled && !info.control
     actions?.agent?.(enabled)
     $('focusAgent').setAttribute('aria-pressed', String(enabled))
     if (enabled && mode !== 'detail') {
@@ -831,6 +834,10 @@
     video, stage: $('stage'), get lang() { return lang },
     bind(handlers) { actions = handlers },
     set, notice, prefill, releaseFocus, feed, pendingLink, target, permission,
-    stats(text) { $('stats').textContent = $('stats').title = text }
+    stats(text) {
+      const stats=$('stats')
+      if (stats.title!==text) stats.title=text
+      update(stats,text)
+    }
   }
 })()

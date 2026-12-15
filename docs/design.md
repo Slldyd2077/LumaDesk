@@ -34,3 +34,17 @@ These observations come from published screenshots, manuals and design articles.
 3. **Agent operation** · Use accessible names and keyboard navigation. Preserve IDs, data hooks and shortcuts. Verify distinct names, absence of click-through, stable hit areas and truthful completion. Preserve the release and first-picture gates on target changes.
 4. **Cost** · Compare the same workload in alternating order. Measure renderer task time, layout, style, frame gaps and memory separately from network, codec and subjective latency.
 5. **After implementation** · Repeat the screen-level review for each major feature. Record real outcomes, OS, scale factors, sizes, failures and outstanding cases. Use synthetic content only. Keep live invitations, desktop captures and recordings out of source control.
+
+## Reproduce the checks
+
+Use a separate checkout. Run `npm ci`, `npm run build:native` and `npx --no-install playwright install --only-shell chromium`. For a paired comparison, export 0.3.3 from `78c5326` into `dist/ui-before` as in the [desktop workflow](../.github/workflows/desktop.yml) before running `npm test`. This also checks every legacy UI hook.
+
+| Command | Coverage |
+| --- | --- |
+| `npm run test:ui` and `npm run test:layout` | Chinese and English, light and dark, scaled and compact windows, focus, consent and diagnostics. Test both control and view-only sessions on either side of every toolbar breakpoint. |
+| `npm run test:native-scale` | Isolated Electron profiles, display identification and the local stop control. After `npm run package`, append `-- --packaged` to check the packaged app without installing it. |
+| `npm run test:agent-files` and `npm run test:file-walkthrough` | Two real WebRTC endpoints with temporary folders. Check both directions, pause, conflicts, receipts and row stability. |
+| `npm run test:ui-performance` | Set `LUMA_BEFORE=dist/ui-before` to alternate renderers and compare task duration, layout, heap after garbage collection and update cost. |
+| `npm run test:ui-video` | Run the same synthetic 1080p scrolling desktop in baseline, candidate, candidate, baseline order. Read presented frames, effective resolution and marker feedback together. |
+
+For a local recording, set `LUMA_DESIGN_OUTPUT` and `LUMA_WALKTHROUGH=1`. Use `LUMA_FILES_OUTPUT` for the file exercise. Trim the temporary invitation and handshake before sharing a file recording. Hosted checks retain metrics and a small allowlist of synthetic stills created on the runner. Capture rate, presented video rate and network RTT measure different things. Record physical device trials separately.
