@@ -4,6 +4,7 @@ function createDiagnostics(ui, api, actions) {
   const $ = id => document.getElementById(id)
   const t = (en,zh) => ui.lang === 'zh' ? zh : en
   let current, recent
+  const views=displayPanel(ui,actions.display)
   const {icon,element,update}=LumaUI
   const groups=[
     {head:['Source & encoding','采集与编码'],icon:'monitor',rows:[0,1,2,5,6,7]},
@@ -62,7 +63,10 @@ function createDiagnostics(ui, api, actions) {
     const version = (os,v) => (os === 'darwin' ? 'Mac' : os === 'win32' ? 'Windows' : '—') + ' ' + (v || '—')
     ensureSections()
     update($('linkVersions'),version(recent.viewerOS,recent.viewer) + ' → ' + version(recent.hostOS,recent.host))
-    update($('linkSummary'),recent.samples.length ? [a.route,a.codec,tw(a.receivedWidth,a.receivedHeight)].filter(Boolean).join(' · ')
+    const received=tw(a.receivedWidth,a.receivedHeight)
+    const source=tw(a.sourceWidth,a.sourceHeight)
+    const sizes=source!==received && source!=='—'?source+' → '+received:received
+    update($('linkSummary'),recent.samples.length ? [a.route,a.codec,sizes].filter(Boolean).join(' · ')
       : current ? t('Waiting for a sample…','等待采样…') : t('No samples','暂无样本'))
     update($('vFps'),fps(a.presentedFps))
     update($('vRtt'),ms(a.networkRttMs))
@@ -132,8 +136,9 @@ function createDiagnostics(ui, api, actions) {
     update($('sizeHistory'),changes.join('\n') || t('No resolution changes recorded.','暂未记录到分辨率变化。'))
     $('saveStats').disabled = saving || !recent.samples.length
   }
-  function show() {
+  function show(event) {
     if (!recent) return
+    views.show(current,event===true)
     if (current) actions.local(true)
     $('diagnosticLimits').hidden = !current?.diagnostics
     $('limitMbps').value = current?.selected?.profile?.mbps || ''
@@ -168,9 +173,14 @@ function createDiagnostics(ui, api, actions) {
       return
     }
     current.selected.profile = {mbps,fps}
+    if(current.measures && actions.display){
+      const next=DisplayProfile.parse({...current.selected.view,mbps,fps,preset:'custom'})
+      actions.display(current,current.selected,next,!!current.selected.loupe,true)
+    }
     $('diagMessage').textContent = t('Requested. The next samples show the applied limits.','已请求调整，后续样本会显示生效的上限。')
   }
   return {
+    openPicture:()=>show(true),
     start(s) {
       current = s
       recent = { viewer:s.version,host:s.hostVersion,viewerOS:api.platform,hostOS:s.remote,samples:[] }

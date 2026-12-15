@@ -250,6 +250,7 @@
       <video id="video" playsinline autoplay muted disablepictureinpicture disableremoteplayback tabindex="0" aria-describedby="escapeHint"></video>
       <span id="escapeHint" class="sr"></span>
     </div>
+    <canvas id="loupe" width="352" height="352" aria-hidden="true" hidden></canvas>
     <nav id="screens" hidden></nav>
     <div id="keys" popover="manual">
       <section id="windowsKeys" hidden>
@@ -365,11 +366,52 @@
     <div class="dialogHeading"><i data-icon="pulse" data-size="20"></i><h2 id="diagnosticsTitle" data-t="performance"></h2></div>
     <p id="linkVersions"></p>
     <strong id="linkSummary"></strong>
+    <nav id="diagnosticTabs" hidden>
+      <button id="showMetrics" class="quiet" aria-pressed="true"></button>
+      <button id="showPicture" class="quiet" aria-pressed="false"></button>
+    </nav>
     <div id="vitals">
       <div><span data-t="presented"></span><strong id="vFps"></strong></div>
       <div><span data-t="rtt"></span><strong id="vRtt"></strong></div>
       <div><span data-t="bitrateDown"></span><strong id="vRate"></strong></div>
     </div>
+    <form id="displayForm" hidden>
+      <fieldset>
+        <legend data-v="scale"></legend>
+        <div id="scaleChoices">
+          <button type="button" id="zoomFit" data-v="fit"></button>
+          <button type="button" id="zoomActual" data-v="pixel"></button>
+          <div class="scaleStepper">
+            <button type="button" class="iconButton" id="zoomOut"><i data-icon="minus" data-size="16"></i></button>
+            <output id="zoomValue" for="zoomSlider"></output>
+            <button type="button" class="iconButton" id="zoomIn"><i data-icon="add" data-size="16"></i></button>
+          </div>
+        </div>
+        <input type="range" min="25" max="400" step="25" id="zoomSlider">
+        <p id="scaleSummary"></p>
+        <label><input type="checkbox" id="useLoupe"><span data-v="loupe"></span></label>
+        <p data-v="pan"></p>
+      </fieldset>
+      <fieldset id="qualityOptions">
+        <legend data-v="quality"></legend>
+        <label for="qualityPreset" data-v="preset"></label>
+        <select id="qualityPreset"></select>
+        <label for="resolutionPolicy" data-v="resolution"></label>
+        <select id="resolutionPolicy"></select>
+        <div class="splitLimits">
+          <label><span data-v="fps"></span><input type="number" id="customFps" min="10" max="60" placeholder="10–60"></label>
+          <label><span data-v="mbps"></span><input type="number" id="customRate" min="1" max="50" placeholder="1–50"></label>
+        </div>
+        <p id="qualityHint"></p>
+      </fieldset>
+      <fieldset id="nextCall">
+        <legend data-v="next"></legend>
+        <label><span data-v="codec"></span><select id="codecChoice"></select></label>
+        <label><span data-v="hardware"></span><select id="hardwareChoice"></select></label>
+        <label><span data-v="buffer"></span><select id="bufferChoice"></select></label>
+        <p data-v="negotiate"></p>
+      </fieldset>
+    </form>
     <div class="perfBody" tabindex="0">
       <p id="foregroundInfo"></p>
       <p data-t="timingHelp"></p>
@@ -389,6 +431,7 @@
     </div>
     <div class="choices">
       <p id="diagMessage" role="status"></p>
+      <button id="applyDisplay" type="submit" form="displayForm" class="primary" hidden></button>
       <button id="saveStats" data-t="saveStats" disabled></button>
       <button data-close class="primary" data-t="closePanel"></button>
     </div>
@@ -499,6 +542,8 @@
   <script src="shell.js"></script>
   <script src="protocol.js"></script>
   <script src="pair.js"></script>
+  <script src="display-profile.js"></script>
+  <script src="viewport.js"></script>
   <script src="quality.js"></script>
   <script src="controls.js"></script>
   <script src="surfaces.js"></script>

@@ -658,7 +658,7 @@ function createDeviceUI(ui,api,actions) {
     ready:(id,server)=>call('ready',{id,server}),
     activate:id=>call('activate',{id,lang:ui.lang}),
     online:id=>call('active',{id}),
-    preference:(id,slot,quality)=>call('preference',{id,slot,quality}).catch(()=>{}),
+    preference:(id,slot,quality,profile)=>call('preference',{id,slot,quality,profile}).catch(()=>{if(profile)ui.notice(error('storage'))}),
     finished:(ticket,why)=>{
       const r=model.get(ticket.device)
       const code=r && ['paused','revoked'].includes(r.status)?r.status:why

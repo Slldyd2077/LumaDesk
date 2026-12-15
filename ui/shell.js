@@ -299,6 +299,7 @@
   function updateMode() {
     $('mode').querySelector('span').textContent = t(mode)
     label('mode', t('mode') + ' · ' + t(mode))
+    $('mode').title+=lang==='zh'?' · 右键打开画面设置':' · Right-click for display settings'
   }
 
   function releaseFocus() {
@@ -666,6 +667,7 @@
     actions.shortcut('escape')
     video.focus()
   }
+  $('mode').oncontextmenu=event=>{event.preventDefault();actions.picture?.()}
   $('mode').onclick = () => {
     mode = mode === 'detail' ? 'motion' : 'detail'
     actions.mode(mode)
@@ -843,6 +845,7 @@
     bind(handlers) { actions = handlers },
     set, notice, prefill, releaseFocus, feed, pendingLink, target, permission,
     network:()=>({...network,buffered}),
+    displayMode(value,agent){mode=value;updateMode();focusAgent(agent)},
     stats(text) {
       const stats=$('stats')
       if (stats.title!==text) stats.title=text

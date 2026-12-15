@@ -43,10 +43,14 @@ body[data-state=viewing] { overflow:hidden; }
 #stop .icon { fill:currentColor; stroke-width:0; }
 #stop { color:var(--danger); background:var(--danger-bg); }
 #stop:hover { color:var(--on-blue); background:var(--danger-fill); }
-#stage { min-width:0; min-height:0; display:grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items:center; }
+#loupe { position:fixed; z-index:3; left:0; top:0; width:176px; height:176px; pointer-events:none;
+  border:2px solid var(--ring); border-radius:var(--r-field); box-shadow:var(--float-shadow); }
+#stage { min-width:0; overflow:hidden; position:relative; min-height:0; display:grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items:center; }
 #video { width:100%; height:100%; display:block; object-fit:contain; touch-action:none; user-select:none; }
 #video:focus-visible { outline-width:2px; outline-offset:-2px; }
 #viewer:not([data-feed=live]) #video { cursor:not-allowed; }
+#viewer[data-feed=local] #stage[data-pan] #video { cursor:grab; }
+#viewer[data-feed=local] #stage[data-pan] #video:active { cursor:grabbing; }
 
 /* Manual popover: the opener owns outside pointer dismissal and Escape. */
 #keys { width:min(272px,calc(100vw - 20px)); max-height:calc(100dvh - var(--bar) - 16px);

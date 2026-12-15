@@ -6,7 +6,7 @@
 }
 #diagnostics .dialogHeading { margin:0; padding:var(--s5) var(--pad) var(--s1); }
 #linkVersions { grid-area:2/1/3/-1; padding:0 var(--pad) var(--s4); font-size:var(--caption); }
-#linkSummary { grid-area:1/2; align-self:end; text-align:end; font-size:var(--small); font-weight:var(--medium);
+#linkSummary { max-width:420px; grid-area:1/2; align-self:end; text-align:end; font-size:var(--small); font-weight:var(--medium);
   color:var(--secondary); padding:0 var(--pad) var(--s1) var(--s2); }
 #vitals { grid-area:3/1/4/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
   padding:var(--s4) 0; border-block:1px solid var(--line); background:var(--subtle); }
@@ -39,16 +39,46 @@
 #diagnostics .choices { grid-area:5/1/6/-1; position:static; margin:0; padding:var(--s3) var(--pad);
   display:flex; flex-wrap:nowrap; justify-content:end; }
 #diagMessage { margin-inline-end:auto; font-size:var(--caption); }
+#diagnosticTabs { grid-area:2/2; justify-self:end; display:flex; gap:2px; background:var(--sidebar);
+  margin:0 var(--pad) 8px var(--s2); border-radius:var(--r-control); padding:2px; align-items:center; }
+#diagnosticTabs button { font-size:var(--caption); min-height:28px; padding:4px 10px; }
+#diagnostics:has(#diagnosticTabs:not([hidden])) #linkVersions { grid-column:1; align-self:center; padding-bottom:var(--s2); }
+#displayForm { grid-area:3/1/5/-1; overflow:auto; min-height:0; overscroll-behavior:contain;
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--s4) var(--s6);
+  padding:var(--s4) var(--pad); border-block:1px solid var(--line); background:var(--surface); align-content:start; }
+#displayForm fieldset { min-width:0; }
+#displayForm legend { font:var(--heading) var(--section)/1.4 var(--ui); color:var(--ink); margin-bottom:var(--s2); }
+#displayForm p { font-size:var(--caption); margin-top:var(--s2); }
+#displayForm :is(label,select) { margin-top:var(--s1); }
+#displayForm #scaleSummary { line-height:20px; font-variant-numeric:tabular-nums; margin-top:0; color:var(--secondary); }
+#displayForm select { width:100%; background:var(--input); color:var(--ink); border:1px solid var(--edge);
+  border-radius:var(--r-control); font:var(--small) var(--ui); padding:var(--s2); min-height:36px; }
+#displayForm label:has(input[type=checkbox]) { min-height:32px; align-items:center; }
+#scaleChoices,.scaleStepper { display:flex;align-items:center;gap:4px;flex-wrap:wrap; }
+#scaleChoices button { font-size:var(--small); padding-inline:var(--s2); }
+.scaleStepper { margin-left:auto; font-size:var(--small); }
+#zoomValue { min-width:42px; text-align:center; }
+#displayForm #zoomSlider { width:100%; cursor:pointer; padding:0; background:none; border:none; accent-color:var(--blue); margin-block:var(--s3); }
+#nextCall { grid-column:1/-1; border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s1) var(--s4); }
+#nextCall p {grid-column:1/-1}
+.splitLimits {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
+.splitLimits input {min-width:0;margin-top:var(--s2)}
+#diagnostics.pictureTools .choices { border:0; }
 @media(max-width:790px) {
+  #displayForm,#nextCall { grid-template-columns:minmax(0,1fr); }
+  #displayForm { padding:var(--s4); gap:var(--s6); }
   #readings { grid-template-columns:minmax(0,1fr); }
   #diagnostics .dialogHeading { padding-top:var(--s4); }
   #vitals { padding-block:var(--s3); }
   #vitals strong { font-size:var(--section); }
 }
 @media(max-width:555px) {
+  #diagnosticTabs { grid-area:2/1; margin-right:var(--pad); }
+  #diagnostics:has(#diagnosticTabs:not([hidden])) #linkVersions { margin-right:146px; font-size:11px; }
+  #diagnosticTabs button { padding-inline:6px; }
   #diagnostics[open] { width:calc(100% - 20px); max-height:calc(100dvh - 20px);
     grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto minmax(0,1fr) auto; }
-  #linkSummary { grid-area:1/1; align-self:end; padding:0 var(--pad) 4px; font-size:var(--caption); }
+  #linkSummary { grid-area:1/1; align-self:end; padding:0 var(--pad) 4px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; font-size:var(--caption); }
   #diagnostics .dialogHeading { grid-area:1/1; padding-bottom:26px; }
   #linkVersions { padding-bottom:var(--s2); }
   #vitals { padding-block:var(--s2); }

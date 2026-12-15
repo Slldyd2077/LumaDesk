@@ -21,12 +21,12 @@ const Quality = (() => {
     return item.transceiver.getNegotiatedHeaderExtensions?.().some(e =>
       e.uri === playoutURI && (e.direction === 'sendonly' || e.direction === 'sendrecv'))
   }
-  function receivePlayout(receiver) {
+  function receivePlayout(receiver,choice) {
     // A receiver preference alone cannot cap WebRTC's adaptive buffering.
     // Older clients implement only playoutDelayHint, in seconds.
     try {
-      if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 0
-      else if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0
+      if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = choice==='steady' ? 80 : 0
+      else if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = choice==='steady' ? .08 : 0
     } catch { /* An optional optimization must not prevent video playback. */ }
   }
 
@@ -61,6 +61,11 @@ const Quality = (() => {
   }
   function budget(mode,level,edge,state) {
     const target=limits(mode,level,edge,state.profile)
+    if(mode!=='preview' && state.profile?.resolution==='native'){
+      target.scaleResolutionDownBy=1
+      return target
+    }
+    if(mode!=='preview' && state.profile?.resolution==='1080')target.scaleResolutionDownBy=Math.max(target.scaleResolutionDownBy,edge/1920)
     if (mode==='preview' || !state.compact || state.accelerated || state.profile?.fps ||
         (mode==='detail' && state.resting)) return target
     // Mirrored VP8 tests on four logical processors sustained more than
@@ -82,11 +87,11 @@ const Quality = (() => {
     }
     if (typeof metrics?.powerEfficient==='boolean') state.accelerated=metrics.powerEfficient
   }
-  function initial(track, preview, environment = globalThis) {
-    return budget(preview ? 'preview' : 'detail',0,sourceEdge(track),{compact:compactWindows(track,environment)})
+  function initial(track, preview, environment = globalThis, profile) {
+    return budget(preview ? 'preview' : profile?.preset==='motion'?'motion':'detail',0,sourceEdge(track),{compact:compactWindows(track,environment),profile})
   }
 
-  async function prefer(transceiver, track, mode = 'detail', environment = globalThis) {
+  async function prefer(transceiver, track, mode = 'detail', environment = globalThis, profile={}) {
     try {
       track.contentHint = mode
       const codecs = environment.RTCRtpSender?.getCapabilities('video')?.codecs
@@ -123,6 +128,8 @@ const Quality = (() => {
       const windows = environment.desk?.platform === 'win32'
       const rank = name => {
         const info = probes.get(name)
+        if (profile?.codec && profile.codec!=='auto' && name==='video/'+profile.codec.toLowerCase() && info?.supported!==false)return 10
+        if (profile?.hardware==='efficient' && info?.supported && info.powerEfficient && info.smooth!==false)return 8
         if (!info) return compact && name==='video/vp8'?4:2
         if (!info.supported) return 0
         if (compact && name==='video/vp8') return 5
@@ -260,7 +267,7 @@ const Quality = (() => {
     const level = mode === 'preview' ? 0 : state.level || 0
     rest(state,metrics,mode)
     const requested = budget(mode,level,edge,state)
-    if (state.compact && !state.accelerated && !state.profile?.fps && !level && mode!=='preview') {
+    if (state.compact && !state.accelerated && !state.profile?.fps && state.profile?.resolution!=='native' && !level && mode!=='preview') {
       state.adjustment=state.resting?'still':'motion-budget'
     }
     const key = [mode,level,edge,requested.maxFramerate,requested.maxBitrate,requested.scaleResolutionDownBy].join('/')

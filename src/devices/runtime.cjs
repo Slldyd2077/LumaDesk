@@ -229,7 +229,7 @@ class DesktopDevices {
       }
       case 'activate':return this.activate(data)
       case 'active':d.active(data.id);return true
-      case 'preference':d.preference(data.id,data.slot,data.quality);this.selected=data.id;return true
+      case 'preference':d.preference(data.id,data.slot,data.quality,data.profile);this.selected=data.id;return true
       case 'check':{
         const r=d.record(data.id)
         check(!r.revoked,'revoked')

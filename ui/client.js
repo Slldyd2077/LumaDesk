@@ -16,7 +16,28 @@
     if (!session) start(false,null,'',entry)
   }})
   const files = createFileDesk(ui,api,{local})
-  const diagnostics = createDiagnostics(ui, api, {local})
+  const viewport=createViewport(ui,{active:item=>item===session?.selected && !session?.closed})
+  const diagnostics = createDiagnostics(ui, api, {local,display:applyDisplay})
+  function applyDisplay(s,item,view,loupe,limitsOnly=false){
+    if(s!==session || s.selected!==item || s.closed || s.ordered?.readyState!=='open')return false
+    if(s.measures && !limitsOnly)s.ordered.send(JSON.stringify({
+      type:'profile',slot:item.slot,generation:s.generation,...DisplayProfile.policy(view)
+    }))
+    item.view=view;item.loupe=loupe
+    item.profile={fps:view.fps,mbps:view.mbps}
+    if(!limitsOnly){
+      if(s.measures){
+        const mode=DisplayProfile.mode(view)
+        if(mode!==s.mode)s.ordered.send(JSON.stringify({type:'mode',value:mode}))
+        s.mode=mode
+        item.mode=mode
+        ui.displayMode(mode,view.preset==='agent')
+      }
+      viewport.apply(item)
+    }
+    if(s.trusted)devices.preference(s.trusted.id,item.slot,s.mode,view)
+    return true
+  }
   const deck = createDeck(ui, {
     select: item => select(item), add: (invite, task) => add(invite, task),
     resume: () => { if (session?.localOnly) local(false) },
@@ -61,6 +82,7 @@
       s.selected.map = s.map
       s.selected.literal = s.literal
     }
+    viewport.clear()
     video.srcObject = null
   }
   function close(s,why) {
@@ -205,6 +227,7 @@
           if (!active()) return
           if (!s.stopWatching) s.stopWatching = VideoStats.watch(video,s.metrics,active)
           switching = false
+          viewport.layout()
           s.pendingSelection?.(true)
           if(s.trusted){
             if(!s.registered){
@@ -221,6 +244,7 @@
       // Bind only the selected MID, after the old host released input and
       // the new one confirmed its route. Never reuse an old video frame.
       video.srcObject = item.stream
+      viewport.mount(item)
       s.controls.setTrack(item.track)
       s.controls.start()
       if (s.localOnly) s.controls.local(true)
@@ -291,7 +315,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             if(!trusted && !s.pairOnly)ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1,
+            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1,
               ...(api.device?{devices:2,pair:s.pairOnly,trusted:trusted?.id}:{}) })
           }
           const msg = await s.cipher.unpack(event.data)
@@ -320,6 +344,7 @@
       if(s.trusted){
         if(msg.trusted!==s.trusted.id || !s.multi || msg.pair || msg.devices!==2)throw Error()
         s.supportsReturn=false
+        if(s.measures)s.requestedViews=DisplayProfile.parseList(msg.views)
         return approve(s.trusted.scope.control,[],s.trusted.localName,false)
       }
       if(msg.trusted || s.pairOnly!==(msg.pair===true))throw Error()
@@ -361,9 +386,12 @@
       if (Array.from(calls).some(other => other !== s && other.label === s.label)) s.label += ' · ' + s.nonce.slice(-4).toUpperCase()
       s.surfaces = (s.multi ? Surfaces.parse(msg.screens) :
         [{slot:1, primary:true, width:0, height:0}]).map(item => ({...item, owner:s, task:s.task}))
-      if(s.trusted)for(const item of s.surfaces){
-        item.agent=s.trusted.origin==='agent'
-        item.mode=item.agent?'detail':s.trusted.quality
+      const views=DisplayProfile.parseList(s.trusted?.views)
+      for(const item of s.surfaces){
+        item.view=views[item.slot]||DisplayProfile.parse()
+        item.profile={mbps:item.view.mbps,fps:item.view.fps}
+        item.agent=s.trusted?.origin==='agent'||item.view.preset==='agent'
+        item.mode=item.agent?'detail':views[item.slot]?DisplayProfile.mode(item.view):s.trusted?.quality||'detail'
       }
       s.turn = msg.turn
       ui.set('connecting')
@@ -417,21 +445,21 @@
         if (!track) throw Error('Capture unavailable')
         track.onended = () => end(s, 'picture')
         track.contentHint = 'detail'
-        s.surfaces.push({...screen, stream, track, quality:{}})
+        s.surfaces.push({...screen, stream, track, quality:{profile:s.requestedViews?.[screen.slot]}})
       }
       stage = 'negotiation'
       peer(s)
       await Promise.all(s.surfaces.map(async (item,index) => {
         const transceiver = s.pc.addTransceiver(item.track, {
           direction:'sendonly', streams:[item.stream],
-          sendEncodings: [Quality.initial(item.track, index > 0)]
+          sendEncodings: [Quality.initial(item.track,index>0,globalThis,item.quality.profile)]
         })
         item.fastPlayout = Quality.configurePlayout(transceiver, {
-          available:approval.fastPlayout, lan:s.embedded, turn:s.turn, buffered:s.buffered
+          available:approval.fastPlayout, lan:s.embedded, turn:s.turn, buffered:s.buffered || item.quality.profile?.buffer==='steady'
         })
         item.transceiver = transceiver
         item.sender = transceiver.sender
-        await Quality.prefer(transceiver, item.track, s.mode)
+        await Quality.prefer(transceiver,item.track,s.mode,globalThis,item.quality.profile)
       }))
       if (s !== session) return
       await s.pc.setLocalDescription(await s.pc.createOffer())
@@ -482,7 +510,7 @@
       if (s.closed || s.host || track.kind !== 'video') return
       const item = s.multi ? s.surfaces.find(t => t.mid === transceiver.mid) : s.surfaces[0]
       if (!item || item.track) return end(s, 'verify')
-      Quality.receivePlayout(receiver)
+      Quality.receivePlayout(receiver,item.view?.buffer)
       Object.assign(item, {track, receiver, stream:new MediaStream([track])})
       track.onended = () => end(s, 'picture')
     }
@@ -606,14 +634,21 @@
         const {mbps,fps} = event
         if ((mbps !== null && (!Number.isInteger(mbps) || mbps<1 || mbps>50)) ||
             (fps !== null && (!Number.isInteger(fps) || fps<10 || fps>60))) return
-        s.selected.quality.profile = {mbps,fps}
+        const previous=s.selected.quality.profile
+        try{
+          s.selected.quality.profile=s.measures?DisplayProfile.parse({...previous,...event,mbps,fps}):{mbps,fps}
+        }catch{return}
         s.selected.quality.key = ''
         s.selected.captureMode = null
         Surfaces.tune(s).catch(() => end(s,'negotiation'))
         return
       }
       if (!lossy && event.type === 'mode' && ['detail', 'motion'].includes(event.value)) {
-        if (s.mode !== event.value) {
+        if(s.measures && event.profile){
+          if(!Surfaces.describesSelection(s,event))return
+          try{s.selected.quality.profile=DisplayProfile.parse(event.profile)}catch{return}
+        }
+        if (s.mode !== event.value || event.profile) {
           s.mode = event.value
           Surfaces.tune(s).catch(() => end(s,'negotiation'))
         }
@@ -791,6 +826,7 @@
   })
   ui.bind({
     deviceScene:(scene,info)=>devices?.scene(scene,info),
+    picture:()=>diagnostics.openPicture(),
     host: async data => {
       const status = await recordingStatus()
       if (session) return
@@ -809,8 +845,12 @@
     mode: value => {
       if (session?.ordered?.readyState !== 'open') return
       session.mode = value
-      if(session.trusted && session.selected)devices.preference(session.trusted.id,session.selected.slot,value)
-      session.ordered.send(JSON.stringify({ type: 'mode', value }))
+      if(session.selected){
+        session.selected.view=DisplayProfile.parse({...session.selected.view,preset:value==='motion'?'motion':'auto',resolution:'adaptive'})
+        if(session.trusted)devices.preference(session.trusted.id,session.selected.slot,value,session.selected.view)
+      }
+      const profile=session.measures && session.selected?DisplayProfile.policy(session.selected.view):undefined
+      session.ordered.send(JSON.stringify({type:'mode',value,profile,slot:session.selected?.slot,generation:session.generation}))
     },
     text: sendText,
     literal: enabled => { session?.controls?.release(); if (session) session.literal = enabled },

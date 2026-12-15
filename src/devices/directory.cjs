@@ -3,6 +3,7 @@
 const C=require('./crypto.cjs')
 const G=require('./grant.cjs')
 const H=require('./handshake.cjs')
+const Profile=require('../../ui/display-profile.js')
 const {Presence}=require('./presence.cjs')
 const {check}=C
 const errors=new Set(['invalid','busy','version','display','folder','network','service','timeout','revoked',
@@ -152,11 +153,16 @@ class Directory {
     }
     this.update(r,patch)
   }
-  preference(id,slot,quality){
+  preference(id,slot,quality,profile){
     const s=this.session(id)
     check(s.active && !s.host && ['detail','motion'].includes(quality),'expired')
     const screen=G.remote(s.row).scope.screens.find(x=>x.slot===slot)
     check(screen,'display')
+    if(profile){
+      const value=Profile.parse(profile)
+      s.row.views={...s.row.views,[screen.key]:value}
+      this.dirty.add(s.row)
+    }
     if(s.row.lastScreen!==screen.key || s.row.quality!==quality){
       s.row.lastScreen=screen.key;s.row.quality=quality
       this.dirty.add(s.row)
@@ -345,9 +351,10 @@ class Directory {
     const session={id,row,origin,host,active:false,started:this.now()}
     this.sessions.set(row.id,session)
     const lastScreen=scope.screens.find(x=>x.key===row.lastScreen)?.slot
+    const views=host?[]:scope.screens.filter(x=>row.views?.[x.key]).map(x=>({slot:x.slot,profile:Profile.parse(row.views[x.key])}))
     this.start({id,origin,host,device:row.id,secret,server:server||peer.server,lan:peer.server==='lan',
       name:row.alias||peer.name,localName:G.local(row).name,platform:peer.platform,scope,
-      expiresAt:this.now()+30000,lastScreen,quality:row.quality})
+      expiresAt:this.now()+30000,lastScreen,quality:row.quality,views})
     this.changed(row.id)
     this.bus.announce()
   }

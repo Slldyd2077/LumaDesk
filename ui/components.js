@@ -18,6 +18,7 @@ const LumaUI = (() => {
     up:'M12 20V4m-7 7 7-7 7 7',
     previous:'m15 5-7 7 7 7',
     next:'m9 5 7 7-7 7',
+    minus:'M5 12h14',
     add:'M5 12h14M12 5v14',
     monitor:'M5 4h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM12 17v3m-4 0h8',
     laptop:'M5 17V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11M2 17h20l-1 2q-.5 1-2 1H5q-1.5 0-2-1Z',
