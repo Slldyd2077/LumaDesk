@@ -122,6 +122,7 @@
     badText: ['Shorten the text to 4,096 UTF-16 units or fewer. Nothing was sent.', '文字超过 4096 个 UTF-16 单元，请分段发送。原文已保留。'],
     invalidText: ['Text contains an unsupported character. Nothing was sent.', '文字含不支持的字符，尚未发送。'],
     textPaused: ['Wait for the remote picture before sending.', '请等远程画面恢复后再发送。'],
+    textLocal: ['Input is paused. Resume this session to send your draft.', '输入已暂停。要发送这份草稿，请先继续当前会话。'],
     turnCredentials: ['Enter both a temporary username and password for TURN.', '请填写 TURN 临时用户名和口令。'],
     error: ['Connection failed', '连接失败'],
     back: ['Go back', '返回'],
@@ -208,7 +209,7 @@
 
   let nextLink = ''
   function pendingLink(invite) {
-    if (state !== 'viewing') return
+    if (!['waiting', 'connecting', 'viewing'].includes(state)) return
     if ($('incoming').open) return
     nextLink = invite
     if ($('keys').matches(':popover-open')) $('keys').hidePopover()
@@ -224,6 +225,10 @@
     if (link) prefill(link)
   }
   $('resume').onclick = () => actions.local(false)
+  $('resumeText').onclick = () => {
+    actions.local(false)
+    $('text').focus()
+  }
   function feed(status, canPlay = false) {
     if (state !== 'viewing') return
     $('viewer').dataset.feed = status
@@ -231,6 +236,7 @@
     $('accessText').textContent = t(live ? info.control ? 'control' : 'readOnly' :
       status === 'local' ? 'localFocus' : status === 'waiting' ? 'pictureWaiting' : 'picturePaused')
     $('resume').hidden = status !== 'local' && !canPlay
+    $('resumeText').hidden = $('resume').hidden
     for (const id of ['map', 'shortcuts', 'type', 'remoteEsc']) $(id).disabled = !live
     video.tabIndex = live ? 0 : -1
     if (!live && $('keys').matches(':popover-open')) $('keys').hidePopover()
@@ -291,7 +297,7 @@
     notice('')
     if ($('keys').matches(':popover-open')) $('keys').hidePopover()
     if ($('typing').open) $('typing').close()
-    if ($('incoming').open) $('incoming').close()
+    if (!['waiting', 'connecting', 'viewing'].includes(next) && $('incoming').open) $('incoming').close()
     if ($('settings').open) $('settings').close()
     const wasHome = state === 'home'
     state = document.body.dataset.state = next
@@ -480,7 +486,8 @@
     const value = $('text').value
     const error = value.length > 4096 ? 'badText' :
       !value.isWellFormed() || value.includes('\0') ? 'invalidText' :
-        $('viewer').dataset.feed !== 'live' ? 'textPaused' : ''
+        $('viewer').dataset.feed === 'local' ? 'textLocal' :
+          $('viewer').dataset.feed !== 'live' ? 'textPaused' : ''
     $('textCount').textContent = value.length + ' / 4096'
     $('textError').textContent = error ? t(error) : ''
     $('text').setAttribute('aria-invalid', String(['badText','invalidText'].includes(error)))

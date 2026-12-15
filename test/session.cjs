@@ -55,7 +55,7 @@ async function launch(name) {
     }
   }
 }
-async function pair(host, guest, button) {
+async function pair(host, guest, button, interrupted = false) {
   const h = host.page, v = guest.page
   const previous = await h.evaluate(() => window.captures)
   await h.click('#host')
@@ -68,7 +68,12 @@ async function pair(host, guest, button) {
   assert.match(await h.textContent('#code'), /^\d{6}$/)
   assert.equal(await h.textContent('#code'), await v.textContent('#code'))
   assert.equal(await h.evaluate(() => window.captures), previous)
-  if (button === '#approve') await interaction.holdFirstFrame(v)
+  if (interrupted) {
+    await v.evaluate(() => { window.otherInvite = Luma.invite('wss://signal.example.org', Luma.random(32), Date.now() + 60000) })
+    await guest.instance.evaluate(({ BrowserWindow }, link) =>
+      BrowserWindow.getAllWindows()[0].webContents.send('link',link), await v.evaluate(() => otherInvite))
+    await v.waitForSelector('#incoming')
+  } else if (button === '#approve') await interaction.holdFirstFrame(v)
   await h.click(button)
   if (button === '#cancel') {
     await guest.state('error')
@@ -79,6 +84,23 @@ async function pair(host, guest, button) {
   }
   await host.state('sharing')
   await guest.state('viewing')
+  if (interrupted) {
+    await v.waitForFunction(() => shell.video.videoWidth > 0 && shell.video.readyState >= 2)
+    assert.ok(await v.isVisible('#incoming'))
+    await v.keyboard.press('Enter')
+    await v.waitForSelector('#incoming', {state:'hidden'})
+    await v.keyboard.press('Enter')
+    assert.equal(await v.getAttribute('#viewer','data-feed'), 'local')
+    assert.deepEqual(await v.evaluate(() => eventsSent.filter(e => e.type !== 'release')), [])
+    await v.click('#resume')
+    await v.waitForFunction(() => document.getElementById('viewer').dataset.feed === 'live')
+    await v.click('#stop')
+    await host.state('ended')
+    await h.click('#cancel')
+    await guest.state('home')
+    console.log('Second invitation during approval cannot unlock input')
+    return
+  }
   if (button === '#approve') await interaction.beforePicture(v)
   await v.waitForFunction(() => shell.video.videoWidth === 960 && shell.video.readyState >= 2 &&
     document.getElementById('viewer').dataset.feed === 'live')
@@ -154,6 +176,7 @@ async function run() {
     await pair(a, b, '#cancel')
     await pair(a, b, '#approve')
     await pair(b, a, '#viewOnly')
+    await pair(a, b, '#approve', true)
   }
   const result = await b.page.evaluate(async () => {
     const attempt = async () => {

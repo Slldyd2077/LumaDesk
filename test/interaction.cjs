@@ -160,7 +160,8 @@ async function verify(host, guest) {
     assert.equal(await v.inputValue('#text'), text)
     if (n > 4096) {
       assert.ok(await v.isDisabled('#sendText'))
-      assert.ok((await v.textContent('#textError')).includes('4096'))
+      assert.match(await v.textContent('#textError'), /4,?096/)
+      assert.equal(await v.getAttribute('#text', 'aria-invalid'), 'true')
       assert.equal(await v.inputValue('#text'), text)
       await v.keyboard.press('Escape')
       assert.deepEqual(await events(), [])
@@ -204,6 +205,20 @@ async function verify(host, guest) {
   assert.deepEqual(await events(), [])
   await v.click('#resume')
   await wait('live')
+  await v.click('#type')
+  await v.fill('#text','a draft / 未发送')
+  await v.evaluate(() => document.getElementById('text').setSelectionRange(2,7))
+  await guest.instance.evaluate(({BrowserWindow}, value) => BrowserWindow.getAllWindows()[0].webContents.send('link', value), link)
+  await v.click('#stay')
+  assert.equal(await v.inputValue('#text'), 'a draft / 未发送')
+  assert.ok(await v.isDisabled('#sendText'))
+  await v.click('#resumeText')
+  assert.ok(await v.isEnabled('#sendText'))
+  assert.deepEqual(await v.evaluate(() => {
+    const field = document.getElementById('text')
+    return [field.selectionStart,field.selectionEnd]
+  }), [2,7])
+  await v.keyboard.press('Escape')
   console.log('Verified frame gating, pause, detached track, static screen, chords, drag, text, focus and incoming invitation')
 }
 module.exports = { intercept, holdFirstFrame, beforePicture, verify }

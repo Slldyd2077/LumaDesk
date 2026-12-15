@@ -53,6 +53,7 @@
       host, gate: Luma.gate(), out: Promise.resolve(), inbox: Promise.resolve(),
       seq: 0, fence: 0, pendingIce: [], mode: 'detail'
     }
+    if (!host) api.post('viewing')
     ui.set(host ? 'preparing' : 'connecting')
     deadline(s, 12000, 'network')
     try {
@@ -217,12 +218,12 @@
         ui.set('sharing', { control: s.control })
         api.post('online')
       } else {
-        api.post('viewing')
         const platform = s.remote === 'darwin' ? 'Mac' : s.remote === 'win32' ? 'Windows' : 'Desktop'
         const tag = s.nonce.slice(0,4).toUpperCase()
         ui.set('viewing', { control: s.control, cross: s.map, pending: true, target: platform + ' · ' + tag })
         s.pictureTimer = setTimeout(() => end(s, 'picture'), 18000)
         s.controls.start()
+        if (s.localOnly) s.controls.local(true)
       }
       s.clock = setInterval(() => {
         if (performance.now() - s.last > 10000) return end(s, 'timeout')
@@ -317,8 +318,9 @@
   api.on('key', event => session?.controls?.key(event))
   api.on('end', () => end(session))
   api.on('link', invite => {
-    if (session?.controls && session.online) {
-      session.controls.local(true)
+    if (session && !session.host) {
+      session.localOnly = true
+      session.controls?.local(true)
       ui.pendingLink(invite)
     } else ui.prefill(invite)
   })
@@ -334,7 +336,11 @@
     text: text => session?.controls?.send({ type: 'text', text }) === true,
     map: enabled => { session?.controls?.release(); if (session) session.map = enabled },
     shortcut: name => session?.controls?.shortcut(name),
-    local: enabled => session?.controls?.local(enabled),
+    local: enabled => {
+      if (!session || session.host) return
+      session.localOnly = enabled
+      session.controls?.local(enabled)
+    },
     agent: enabled => {
       if (!session?.controls) return
       session.agent = enabled

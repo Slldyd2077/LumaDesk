@@ -34,11 +34,26 @@ async function launch(role) {
   const page = await app.firstWindow({ timeout: 20000 })
   await page.waitForFunction(() => window.shell && window.desk)
   assert.ok(await app.evaluate(() => Array.isArray(globalThis.lumaTraces)), 'dry run required')
+  await app.evaluate(({screen, powerMonitor}) => {
+    const log = globalThis.rehearsalSignals = []
+    for (const name of ['display-added', 'display-removed','display-metrics-changed']) {
+      screen.on(name, (_event, display, metrics) => {
+        if (log.length < 25) log.push([name, screen.getPrimaryDisplay().id === display?.id, metrics])
+      })
+    }
+    for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => log.push(name))
+  })
   await page.evaluate(({ role, size, codec }) => {
     const now = () => performance.timeOrigin + performance.now()
     const marks = window.trial = { received: [], sent: [], dispatch: [], painted: [], frames: [] }
     let marker = 0
     const NativePeer = window.RTCPeerConnection
+    marks.states = []
+    const state = shell.set
+    shell.set = (next, data) => {
+      marks.states.push({ phase:next, error:data?.message })
+      state(next, data)
+    }
     window.RTCPeerConnection = class extends NativePeer {
       constructor(config) {
         super(config)
@@ -214,6 +229,7 @@ async function run() {
   if (codec !== 'auto') assert.equal(to.codec.toUpperCase(), 'VIDEO/' + codec)
   assert.ok(frames > 0 && seconds > 0)
   const output = {
+    hostDisplayEvents: await apps[0].evaluate(() => globalThis.rehearsalSignals),
     version: await apps[0].evaluate(({app}) => app.getVersion()), platform: process.platform,
     sourceWidth: size, mode, codec: to.codec, encoder: to.encoder, firstPictureMs,
     width: to.w, height: to.h, encodedFps: +(frames / seconds).toFixed(1),
@@ -230,9 +246,10 @@ async function run() {
 }
 run().catch(async err => {
   for (const app of apps) {
+    console.error('Local display events', await app.evaluate(() => globalThis.rehearsalSignals).catch(() => []))
     const page = app.windows()[0]
     if (page) console.error(await page.evaluate(() => ({
-      phase: document.body.dataset.state, message: document.querySelector('#guide')?.textContent,
+      states:window.trial?.states, phase: document.body.dataset.state, message: document.querySelector('#guide')?.textContent,
       state: window.connection?.connectionState, ice: window.connection?.iceConnectionState,
       candidates: window.trial?.routes, video: window.shell?.video.readyState,
       feed: document.querySelector('#viewer')?.dataset.feed
