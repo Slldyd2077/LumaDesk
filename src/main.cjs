@@ -8,6 +8,8 @@ const fs = require('node:fs/promises')
 const VideoStats = require('../ui/stats.js')
 const { pathToFileURL } = require('node:url')
 const { listen } = require('../signaling/server.cjs')
+const { openFolder } = require('./folder.cjs')
+const localRoots = new Map()
 const { createInput } = require('../native/index.cjs')
 const { inventory, describe, unchanged, authorize, matchSource, routeInputs } = require('./displays.cjs')
 const { randomUUID } = require('node:crypto')
@@ -62,10 +64,14 @@ function stop(notify = true) {
   localServer?.close()
   localServer = null
   const old = active
+  offeredDisplays?.root?.close()
   active = offeredDisplays = null
+  for (const root of localRoots.values()) root.close()
+  localRoots.clear()
   if (old) {
     clearInterval(old.watchdog)
     globalShortcut.unregister(stopKey)
+    old.folder?.close()
     old.route?.close()
     if (old.bar && !old.bar.isDestroyed()) old.bar.destroy()
   }
@@ -103,20 +109,71 @@ function capturePermission() {
 function canControl() {
   return rehearsal || !mac || systemPreferences.isTrustedAccessibilityClient(false)
 }
+async function chooseFolder(request) {
+  const offer = offeredDisplays
+  const allowed = () => !active && (request.local ?
+    viewing && localRoots.size < 4 : offer && offer === offeredDisplays && !viewing && request.requestId === offer.id)
+  if (!allowed()) return { error:'denied' }
+  const response = rehearsal
+    ? {filePaths:globalThis.lumaFolderChoice ? [globalThis.lumaFolderChoice] : []}
+    : await dialog.showOpenDialog(win, { properties:['openDirectory', 'noResolveAliases', 'dontAddToRecent'] })
+  if (!allowed() || response.canceled || !response.filePaths.length) return { canceled:true }
+  try {
+    const root = await openFolder(response.filePaths[0],{transfer:request.local === true})
+    if (!allowed()) { root.close(); return {error:'expired'} }
+    if (request.local) localRoots.set(root.token,root)
+    else {
+      offer.root?.close()
+      offer.root = root
+      offer.path = response.filePaths[0]
+    }
+    return {name:root.name,token:root.token,path:response.filePaths[0]}
+  } catch { return {error:'access'} }
+}
+async function fileOperation(data) {
+  const s = active
+  const root = s && s.id === data.id && s.control ? s.folder : !s && viewing ? localRoots.get(data.id) : null
+  if (!root || !data.request || typeof data.request !== 'object') return {error:'denied'}
+  const current = () => s ? active === s && s.folder === root &&
+    (data.request.op !== 'reveal' || s.route.matches(data.slot,data.generation))
+    : viewing && localRoots.get(data.id) === root
+  return root.query(data.request,current, file => {
+    if (rehearsal) globalThis.lumaRevealed = file
+    else shell.showItemInFolder(file)
+  })
+}
 function displayOptions() {
   if (active || viewing) throw Error('Busy')
   const snapshot = inventory(displays)
+  offeredDisplays?.root?.close()
   offeredDisplays = { id: randomUUID(), snapshot }
   return { id: offeredDisplays.id, screens: snapshot.map(describe), canControl: canControl() }
 }
-async function approve({ control, lang, selection, requestId }) {
+async function approve({ control, lang, selection, requestId, folderToken, allowTransfer }) {
   if (active || viewing || !offeredDisplays || requestId !== offeredDisplays.id ||
       typeof control !== 'boolean' || (control && !canControl())) throw Error('Permission')
   const permission = capturePermission()
   if (permission === 'denied' || permission === 'restricted') throw Error('Screen permission')
   const grants = authorize(offeredDisplays.snapshot, selection, displays)
+  const offer = offeredDisplays
+  let folder
+  if (control && folderToken) {
+    if (offer.root?.token !== folderToken) throw Error('Folder not approved')
+    folder = offer.root
+    if (allowTransfer === true) {
+      if (!await folder.stillValid()) throw Error('Folder changed')
+      const full = await openFolder(offer.path,{transfer:true})
+      if (offer !== offeredDisplays || !await folder.stillValid() || !full.sameRoot(folder)) {
+        full.close()
+        throw Error('Folder changed')
+      }
+      folder.close()
+      folder = full
+    }
+  } else offer.root?.close()
+  if (offer !== offeredDisplays || active || viewing) { folder?.close(); throw Error('Expired') }
   offeredDisplays = null
-  const s = { grants, control, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
+  const s = { grants, control, folder, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
   if (!rehearsal && !globalShortcut.register(stopKey, () => stop())) throw Error('Shortcut')
   active = s
   try {
@@ -143,7 +200,8 @@ async function approve({ control, lang, selection, requestId }) {
     s.capture = [...grants]
     // Disclose a single private route only to the approved guest, inside
     // authenticated signaling. Local DNS discovery may be unavailable.
-    return { id: s.id, address: privateAddress(), screens: grants.map(describe) }
+    return { id:s.id, address:privateAddress(), screens:grants.map(describe),
+      folder:folder ? {name:folder.name,transfer:folder.transfer} : null }
   } catch (error) {
     if (active === s) stop(false)
     throw error
@@ -226,6 +284,24 @@ function boot() {
     if (!trust(event)) throw Error('Sender')
     switch (action) {
       case 'version': return app.getVersion()
+      case 'choose-folder': return chooseFolder(data)
+      case 'file-operation': return fileOperation(data)
+      case 'close-folder': {
+        if (active && active.id === data) {
+          const root = active.folder
+          active.folder = null
+          await root?.close()
+        } else if (offeredDisplays?.root?.token === data) {
+          offeredDisplays.root.close()
+          offeredDisplays.root = null
+          offeredDisplays.path = null
+        } else if (localRoots.has(data)) {
+          const root = localRoots.get(data)
+          localRoots.delete(data)
+          await root.close()
+        }
+        return
+      }
       case 'screen-status': return capturePermission()
       case 'screen-settings': {
         if (!mac || rehearsal || active || viewing) return false

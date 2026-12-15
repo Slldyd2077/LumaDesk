@@ -4,6 +4,7 @@
 // result ID. It never supplies an operating-system path.
 const fs = require('node:fs/promises')
 const path = require('node:path')
+const {transfers} = require('./transfers.cjs')
 const { randomUUID } = require('node:crypto')
 
 const pageSize = 6
@@ -24,7 +25,7 @@ function within(root, candidate) {
   return rel !== '..' && !rel.startsWith('..'+path.sep) && !path.isAbsolute(rel)
 }
 
-async function openFolder(chosen) {
+async function openFolder(chosen, {transfer=false} = {}) {
   if (typeof chosen !== 'string' || !path.isAbsolute(chosen)) throw Error('Choose a folder')
   const original = await stat(chosen)
   if (!original.isDirectory() || original.isSymbolicLink()) throw Error('Choose a real folder')
@@ -36,6 +37,13 @@ async function openFolder(chosen) {
   if (disallowed.test(name) || !name) throw Error('Invalid folder name')
   let generation = 0, closed = false, running = false, cache = null, lastRequest = -Infinity
   const token = randomUUID()
+  const published = new Map()
+  function publish(item) {
+    if (published.size >= 2048) published.delete(published.keys().next().value)
+    published.set(item.id,item)
+    return item
+  }
+  const io = transfer ? transfers({root, checked,lookup:id=>published.get(id),valid:rootIsValid}) : null
   async function rootIsValid() {
     const now = await stat(root)
     return now.isDirectory() && !now.isSymbolicLink() && same(identity,now) && await fs.realpath(root) === root
@@ -52,14 +60,18 @@ async function openFolder(chosen) {
     generation++
     cache = null
   }
-  async function scan(query, current) {
-    const q = term(query)
-    if (!q) return denied('query')
+  async function scan(query, current, browse = false, directory) {
+    const q = browse ? '' : term(query)
+    if (!browse && !q) return denied('query')
+    const parent = directory == null ? null : published.get(directory)
+    if (directory != null && (!parent?.directory || !transfer)) return denied('expired')
+    const base = parent ? parent.file : root
+    if (parent && !same(parent.info,await checked(base) || {})) return denied('changed')
     reset()
     const round = generation
     const active = () => !closed && round === generation && current()
     const matches = []
-    const folders = [root]
+    const folders = [base]
     const end = performance.now()+4000
     let seen = 0, skipped = 0, partial = false
     // Iterating incrementally bounds memory even for a large user directory.
@@ -75,8 +87,9 @@ async function openFolder(chosen) {
           if (++seen > 20000 || performance.now() > end) { partial = true; break }
           if (disallowed.test(item.name) || item.isSymbolicLink()) { skipped++; continue }
           const file = path.join(dir,item.name)
-          if (item.isDirectory()) { folders.push(file); continue }
-          if (!item.isFile()) continue
+          if (item.name.startsWith('.lumadesk-transfer-') || item.name.startsWith('.')) continue
+          if (!browse && item.isDirectory()) { folders.push(file); continue }
+          if (!item.isFile() && !item.isDirectory()) continue
           const normalized = normalize(item.name)
           const pos = normalized.indexOf(q)
           if (pos === -1) continue
@@ -84,9 +97,9 @@ async function openFolder(chosen) {
           if (Buffer.byteLength(relative) > 1500) { skipped++; continue }
           let info
           try { info = await checked(file) } catch { skipped++; continue }
-          if (!info?.isFile()) { skipped++; continue }
+          if (!info || (!info.isFile() && !info.isDirectory()) || (info.isFile() && info.nlink > 1n)) { skipped++; continue }
           const rank = normalized === q ? 0 : pos === 0 ? 1 : 2
-          matches.push({ id:randomUUID(), file, rank, info,
+          matches.push({ id:randomUUID(), file, rank:info.isDirectory() ? -1 : rank, directory:info.isDirectory(), info,
             relative:relative.split(path.sep).join('/'), modified:Number(info.mtimeMs) })
           if (matches.length >= limit) { partial = true; break }
         }
@@ -97,7 +110,7 @@ async function openFolder(chosen) {
         skipped++
       }
     }
-    if (!active() || !await rootIsValid()) return denied('expired')
+    if (!await rootIsValid() || !active()) return denied('expired')
     matches.sort((a,b) => a.rank-b.rank || a.relative.localeCompare(b.relative))
     cache = { matches, partial, skipped, search:randomUUID() }
     return page(0,cache.search)
@@ -106,12 +119,18 @@ async function openFolder(chosen) {
     if (!cache || search !== cache.search) return denied('expired')
     if (!Number.isSafeInteger(index) || index<0 || index >= Math.max(1,Math.ceil(cache.matches.length/pageSize))) return denied('query')
     const rows = cache.matches.slice(index*pageSize,index*pageSize+pageSize)
-      .map(({id,relative,modified}) => ({id,relative,modified}))
+      .map(item => {
+        const {id,relative,modified,directory,info} = publish(item)
+        return {id,relative,modified,directory,size:directory ? undefined : Number(info.size)}
+      })
     return { rows, search, index, pages:Math.ceil(cache.matches.length/pageSize), total:cache.matches.length,
       partial:cache.partial, skipped:cache.skipped }
   }
   async function query(message, current, reveal) {
     if (closed || !current()) return denied('expired')
+    if (['readStart','writeStart','read','write','abort','finish'].includes(message?.op)) {
+      return io ? io.request(message,current) : denied('denied')
+    }
     if (running) return denied('busy')
     running = true
     const round = generation
@@ -119,11 +138,14 @@ async function openFolder(chosen) {
       if (!await rootIsValid()) return denied('changed')
       if (closed || !current() || round !== generation) return denied('expired')
       switch (message.op) {
+        case 'list':
+          if (!transfer) return denied('denied')
+          return await scan('',current,true,message.directory)
         case 'find': {
           const now = performance.now()
           if (now - lastRequest < 300) return denied('busy')
           lastRequest = now
-          return await scan(message.query,current)
+          return await scan(message.query,current,false,message.directory)
         }
         case 'page': return page(message.index,message.search)
         case 'reveal': {
@@ -144,6 +166,8 @@ async function openFolder(chosen) {
     } catch { return denied('access') }
     finally { running = false }
   }
-  return { name, token, query, reset, close() { closed = true; reset() } }
+  return { name, token, transfer, query, reset, stillValid:rootIsValid,
+    sameRoot:other => other.hasIdentity(identity), hasIdentity:other=>same(identity,other),
+    close() { closed = true; reset(); published.clear(); return io?.close() } }
 }
 module.exports = { openFolder, term, within }

@@ -65,6 +65,9 @@ function routeInputs({ grants, control, open }) {
         return { slot, generation }
       } finally { switching = false }
     },
+    matches(slot,epoch) {
+      return !closed && !switching && !!current && current.slot === slot && generation === epoch
+    },
     send(event) {
       if (closed || switching || !current || event?.generation !== generation || event.slot !== current.slot) return false
       return current.helper.send(event)
