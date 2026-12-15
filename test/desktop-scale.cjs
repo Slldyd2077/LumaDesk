@@ -97,6 +97,22 @@ async function verify(dpr,theme,lang) {
       }
       assert.ok(await badge.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth))
       await capture(badge,kind)
+      if(kind==='stop'){
+        for(const ask of [false,true]){
+          await app.evaluate(({BrowserWindow},ask)=>{
+            const win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('stop.html'))
+            win.setSize(570,40)
+            win.webContents.send('clipboard-state',{mode:'text',automatic:!ask,reads:2,writes:3,ask:ask?{kind:'text',id:'test'}:null})
+          },ask)
+          await badge.waitForSelector('section button:visible')
+          if(ask)await badge.waitForSelector('section button:enabled')
+          await badge.waitForTimeout(500)
+          assert.ok(await badge.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth &&
+            Array.from(document.querySelectorAll('button:not([hidden])')).every(b=>b.clientWidth>=42 &&
+              b.getBoundingClientRect().right<=innerWidth && b.hasAttribute('aria-label'))))
+          await capture(badge,ask?'clipboard-request':'clipboard-sync')
+        }
+      }
       await badge.close()
     }
     assert.deepEqual(errors,[])

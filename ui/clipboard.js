@@ -9,9 +9,13 @@ function createExchange(ui,api,current){
     clipboard:['Clipboard','剪贴板'],send:['Send once','发送一次'],get:['Receive once','接收一次'],
     permission:['Clipboard direction not allowed','未授权此方向的剪贴板操作'],
     kind:['Clipboard format','剪贴板格式'],image:['Image','图片'],text:['Text','文字'],
-    direction:['This computer','本机方向'],automatic:['Allow syncing new copies during a session','允许会话中同步新复制的内容'],
+    direction:['This computer','本机方向'],automatic:['Allow repeated access and sync of new copies','允许重复读取和同步新复制的内容'],
     enable:['Sync new copies on this display','在当前屏幕同步新复制的内容'],
-    warning:['Only share with a trusted computer. Some secrets have no clipboard marker.','仅与可信设备共享。部分敏感内容无法通过标记识别。'],
+    warning:['Clipboard managers may keep copies. Some secrets are unmarked.','剪贴板管理器可能保留副本，部分敏感内容没有标记。'],
+    hostNote:['Without sync, approve each read on this computer. Independent agents have no clipboard access.','未允许同步时，本机逐次确认读取。独立智能体不共享剪贴板。'],
+    confirm:['Waiting for the host to share once. Remote input is paused.','等待被控端同意本次分享。远程输入已暂停。'],
+    declined:['Clipboard request declined or timed out.','剪贴板请求被拒绝或已过期。'],
+    disabled:['The host turned off clipboard access for this session.','被控端已关闭本次会话的剪贴板权限。'],
     sensitive:['Protected content was skipped.','已跳过受保护的内容。'],
     large:['Too large or unsupported. Text limit 1 MiB, PNG limit 8 MiB.','内容过大或格式不支持。文字上限 1 MiB，PNG 上限 8 MiB。'],
     empty:['No content in this format.','剪贴板没有所选格式。'],expired:['Selection changed. Nothing else was sent.','目标已改变，已停止发送。'],
@@ -60,7 +64,7 @@ function createExchange(ui,api,current){
       c.mode.value=value
       update(c.caption,t('direction'))
       update(c.action,t(name==='viewer'?'enable':'automatic'))
-      update(c.help,t('warning'))
+      update(c.help,t('warning')+(name==='viewer'?'':' '+t('hostNote')))
     }
     describe($('clipKind'),t('kind'))
   }
@@ -84,7 +88,7 @@ function createExchange(ui,api,current){
     if(s===viewer)update($('clipFeedback'),t(key))
   }
   function available(s){
-    return !!s && !s.closed && s.online && !s.recovering && !!s.selected && !s.routing &&
+    return !!s && !s.exchange?.disabled && !s.closed && s.online && !s.recovering && !!s.selected && !s.routing &&
       s.exchange?.dc.readyState==='open' && (s.host || (s===viewer && current()===s && !s.localOnly &&
         $('viewer').dataset.feed==='live'))
   }
@@ -108,7 +112,7 @@ function createExchange(ui,api,current){
   }
   function show(s){
     if(viewer && viewer!==s)clear(viewer)
-    const enabled=!!s?.exchange
+    const enabled=!!s?.exchange && !s.exchange.disabled
     $('clipboardTools').hidden=!enabled
     $('compositionSwitch').hidden=!enabled||!s.control
     if(!enabled)return
@@ -248,6 +252,7 @@ function createExchange(ui,api,current){
           if(epoch!==c.epoch)return
           const previous=c.cache[kind]
           if(item.error || !item.bytes){
+            if(item.unchanged && item.hash)c.cache[kind]=item.hash
             if(item.error==='empty')c.cache[kind]='empty'
             continue
           }
@@ -263,6 +268,19 @@ function createExchange(ui,api,current){
     await tick(first)
     if(c.epoch===epoch && available(s))c.timer=setInterval(()=>tick(false),1200)
   }
+  function disable(s){
+    if(!s?.exchange)return
+    if(s.host)try{announce(s,{op:'disabled'})}catch{}
+    const c=s.exchange
+    c.disabled=true
+    clear(s)
+    if(!s.host && current()===s){
+      if($('typing').open && !s.control)$('typing').close()
+      if(!s.control)$('type').hidden=true
+      else describe($('type'),ui.lang==='zh'?'发送文字':'Send text')
+      ui.notice(t('disabled'))
+    }
+  }
   function attach(s){
     if(s.clip?.mode==='off'||!s.clip||!s.hasExchange)return
     const dc=s.pc.createDataChannel('clipboard',{negotiated:true,id:3,ordered:true})
@@ -277,10 +295,16 @@ function createExchange(ui,api,current){
       try{
         const msg=JSON.parse(data)
         if(msg.slot!==s.selected.slot || msg.g!==s.generation)return
+        if(msg.op==='disabled' && !s.host)return disable(s)
         if(msg.op==='mode' && s.host){
           clear(s)
           c.remote=Exchange.grant(msg.policy)
-          if(c.remote.automatic && s.clip.automatic)sync(s,true).catch(()=>{})
+          const epoch=c.epoch
+          api.request('clipboard-mode',{token:s.grant,slot:msg.slot,generation:msg.g,policy:c.remote}).then(ok=>{
+            if(epoch!==c.epoch||!available(s))return
+            if(!ok)return disable(s)
+            if(c.remote.automatic && s.clip.automatic)return sync(s,true)
+          }).catch(()=>disable(s))
           return
         }
         if(!/^[\w-]{22}$/.test(msg.id))return
@@ -340,6 +364,7 @@ function createExchange(ui,api,current){
     if(!available(s)||s.exchange.out)return
     const id=Luma.random(16),kind=$('clipKind').value
     waiting(s,kind,id,false)
+    if(!s.clip.automatic)status(s,'confirm')
     try{announce(s,{op:'get',kind,id})}catch(e){finish(s,e.message)}
   }
   function tab(clip){
@@ -354,7 +379,11 @@ function createExchange(ui,api,current){
   $('showCompose').onclick=()=>tab(false)
   $('showClipboard').onclick=()=>tab(true)
   $('typing').addEventListener('toggle',()=>{
-    if(!$('typing').open){tab(false);return}
+    if(!$('typing').open){
+      if(viewer?.exchange.out && !viewer.exchange.out.automatic)suspend(viewer)
+      tab(false)
+      return
+    }
     if(!viewer)return
     const path=!$('pathHelp').hidden
     $('compositionSwitch').hidden=path||!viewer.control
@@ -370,5 +399,5 @@ function createExchange(ui,api,current){
     s.exchange.visible=true
     show(s)
   }
-  return {attach,show,clear,suspend,hostConsent,pairConsent,translate,settings}
+  return {attach,show,clear,suspend,disable,hostConsent,pairConsent,translate,settings}
 }

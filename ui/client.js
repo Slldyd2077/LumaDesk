@@ -17,6 +17,10 @@
   }})
   const files = createFileDesk(ui,api,{local})
   const exchange=createExchange(ui,api,()=>session)
+  api.on('clipboard-off',id=>{
+    const s=session
+    if(s?.host && s.grant===id && s.exchange)exchange.disable(s)
+  })
   const viewport=createViewport(ui,{active:item=>item===session?.selected && !session?.closed})
   const diagnostics = createDiagnostics(ui, api, {local,display:applyDisplay})
   function applyDisplay(s,item,view,loupe,limitsOnly=false){
@@ -394,7 +398,7 @@
       s.hostVersion = VideoStats.version(msg.build)
       s.clip=s.hasExchange?Exchange.grant(msg.clip):Exchange.grant()
       if(s.trusted){
-        const approved=Exchange.grant(s.trusted.scope.clipboard)
+        const approved=Exchange.grant(s.trusted.origin==='agent'?null:s.trusted.scope.clipboard)
         if(s.clip.mode!==approved.mode || s.clip.automatic!==approved.automatic)throw Error('Clipboard scope')
       }
       s.diagnostics = s.multi && msg.diagnostics === 1

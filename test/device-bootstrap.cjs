@@ -89,13 +89,23 @@ scope.openFolder=(...args)=>{stats.folderQueries++;return openFolder(...args)}
 const clip={text:'',image:null,formats:['text/plain'],reads:0,writes:0}
 globalThis.clipForTest=clip
 const nativeImage=require('electron').nativeImage
-globalThis.lumaTestClipboard=require(join(root,'clipboard.cjs')).clipboardIO({
+if(fs.existsSync(join(root,'clipboard.cjs')))globalThis.lumaTestClipboard=require(join(root,'clipboard.cjs')).clipboardIO({
   availableFormats:()=>clip.formats,
   readText(){clip.reads++;return clip.text},
   writeText(value){clip.writes++;clip.text=value;clip.image=null;clip.formats=['text/plain']},
   readImage(){clip.reads++;return clip.image?nativeImage.createFromBuffer(Buffer.from(clip.image)):nativeImage.createEmpty()},
   writeImage(img){clip.writes++;clip.image=img.toPNG();clip.text='';clip.formats=['image/png']}
 },nativeImage)
+if(fs.existsSync(join(root,'clipboard-consent.cjs'))){
+  const moduleUnderTest=require(join(root,'clipboard-consent.cjs'))
+  const makeAccess=moduleUnderTest.hostClipboard
+  moduleUnderTest.hostClipboard=options=>{
+    const publish=options.notify
+    const access=makeAccess({...options,notify:info=>{globalThis.stripState=info;publish(info)}})
+    globalThis.testConsent=access
+    return access
+  }
+}
 const {DesktopDevices}=require(join(root,'devices/runtime.cjs'))
 require(join(root,'devices/runtime.cjs')).DesktopDevices=class IsolatedDesktop extends DesktopDevices{
   constructor(io){

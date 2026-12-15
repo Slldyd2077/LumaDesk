@@ -3,6 +3,7 @@
 const { app, BrowserWindow, ipcMain, clipboard, screen, globalShortcut, desktopCapturer, dialog, shell,
   session, systemPreferences, Menu, powerMonitor, safeStorage, net, Tray, nativeImage } = require('electron')
 const {clipboardIO,createClipboard}=require('./clipboard.cjs')
+const {hostClipboard}=require('./clipboard-consent.cjs')
 const exchangePolicy=require('../ui/exchange-policy.js')
 const {DesktopDevices}=require('./devices/runtime.cjs')
 const {descriptor}=require('./devices/policy.cjs')
@@ -103,6 +104,7 @@ function stop(notify = true, requestId) {
     if(old.persistent)devices.directory.disconnected(old.persistent.id,'closed')
     clearInterval(old.watchdog)
     globalShortcut.unregister(stopKey)
+    old.clipAccess?.close()
     old.folder?.close()
     old.route?.close()
     if (old.bar && !old.bar.isDestroyed()) old.bar.destroy()
@@ -145,8 +147,10 @@ async function identify(offer) {
 }
 function pin(s, lang) {
   const { x, y, width } = s.grants[0].display.workArea
+  const hasClipboard=s.clip.policy.mode!=='off'
+  const extent=Math.min(width,hasClipboard?570:340)
   const bar = new BrowserWindow({
-    width: 340, height: 40, x: Math.round(x + width / 2 - 170), y: y + 6,
+    width:extent, height:40, x:Math.round(x + (width-extent)/2), y: y + 6,
     show: false, alwaysOnTop: true, frame: false, resizable: false,
     maximizable: false, minimizable: false, skipTaskbar: true,
     webPreferences: { ...preferences, preload: join(__dirname, 'stop.cjs') }
@@ -163,7 +167,7 @@ function pin(s, lang) {
     query: { lang: lang === 'zh' ? 'zh' : 'en',
       device:s.persistent?devices.directory.snapshot(s.persistent.row).name:'',
       origin:s.persistent?.origin||'',control: s.control ? '1' : '0', screens: s.grants.map(g => g.slot).join(',') }
-  }).then(() => { if (active === s) bar.showInactive() })
+  }).then(() => { if (active === s) {bar.showInactive();s.clipAccess?.update()} })
 }
 function capturePermission() {
   if (!mac || rehearsal) return 'granted'
@@ -262,7 +266,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   if (offer !== offeredDisplays || active || viewing) { folder?.close(); throw Error('Expired') }
   offeredDisplays = null
   const s = { grants, control, folder, persistent, allowReturn:allowReturn === true, address:localServer?.address, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
-  s.clip={token:s.id,slot:null,generation:0,policy:exchangePolicy.grant(persistent?
+  s.clip={token:s.id,slot:null,generation:0,policy:exchangePolicy.grant(persistent?.origin==='agent'?null:persistent?
     grantPermission(persistent.row,persistent.origin,true).clipboard:clipPolicy)}
   if (!rehearsal && !globalShortcut.register(stopKey, emergency)) {folder?.close();throw Error('Shortcut')}
   active = s
@@ -276,6 +280,12 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
         if (rehearsal && globalThis.lumaTraces.length < 4096) globalThis.lumaTraces.push({ ...event, display: display.id })
       }
     }) })
+    if(s.clip.policy.mode!=='off'){
+      s.clipAccess=hostClipboard({owner:s.clip,gate:clipGate,route:s.route,
+        valid:()=>currentGrant(s) && !devices.locked && !devices.sleep && !devices.io.locked(),
+        notify:status=>{if(active===s && s.bar && !s.bar.isDestroyed())s.bar.webContents.send('clipboard-state',status)},
+        disabled:()=>{if(active===s && !win.isDestroyed())win.webContents.send('clipboard-off',s.id)}})
+    }
     s.watchdog = setInterval(() => {
       const now = Date.now()
       if (s.persistent && (!currentGrant(s,true) || devices.locked || devices.sleep || devices.io.locked() ||
@@ -397,11 +407,11 @@ function boot() {
         clipGate.setViewer({token:data.token,slot:data.slot,generation:data.generation,policy:exchangePolicy.grant(data.policy)})
         return true
       }
+      case 'clipboard-mode':return active?.clipAccess?.mode(data)===true
       case 'clipboard':{
         if(devices.locked||devices.sleep||devices.io.locked())return {error:'locked'}
-        const s=active
-        return clipGate.perform({owner:s?.clip,viewerRoute:!s && viewing && liveViewer,
-          online:s?currentGrant(s)&&Number.isSafeInteger(s.clip.slot):viewing && liveViewer},data)
+        if(active)return active.clipAccess?.perform(data) || {error:'permission'}
+        return clipGate.perform({viewerRoute:viewing && liveViewer,online:viewing && liveViewer},data)
       }
       case 'choose-folder': return chooseFolder(data)
       case 'file-operation': return fileOperation(data)
@@ -458,6 +468,7 @@ function boot() {
         const s=active
         if(!currentGrant(s)||s.id!==data.id||!Number.isSafeInteger(data.next))return false
         s.frozen=true
+        s.clipAccess?.reset()
         s.clip.slot=null
         s.route.release()
         await s.route.select(null,data.next)
@@ -487,6 +498,7 @@ function boot() {
         const s = active
         if (!currentGrant(s) || s.id !== data.id || (!rehearsal && s.capture.length) ||
             !unchanged(s.grants, displays)) throw Error('Invalid session')
+        s.clipAccess?.reset()
         s.clip.slot=null
         const route = await s.route.select(data.slot, data.generation)
         if (!currentGrant(s)) throw Error('Session ended')
@@ -497,13 +509,19 @@ function boot() {
       case 'fullscreen': return win.setFullScreen(!win.isFullScreen())
       case 'copy':
         protocol.parse(data)
-        clipboard.writeText(data)
+        if(!rehearsal)clipboard.writeText(data)
         return
       default: throw Error('Action')
     }
   })
   ipcMain.on('session', (event, action, data) => {
-    if (action === 'stop' && active?.bar?.webContents === event.sender) return emergency()
+    if(active?.bar?.webContents===event.sender){
+      if(action==='stop')return emergency()
+      if(action==='disable-clipboard')return active.clipAccess?.close()
+      if(action==='share-once')return active.clipAccess?.allow(data)
+      if(action==='decline')return active.clipAccess?.decline()
+      return
+    }
     if (!trust(event)) return
     if (action === 'scene') {
       const previous=scene

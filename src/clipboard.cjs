@@ -33,6 +33,7 @@ function clipboardIO(clipboard,nativeImage){
     return error('invalid')
   }
   function write(kind,bytes){
+    if(!canRead())return error('sensitive')
     if(!Buffer.isBuffer(bytes)||bytes.length>policy.maximum(kind)||!bytes.length)return error('invalid')
     if(kind==='text'){
       const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)
@@ -61,13 +62,15 @@ function createClipboard(getIO){
   }
   // Host policy is set once by the host approval or signed grant.
   // A viewer policy always belongs to a single foreground selection.
-  function perform({owner,viewerRoute,online},request) {
+  function perform({owner,viewerRoute,online,confirmed},request) {
     try {
       const {op,kind,token,slot,generation,automatic}=request
       const state=owner||viewer
       if(!state||!online||state.token!==token||slot!==state.slot||generation!==state.generation ||
           (!owner && !viewerRoute) || automatic && !state.policy.automatic)return error('expired')
       if(!policy.permits(state.policy.mode,op,kind))return error('permission')
+      if(owner && automatic && !owner.sync)return error('permission')
+      if(owner && op==='read' && !owner.policy.automatic && confirmed!==true)return error('permission')
       const io=getIO()
       if(!io)return error('unavailable')
       const now=Date.now()
@@ -76,9 +79,15 @@ function createClipboard(getIO){
         if(now-(state.last[kind]||0)<180)return error('busy')
         state.last[kind]=now
         const result=io.read(kind)
-        if(result.error)return error(result.error)
+        if(result.error){
+          if(state.recent)delete state.recent[kind]
+          return error(result.error)
+        }
         const hash=fingerprint(kind,result.bytes)
-        if(automatic && lastWrite[kind]===hash)return {unchanged:true}
+        state.recent||={}
+        const previous=state.recent[kind]
+        state.recent[kind]=hash
+        if(automatic && (previous===hash||lastWrite[kind]===hash))return {unchanged:true,hash}
         return {kind,hash,bytes:result.bytes}
       }
       if(!(request.bytes instanceof Uint8Array) || request.bytes.byteLength>policy.maximum(kind))return error('large')

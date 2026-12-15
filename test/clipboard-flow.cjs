@@ -56,6 +56,7 @@ async function run(){
       const img=nativeImage.createFromBitmap(Buffer.alloc(80*32*4,240),{width:80,height:32})
       clipForTest.image=img.toPNG();clipForTest.text='';clipForTest.formats=['image/png']
     })
+    await delay(300)
     await p.click('#clipGet')
     await until(async()=>v.app.evaluate(({nativeImage})=>!!clipForTest.image && nativeImage.createFromBuffer(clipForTest.image).getSize().width===80))
     await p.waitForSelector('#clipGet:enabled')

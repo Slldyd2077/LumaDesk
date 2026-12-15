@@ -350,22 +350,31 @@
     "id": "clipboard",
     "priority": "P0",
     "evidence": [
-      "plan"
+      "plan",
+      "source",
+      "auto",
+      "sim",
+      "desktop"
     ],
-    "tests": [],
+    "tests": [
+      "test/clipboard.test.cjs",
+      "test/clipboard-consent.test.cjs",
+      "test/clipboard-flow.cjs",
+      "test/clipboard-once.cjs"
+    ],
     "zh": [
       "双向剪贴板",
-      "当前远端粘贴使用远端剪贴板",
-      "独立策略、按需交换和去重",
-      "默认关 · 限速 · 绑定前台目标",
-      "跨系统文字图片与敏感标记"
+      "隔离客户端内存剪贴板，文字与图片往返通过",
+      "主机逐次同意读出，可另行允许同步",
+      "默认关 · 分块与去重 · 独立智能体禁用",
+      "系统格式、历史记录和真实跨平台应用"
     ],
     "en": [
       "Clipboard",
-      "Paste currently uses the remote clipboard",
-      "Separate policy and deduplication",
-      "Off by default · bounded traffic · foreground only",
-      "Cross-OS images, text, exclusion markers"
+      "Two Electron clients exchanged text and PNG through memory fixtures",
+      "Host approves each read unless repeated access is granted",
+      "Off by default · chunked and deduplicated · independent agents excluded",
+      "OS formats, history and physical cross-platform apps"
     ]
   },
   {

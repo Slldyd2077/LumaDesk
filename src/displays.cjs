@@ -63,11 +63,12 @@ function routeInputs({ grants, control, open }) {
   let generation = 0
   let current
   let closed = false
-  let switching = false
+  let switching = false, held, draining
   async function reset() {
     const old = current
     current = undefined
-    if (old) await old.helper.close()
+    if(old)draining=old.helper.close()
+    if(draining)await draining
   }
   return {
     async select(slot, next) {
@@ -75,6 +76,7 @@ function routeInputs({ grants, control, open }) {
       const grant = grants.find(g => g.slot === slot)
       if (slot !== null && !grant) throw Error('Display was not approved')
       switching = true
+      held = null
       generation = next
       try {
         await reset()
@@ -82,6 +84,18 @@ function routeInputs({ grants, control, open }) {
         if (grant && control) current = { slot, helper: open(grant.display,slot,next) }
         return { slot, generation }
       } finally { switching = false }
+    },
+    async hold(slot,epoch) {
+      if(closed || switching || held || generation!==epoch || !grants.some(g=>g.slot===slot) ||
+          (control && current?.slot!==slot))throw Error('Expired')
+      const lock=held={}
+      await reset()
+      if(closed || lock!==held || generation!==epoch)throw Error('Expired')
+      return ()=>{
+        if(closed || held!==lock || generation!==epoch)return
+        held=null
+        if(control)current={slot,helper:open(grants.find(g=>g.slot===slot).display,slot,epoch)}
+      }
     },
     checkWindow() { current?.helper.checkWindow?.() },
     matches(slot,epoch) {

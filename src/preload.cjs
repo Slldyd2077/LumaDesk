@@ -29,7 +29,7 @@ contextBridge.exposeInMainWorld('desk', {
   request: (action, data) => ipcRenderer.invoke('desk', action, data),
   post: (action, data) => ipcRenderer.send('session', action, data),
   on: (action, fn) => {
-    if (['end', 'key', 'link', 'toolbar', 'input-status', 'devices'].includes(action)) ipcRenderer.on(action, (_event, data) => fn(data))
+    if (['end', 'key', 'link', 'toolbar', 'input-status', 'devices', 'clipboard-off'].includes(action)) ipcRenderer.on(action, (_event, data) => fn(data))
   }
 })
 

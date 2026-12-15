@@ -195,6 +195,7 @@ jobs:
       - run: node test/viewport.cjs
       - run: node test/recovery.cjs
       - run: node test/clipboard-flow.cjs
+      - run: node test/clipboard-once.cjs
       - run: npm run test:multi
       - run: npm run test:agent-files
       - run: node test/compat.cjs
