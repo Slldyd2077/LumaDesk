@@ -8,14 +8,27 @@ function pace(folder,stats){
   const starts=new Map()
   folder.query=async function(message,...args){
     const {job,op,offset}=message
-    if(op==='read' && starts.has(job)){
-      const {started,bytes,duration}=starts.get(job)
-      const wait=started+offset*duration/bytes-performance.now()
-      if(wait>0)await delay(wait)
+    let result
+    const plan=starts.get(job)
+    if(op==='read' && plan){
+      // The application serializes reads in the order they enter query().
+      // Delaying each request independently can invert that order if the
+      // renderer catches up after a stall. Preserve the same enqueue order
+      // while retaining the original wall-clock schedule for every offset.
+      const turn=plan.tail.then(async()=>{
+        const wait=plan.started+offset*plan.duration/plan.bytes-performance.now()
+        if(wait>0)await delay(wait)
+        return query(message,...args)
+      })
+      plan.tail=turn.then(()=>{},()=>{})
+      result=await turn
+    }else result=await query(message,...args)
+    if(result.error && ['read','write','readStart','writeStart','finish'].includes(op)){
+      const errors=stats.transferErrors||=[]
+      if(errors.length<6)errors.push({job,op,offset,error:result.error})
     }
-    const result=await query(message,...args)
     if(op==='readStart'&&!result.error && stats.paceMs>0 && result.size>0)
-      starts.set(job,{bytes:result.size,started:performance.now(),duration:stats.paceMs})
+      starts.set(job,{bytes:result.size,started:performance.now(),duration:stats.paceMs,tail:Promise.resolve()})
     if(op==='abort'||op==='finish')starts.delete(job)
     if((op==='write'&&result.received>offset)||(op==='read'&&result.bytes?.length)){
       const measurements=stats.transfers||=(Object.create(null))

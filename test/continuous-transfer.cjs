@@ -111,7 +111,12 @@ async function run(){
       let previous=performance.now(),logged=-1
       for(;;){
         const {state,n}=await job.evaluate(el=>({state:el.dataset.phase,n:el.querySelector('progress').value}))
-        assert.ok(['queued','running','starting','verifying','complete'].includes(state),'Unexpected transfer phase '+state)
+        if(!['queued','running','starting','verifying','complete'].includes(state)){
+          const reason=(await job.locator('.jobState').textContent()).slice(0,120)
+          console.error('Interrupted transfer', {direction,state,reason,received:n,elapsedMs:Date.now()-row.first,
+            source:(await (push?v:h).meta()).transferErrors||[],destination:(await (push?h:v).meta()).transferErrors||[]})
+          assert.fail('Unexpected transfer phase '+state)
+        }
         assert.ok(n>=row.max && n<=amount)
         if(n>row.max)previous=performance.now()
         row.max=n

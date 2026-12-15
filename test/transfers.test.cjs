@@ -132,3 +132,25 @@ test('a repeated agent action cannot enqueue a second transfer to the same desti
   assert.equal(q.jobs[2].destination,'Folder / sub')
   q.close()
 })
+
+test('the long-run pacing fixture never reorders disk reads when a later timer is already due',async t=>{
+  const {here,l,local}=await fixture(t)
+  const stats={paceMs:240}
+  const bytes=randomBytes(3*CHUNK)
+  await fs.writeFile(join(here,'paced.bin'),bytes)
+  const entry=(await local({op:'list'})).rows[0]
+  require('./paced-files.cjs').pace(l,stats)
+  const call=(op,params)=>local({job:19,op,...params})
+  assert.equal((await call('readStart',{id:entry.id})).size,bytes.length)
+  // Keep timers from running until the third chunk is already due. This
+  // simulates an event loop stall, without modifying any application clock.
+  const first=call('read',{offset:0})
+  const second=call('read',{offset:CHUNK})
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,200)
+  const third=call('read',{offset:CHUNK*2})
+  const results=await Promise.all([first,second,third])
+  assert.deepEqual(results.map(r=>r.error),[undefined,undefined,undefined])
+  assert.deepEqual(Buffer.concat(results.map(r=>r.bytes)),bytes)
+  assert.equal(stats.transfers[19].count,3)
+  assert.equal((await call('finish')).size,bytes.length)
+})
