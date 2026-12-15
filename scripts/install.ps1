@@ -78,7 +78,15 @@ try {
         catch { Stop-LumaInstall release_unavailable }
     }
     if ((Get-Item -LiteralPath $setup).Length -ne [long]$asset.size) { Stop-LumaInstall size_mismatch }
-    if ((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -ne $asset.sha256) { Stop-LumaInstall digest_mismatch }
+    # Windows PowerShell may inherit a different module path from an agent.
+    # Stream through .NET so the check is independent of Get-FileHash autoload.
+    $hasher = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($setup)
+        try { $digest = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '') }
+        finally { $stream.Dispose() }
+    } finally { $hasher.Dispose() }
+    if ($digest -ne $asset.sha256) { Stop-LumaInstall digest_mismatch }
     if ($VerifyOnly) { Write-LumaReceipt verified; return }
     $flags = @('/SILENT','/NORESTART','/NOCLOSEAPPLICATIONS','/NORESTARTAPPLICATIONS','/SP-',('/DIR="' + $target + '"'))
     $process = Start-Process -FilePath $setup -ArgumentList $flags -Wait -PassThru
@@ -87,6 +95,9 @@ try {
     Write-LumaReceipt installed
 } catch {
     $reason = 'installation_error'
+    if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+        [Console]::Error.WriteLine('Installer line ' + $_.InvocationInfo.ScriptLineNumber + ' / ' + $_.Exception.GetType().Name)
+    }
     if ($_.Exception.Message -match '^LumaDesk/([a-z_]+)$') { $reason = $Matches[1] }
     [ordered]@{status='error';reason=$reason} | ConvertTo-Json -Compress
     exit 1
