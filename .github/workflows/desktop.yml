@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      performance_only:
+        description: Run only Windows synthetic frame and latency checks
+        type: boolean
+        default: false
       review_only:
         description: Exercise paired device simulation and file UX without installing
         type: boolean
@@ -24,12 +28,12 @@ concurrency:
 jobs:
   review:
     name: Device simulation and file UI · ${{ matrix.os }}
-    if: inputs.review_only == true
+    if: inputs.review_only == true || inputs.performance_only == true
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15]
+        os: ${{ fromJSON(inputs.performance_only && '["windows-2025"]' || '["windows-2025","macos-15"]') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -43,9 +47,13 @@ jobs:
       - run: npm run build:native
       - run: npm test
       - run: npm run test:devices
+        if: inputs.performance_only != true
       - run: npx --no-install playwright install --only-shell chromium
+        if: inputs.performance_only != true
       - run: npm run test:agent-files
+        if: inputs.performance_only != true
       - run: npm run test:paired-rtc
+        if: inputs.performance_only != true
       - name: Compare fixed encoding budgets on a generated 1600p desktop
         if: runner.os == 'Windows'
         run: node test/encoding-probes.cjs
@@ -58,7 +66,7 @@ jobs:
           retention-days: 14
 
   windows:
-    if: inputs.review_only != true
+    if: inputs.review_only != true && inputs.performance_only != true
     name: Windows x64 · install and exercise
     runs-on: windows-2025
     timeout-minutes: 24

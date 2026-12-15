@@ -11,6 +11,8 @@ const { setTimeout: delay } = require('node:timers/promises')
 const profiles = mkdtempSync(join(tmpdir(), 'lumadesk-perf-'))
 const apps = []
 const size = Number(process.env.LUMA_WIDTH || 1920)
+const probeHint = process.env.LUMA_PROBE_HINT || 'detail'
+assert.ok(['motion','detail'].includes(probeHint))
 const probeEdge = Number(process.env.LUMA_PROBE_EDGE || 0)
 const probeRate = Number(process.env.LUMA_PROBE_RATE || 60)
 assert.ok([0,1152,1280,1440,1600,1920,2560].includes(probeEdge) && [40,48,60].includes(probeRate))
@@ -58,7 +60,7 @@ async function launch(role) {
     }
     for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => log.push(name))
   })
-  await page.evaluate(({ role, size, height, codec, probeEdge, probeRate }) => {
+  await page.evaluate(({ role, size, height, codec, probeEdge, probeRate, probeHint }) => {
     const now = () => performance.timeOrigin + performance.now()
     const marks = window.trial = { received: [], sent: [], dispatch: [], painted: [], frames: [] }
     let marker = 0
@@ -112,6 +114,7 @@ async function launch(role) {
       window.Quality.initial=()=>({...settings})
       window.Quality.tune=async (sender,_pc,_mode,state)=>{
         if(state.applied) return
+        sender.track.contentHint=probeHint
         const params=sender.getParameters()
         params.degradationPreference='maintain-resolution'
         Object.assign(params.encodings[0],settings)
@@ -121,7 +124,8 @@ async function launch(role) {
     }
     if (codec !== 'auto') {
       // Force a family only for controlled experiments and confirm negotiation.
-      window.Quality.prefer = async transceiver => {
+      window.Quality.prefer = async (transceiver,track) => {
+        if (probeEdge) track.contentHint=probeHint
         const list = RTCRtpSender.getCapabilities('video').codecs
         const rank = c => Number(c.mimeType.toUpperCase() === 'VIDEO/' + codec)
         transceiver.setCodecPreferences(list.sort((a, b) => rank(b) - rank(a)))
@@ -153,7 +157,7 @@ async function launch(role) {
       }, 16)
       return stream
     }
-  }, { role, size, height, codec, probeEdge, probeRate })
+  }, { role, size, height, codec, probeEdge, probeRate, probeHint })
   return page
 }
 
@@ -318,7 +322,7 @@ async function run() {
     maxWidth:Math.max(...shown.map(frame => frame[2])),
     wheelToVideoMs:summary(vData.presented.map((at,i) => at-vData.painted[i])),
     viewerVersion:await apps[1].evaluate(({app}) => app.getVersion()),
-    buffered, fixedProbe:probeEdge?{edge:probeEdge,fps:probeRate}:undefined,
+    buffered, fixedProbe:probeEdge?{edge:probeEdge,fps:probeRate,hint:probeHint}:undefined,
     cores:await h.evaluate(()=>navigator.hardwareConcurrency),metrics:vData.metrics,
     hostDisplayEvents: await apps[0].evaluate(() => globalThis.rehearsalSignals),
     version: await apps[0].evaluate(({app}) => app.getVersion()), platform: process.platform,
