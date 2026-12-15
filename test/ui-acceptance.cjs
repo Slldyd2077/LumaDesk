@@ -144,6 +144,11 @@ async function review(browser,caseRow,record=false){
   try {
     await setup(page,source)
     await draw(page)
+    result.homeActions=await show(()=>['host','join'].every(id=>{
+      const r=document.getElementById(id).getBoundingClientRect()
+      return r.top>=0 && r.bottom<=innerHeight && r.width>=32 && r.height>=32
+    }))
+    if(!comparison) assert.equal(result.homeActions,true,mode+' missing a primary action')
     await take('home')
     await page.click('#network')
     await take('network')

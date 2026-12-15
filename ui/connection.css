@@ -168,9 +168,44 @@ body[data-state=approving] #desk { height:calc(100dvh - 64px); padding:var(--s4)
   [data-state=approving] #session .choices { gap:4px; }
   #approve { flex-basis:100%; }
 }
+/* Short high-DPI windows keep both connection actions above the fold. */
+@media(max-width:720px) and (max-height:620px) {
+  #connect,.local { padding:var(--s4) var(--s5); }
+  #connect label { margin-top:var(--s4); }
+  #inviteTip { min-height:24px; }
+  .agentNote { padding-top:var(--s3); margin-top:var(--s2); }
+  .localBody { max-width:none; gap:var(--s1) var(--s3); }
+  .local p { max-width:none; }
+  #host { margin-top:var(--s1); }
+}
+@media(max-width:720px) and (max-height:592px) {
+  #connect,.local { padding:var(--s3) var(--s4); }
+  #top { height:48px; }
+  .footnote { min-height:36px; padding-block:var(--s1); }
+  .agentNote p,#connect .tagline { display:none; }
+  .localShortcut { flex-direction:row; }
+  .agentNote { gap:var(--s2); padding-top:var(--s2); }
+  #connect label { margin-top:var(--s2); margin-bottom:var(--s1); }
+  #connect h2 { font-size:20px; }
+  #inviteTip { font-size:var(--caption); min-height:20px; }
+  .joinLine { grid-template-columns:minmax(0,1fr) auto; }
+  #invite,#join { height:40px; }
+  #join { padding-inline:var(--s3); min-width:76px; }
+  #host { min-height:36px; padding-inline:var(--s3); }
+  .local p { font-size:var(--caption); }
+}
+@media(max-width:400px) and (max-height:592px) {
+  #join .icon,.invite-field .icon { display:none; }
+  #invite { padding-inline-start:var(--s3); }
+  .localBody { grid-template-columns:minmax(0,1fr) 64px; gap:var(--s1); }
+}
 @media(max-height:520px) and (min-width:721px) {
-  .art { width:160px; }
-  #connect { padding-block:var(--s5); }
+  .art { width:144px; margin-bottom:var(--s3); }
+  .local { padding-block:var(--s4); }
+  .local p { margin-bottom:var(--s3); }
+  #inviteTip { min-height:24px; }
+  .introGlyph { display:none; }
+  #connect { padding-block:var(--s4); }
   #connect label { margin-top:var(--s4); }
   #session { padding:var(--s6); }
 }

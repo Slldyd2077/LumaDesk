@@ -47,9 +47,13 @@ async function verify(dpr,theme,lang) {
     const info=await page.evaluate(()=>({dpr:devicePixelRatio,dark:matchMedia('(prefers-color-scheme: dark)').matches,viewport:[innerWidth,innerHeight],
       locale:shell.lang,scrollbar:innerWidth-document.documentElement.clientWidth,
       overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
-      icons:document.querySelectorAll('svg.icon').length}))
+      actionsVisible:['host','join'].every(id=>{
+        const r=document.getElementById(id).getBoundingClientRect()
+        return r.height>=32 && r.top>=0 && r.bottom<=innerHeight
+      }),icons:document.querySelectorAll('svg.icon').length}))
     // Windows reserves space for non-overlay scrollbars inside innerWidth.
     assert.equal(info.overflow,0,JSON.stringify(info))
+    assert.ok(info.actionsVisible,JSON.stringify(info))
     assert.ok(info.icons>=15)
     assert.ok(Math.abs(info.dpr-dpr)<0.01,'Unexpected effective scale factor '+info.dpr)
     assert.equal(info.dark,theme==='dark')
