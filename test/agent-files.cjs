@@ -11,6 +11,7 @@ const { createHash } = require('node:crypto')
 const { chromium } = require(process.env.DESKTOP_PLAYWRIGHT || 'playwright')
 const { listen } = require('../signaling/server.cjs')
 const { openFolder } = require('../src/folder.cjs')
+const {summarize} = require('../scripts/diagnostics.cjs')
 const version = require('../package.json').version
 const output = process.env.LUMA_FILES_OUTPUT
 const sum = data => createHash('sha256').update(data).digest('hex')
@@ -55,6 +56,7 @@ async function endpoint(browser,platform,host,server,root,locale) {
         requests.push(operation)
         if (operation==='lan') return server
         if (operation==='version') return version
+        if (operation==='save-stats') { window.savedReport=data; return 'saved' }
         if (operation==='screen-status') return 'granted'
         if (operation==='displays') return {id:'scope',canControl:true,screens:[screen]}
         if (operation==='approve') return {id:'simulation',address:'127.0.0.1',screens:[screen],
@@ -184,6 +186,20 @@ async function trial(browser,from,to,locale) {
     await v.waitForSelector('#fileDialog',{state:'hidden'})
     assert.equal(await v.getAttribute('#viewer','data-feed'),'local')
     await shot('closed')
+    await v.click('#access')
+    await v.waitForFunction(()=>!document.querySelector('#saveStats').disabled)
+    await v.click('#saveStats')
+    const report=await v.evaluate(()=>window.savedReport)
+    assert.equal(report.viewer,version)
+    assert.equal(report.host,version)
+    assert.ok(!JSON.stringify(report).includes('Release 版本'))
+    assert.ok(!JSON.stringify(report).includes('Return 文稿'))
+    const summary=summarize(report)
+    assert.ok(summary.samples>0 && summary.fps.presentedFps?.samples>0)
+    assert.equal(summary.viewerOS,from)
+    assert.equal(summary.hostOS,to)
+    if(output) await fs.writeFile(join(output,local+'-synthetic.json'),JSON.stringify(report))
+    await v.click('#diagnostics [data-close]')
     await v.click('#stop')
     await h.waitForSelector('body[data-state=ended]')
     for (const c of clients) assert.deepEqual(c.errors,[])

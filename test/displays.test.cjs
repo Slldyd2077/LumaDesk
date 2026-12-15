@@ -122,3 +122,16 @@ test('Windows physical bounds and click positions preserve both display edges at
     assert.equal(mouse.y,Math.round(j*1599/649))
   }
 })
+
+test('scaled 16:10 and portrait frames retain the same mouse coordinates as native frames',()=>{
+  const {point}=require('../ui/protocol.js')
+  for(const [width,height] of [[2560,1600],[1600,2560],[1920,1080]]) {
+    const rect={left:17,top:51,width:971,height:609}
+    const scale=Math.min(1,1280/Math.max(width,height))
+    for(const x of [17,106,405,502,794,987]) for(const y of [51,90,140,453,657]) {
+      const full=point(rect,width,height,x,y,true)
+      const small=point(rect,Math.round(width*scale),Math.round(height*scale),x,y,true)
+      assert.ok(Math.abs(full.x-small.x)<1e-8 && Math.abs(full.y-small.y)<1e-8)
+    }
+  }
+})

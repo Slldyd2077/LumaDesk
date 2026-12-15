@@ -96,3 +96,9 @@ Two isolated Electron instances shared one Windows VM with four logical processo
 A Windows host reporting one to four logical processors and a source long edge of at least 1600 pixels starts with a 1280-pixel long edge and 48 fps ceiling unless the encoder reports efficient operation. Detail requests higher resolution after two still intervals. Motion keeps the smaller picture. A manual frame-rate setting disables this extra scaling. Congestion control still applies. Background previews are unchanged. Check moving text for reduced legibility.
 
 Install Playwright Chromium and run `npm run test:quiet-display` to check actual received sizes during movement, stillness and resumed input. This local Chromium test simulates the Windows hardware profile. Physical capture, application processing and monitor scanout remain unmeasured. The results cannot establish a real-device minimum, UU performance or Skydive task success.
+
+## Summarize a field report locally
+
+Note the elapsed times at the beginning and end of the operation. After exporting a report, run `node scripts/diagnostics.cjs report.json 15 30` from the repository root to summarize samples ending between 15 and 30 seconds. Omit both numbers for the whole report. No npm dependencies or network connections are required. Switching displays restarts the elapsed clock.
+
+Percentiles describe sampling intervals. Missing fields stay missing. Zero-fps intervals still count, so select a motion interval explicitly. Divide `intervalsAtLeast30` by `fps.presentedFps.samples` to obtain the share of intervals reaching 30 fps. Neither the input receipt nor the next frame proves that an application completed an action.

@@ -13,6 +13,8 @@ const clients = []
 
 async function launch(name, colors) {
   const args = ['--user-data-dir=' + join(root,name), '--disable-renderer-backgrounding']
+  const hosted = process.env.GITHUB_ACTIONS==='true' && process.env.RUNNER_ENVIRONMENT==='github-hosted'
+  if (hosted) args.push('--disable-background-timer-throttling','--disable-backgrounding-occluded-windows')
   if (!process.env.LUMA_EXECUTABLE) args.push(join(__dirname,'..'))
   const app = await _electron.launch({ executablePath:process.env.LUMA_EXECUTABLE || require('electron'),
     args, env:{...process.env, LUMA_DRY_RUN:'1'} })
@@ -33,6 +35,9 @@ async function launch(name, colors) {
       getPrimaryDisplay:{ configurable:true, value:() => screens[0] }
     })
   },colors.length === 2 ? 3 : colors.length)
+  // Do not let a hidden 1 Hz Windows compositor determine switching time.
+  // Only the remote runner can display a synthetic viewer window.
+  if (hosted && name==='Viewer') await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].showInactive())
   await page.evaluate(({name, colors}) => {
     const RealPeer = RTCPeerConnection
     window.pcs = []
@@ -215,6 +220,25 @@ async function run() {
   await expectDisplay(v,'Atlas',1,0)
   assert.ok((await v.title()).includes('Inbox'))
   assert.equal(await v.getAttribute('#mode','aria-label'),motionLabel,'Remember the selected quality for this display')
+  await v.evaluate(()=>{
+    const stage=document.getElementById('viewer')
+    const canvas=document.createElement('canvas')
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})
+    window.switchMarks=[]
+    let started
+    document.getElementById('screens').addEventListener('click',e=>{
+      if (e.target.closest('.tile')) started=performance.now()
+    },true)
+    new MutationObserver(()=>{
+      if (started===undefined || stage.dataset.feed!=='live' ||
+          document.getElementById('screens').getAttribute('aria-busy')!=='false') return
+      const ms=performance.now()-started
+      ctx.drawImage(shell.video,0,0,2,2)
+      const values=Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3)
+      switchMarks.push({ms:Math.round(ms),channel:values.indexOf(Math.max(...values))})
+      started=undefined
+    }).observe(stage,{attributes:true,attributeFilter:['data-feed']})
+  })
   const switches = []
   for (const [i,name,slot,rgb] of [[2,'Birch',1,2],[1,'Atlas',3,1],[0,'Atlas',1,0],[1,'Atlas',3,1]]) {
     const started = performance.now()
@@ -225,6 +249,9 @@ async function run() {
     assert.equal(await v.getAttribute('#mode','aria-label'),label)
     assert.deepEqual(await v.locator('#video').boundingBox(),geometry)
   }
+  const marks=await v.evaluate(()=>switchMarks)
+  assert.deepEqual(marks.map(m=>m.channel),[2,1,0,1],'The first input-enabled picture must belong to the selected source')
+  console.log('Synthetic click event to live selected color, without Playwright scheduling (ms)',marks.map(m=>m.ms))
   console.log('Synthetic tile click through matching displayed color, including Playwright wait (ms)',switches)
   console.log('F6, number selection, task labels, foreground ownership and repeated switches passed')
   await a.app.evaluate(({screen}) => screen.emit('display-metrics-changed', {}, demoDisplays[1], ['workArea']))

@@ -54,6 +54,10 @@ jobs:
         if: inputs.performance_only != true
       - run: npm run test:paired-rtc
         if: inputs.performance_only != true
+      - run: npm run test:multi
+        if: inputs.performance_only != true
+      - run: npm run test:quiet-display
+        if: inputs.performance_only != true
       - name: Check adaptive settings on generated 1080p and 1600p desktops
         if: runner.os == 'Windows'
         run: node test/encoding-probes.cjs
