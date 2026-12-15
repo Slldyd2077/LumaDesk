@@ -289,22 +289,34 @@ const Files = (() => {
         job.actualName=prepared.name||name
         job.rate=[performance.now(),offset]
         this.change(job,'running')
-        while(offset<meta.size){
+        // Bounded sliding window. Disk reads overlap the preceding writes
+        // without placing file chunks on the input channel. Only the oldest
+        // write receipt advances the visible contiguous prefix.
+        const reads=[],writes=[]
+        const checked=promise=>promise.then(value=>({value}),error=>({error}))
+        while(offset<meta.size || reads.length || writes.length){
           await resumePoint()
-          const offsets=[]
           const window=Math.min(6,Math.max(1,this.windowSize()))
-          while(offsets.length<window && offset<meta.size){offsets.push(offset);offset+=CHUNK}
-          const blocks=await Promise.all(offsets.map(position=>call(read,'read',{offset:position})))
-          await resumePoint()
-          const replies=await Promise.all(blocks.map(({bytes},i)=>{
-            if(!(bytes instanceof Uint8Array)||bytes.length!==Math.min(CHUNK,meta.size-offsets[i]))throw fault('integrity')
-            return call(write,'write',{offset:offsets[i],bytes})
-          }))
-          for(let i=0;i<replies.length;i++){
-            if(replies[i].received!==offsets[i]+blocks[i].bytes.length)throw fault('integrity')
+          while(offset<meta.size && reads.length+writes.length<window){
+            reads.push({offset,pending:checked(call(read,'read',{offset}))})
+            offset+=CHUNK
           }
-          this.acknowledge(job,replies.at(-1).received)
-          if(window===1)await new Promise(resolve=>setTimeout(resolve,8))
+          if(writes.length && (!reads.length || writes.length>=Math.ceil(window/2))){
+            const {end,pending}=writes.shift()
+            const result=await pending
+            if(result.error)throw result.error
+            if(result.value.received!==end)throw fault('integrity')
+            this.acknowledge(job,end)
+            if(window===1)await new Promise(resolve=>setTimeout(resolve,8))
+          }else if(reads.length){
+            const part=reads.shift()
+            const result=await part.pending
+            if(result.error)throw result.error
+            const {bytes}=result.value
+            if(!(bytes instanceof Uint8Array)||bytes.length!==Math.min(CHUNK,meta.size-part.offset))throw fault('integrity')
+            await resumePoint()
+            writes.push({end:part.offset+bytes.length,pending:checked(call(write,'write',{offset:part.offset,bytes}))})
+          }
         }
         await resumePoint()
         this.change(job,'verifying')

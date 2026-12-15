@@ -7,15 +7,21 @@ window.addEventListener('DOMContentLoaded', () => {
   const all = params.get('screens')
   const device=params.get('device')
   const agent=params.get('origin')==='agent'
+  let time='',currentSlot=null
   const describe = slot => {
+    currentSlot=slot
     const operating = control && slot !== null
     const scope = operating ? '#' + slot : '#' + all
     const label=document.querySelector('strong')
     const action=
       (zh ? operating ? '正在控制 ' : '正在共享 ' : operating ? 'Controlling ' : 'Sharing ') + scope
-    label.title=label.textContent=(agent?(zh?'智能体 · ':'Agent · '):'')+(device?device+' · ':'')+action
+    label.title=label.textContent=time+(agent?(zh?'智能体 · ':'Agent · '):'')+(device?device+' · ':'')+action
   }
   describe(null)
+  ipcRenderer.on('time-remaining',(_event,value)=>{
+    time=value?Math.floor(value.seconds/60)+':'+String(value.seconds%60).padStart(2,'0')+' · ':''
+    describe(currentSlot)
+  })
   ipcRenderer.on('display', (_event, data) => describe(data.slot))
   document.querySelector('kbd').textContent = process.platform === 'darwin' ? '⌘⌥⇧D' : 'Ctrl+Alt+Shift+D'
   const stop = document.querySelector('button')

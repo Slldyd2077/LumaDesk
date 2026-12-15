@@ -9,7 +9,7 @@ const {check}=C
 const errors=new Set(['invalid','busy','version','display','folder','network','service','timeout','revoked',
   'paused','locked','permission','asleep','offline','unknown','direction','agent','identity','expired',
   'consent','canceled','scope','vault','storage','schema','integrity','duplicate','unavailable','closed',
-  'negotiation','capture','relay','activation','interrupted','direct','unreachable','picture','verify','limit','replayed'])
+  'negotiation','capture','relay','activation','interrupted','idleExpired','sessionLimit','direct','unreachable','picture','verify','limit','replayed'])
 const reason=e=>errors.has(e?.message)?e.message:'unavailable'
 const last=(...v)=>Math.max(0,...v.filter(Number.isFinite))
 

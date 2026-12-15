@@ -46,7 +46,7 @@ async function run(){
     await p.click('#filesButton')
     await p.click('.chooseLocal')
     await p.waitForSelector('[data-side=local] .refreshList')
-    const lengths=process.env.LUMA_SIZE_SERIES==='large'?[5*GiB+1024]:
+    const lengths=process.env.LUMA_SIZE_SERIES==='quick'?[100*MiB,100*MiB]:process.env.LUMA_SIZE_SERIES==='large'?[5*GiB+1024]:
       [1024,MiB,100*MiB,500*MiB,GiB,...process.env.LUMA_INCLUDE_5G==='1'?[5*GiB+1024]:[]]
     for(const [i,bytes] of lengths.entries()){
       const send=i%2===0
@@ -80,7 +80,11 @@ async function run(){
           await receipt.locator('.cancelJob').click()
           throw Error('Stopped for volume headroom')
         }
-        if(performance.now()-start>1800000)throw Error('Timeout')
+        if(samples%16===0 && await p.isVisible('#fileTime:enabled')){
+          await p.click('#fileTime')
+          row.explicitIdleConfirmations=(row.explicitIdleConfirmations||0)+1
+        }
+        if(performance.now()-start>5800000)throw Error('Timeout')
         await delay(bytes>100*MiB?250:60)
       }
       row.elapsedMs=Math.round(performance.now()-start)

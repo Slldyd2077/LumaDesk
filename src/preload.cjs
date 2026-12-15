@@ -36,7 +36,7 @@ function localSettings(action,channel){
 }
 contextBridge.exposeInMainWorld('desk', {
   settings:localSettings,
-  platform: process.platform,
+  platform: process.platform, arch:process.arch,
   device: owner,
   dropFiles:(token,session,files)=>{
     if(!Array.isArray(files)||!files.length||files.length>100)return Promise.resolve({error:'query'})
@@ -47,7 +47,7 @@ contextBridge.exposeInMainWorld('desk', {
   request: (action, data) => ipcRenderer.invoke('desk', action, data),
   post: (action, data) => ipcRenderer.send('session', action, data),
   on: (action, fn) => {
-    if (['end', 'key', 'link', 'toolbar', 'input-status', 'devices', 'clipboard-off','update-state'].includes(action)) ipcRenderer.on(action, (_event, data) => fn(data))
+    if (['end', 'key', 'link', 'toolbar', 'input-status', 'devices', 'clipboard-off','update-state','time-remaining'].includes(action)) ipcRenderer.on(action, (_event, data) => fn(data))
   }
 })
 

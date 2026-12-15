@@ -1,5 +1,12 @@
 # Release history · 更新记录
 
+## 0.8.0 · Interactive work · 交互与协作
+
+- On capable Apple silicon hosts, improve high-resolution desktop response and limit early queue pressure before changing resolution. Preserve manual codec, resolution and efficiency preferences.
+- 在符合条件的 Apple 芯片被控端优化高分辨率交互，启动时先缓解短时排队再判断是否降分辨率。保留手动编码、分辨率和节能偏好。
+- Show idle warnings in the session and file workspace. A deliberate confirmation can refresh the idle timer. The four-hour limit remains in effect.
+- 在会话和文件工作区提示空闲截止时间。主动确认后可重置空闲计时，四小时会话上限保持不变。
+
 ## 0.7.1 · Local checks and reviewed updates · 本机检查与更新审查
 
 - Check the current copy, permissions and release channel from Settings. Review the source, file size, digest and signing limitations before deciding whether to update.

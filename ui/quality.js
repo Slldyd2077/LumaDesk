@@ -61,6 +61,7 @@ const Quality = (() => {
   }
   function budget(mode,level,edge,state) {
     const target=limits(mode,level,edge,state.profile)
+    if(mode!=='preview' && state.coldPacing)target.maxFramerate=Math.min(target.maxFramerate,45)
     if(mode!=='preview' && state.profile?.resolution==='native'){
       target.scaleResolutionDownBy=1
       return target
@@ -120,9 +121,13 @@ const Quality = (() => {
         }))])
         clearTimeout(timer)
       }
-      // Prefer smooth VP8 in the range covered by the scrolling-text runs.
-      // Software VP9 is expensive on large desktop frames. Keep it as a
-      // negotiated fallback, and keep efficient AVC first on Windows.
+      // On Apple silicon the high-resolution screen-share trials showed
+      // higher CPU cost but shorter input-to-marker tails for VP9. Restrict
+      // this choice to the high-rate hardware class exercised in the lab.
+      const macHigh=environment.desk?.platform==='darwin' && environment.desk.arch==='arm64' &&
+        environment.navigator?.hardwareConcurrency>=8 && width*height>=2560*1440 && width*height<=3840*2160 &&
+        mode==='detail' && profile?.hardware!=='efficient' && (profile?.fps??fps)>30 &&
+        (frameRate??fps)>30 && profile?.resolution!=='1080'
       const desktopText = environment.desk?.platform === 'darwin' && mode === 'detail' &&
         width * height <= 2560 * 1600
       const windows = environment.desk?.platform === 'win32'
@@ -132,6 +137,7 @@ const Quality = (() => {
         if (profile?.hardware==='efficient' && info?.supported && info.powerEfficient && info.smooth!==false)return 8
         if (!info) return compact && name==='video/vp8'?4:2
         if (!info.supported) return 0
+        if(macHigh && name==='video/vp9' && info.smooth!==false)return 7
         if (compact && name==='video/vp8') return 5
         if (info.smooth === false) return 1
         // On Windows prefer accelerated AVC. At large sizes avoid selecting
@@ -178,7 +184,9 @@ const Quality = (() => {
     const feedback = remote?.reportsReceived ?? remote?.timestamp
     const fresh = feedback === undefined || feedback !== previous.feedback
     const rtt = route?.currentRoundTripTime ?? remote?.roundTripTime
+    if(!previous.id || reset)state.streamStart=out.timestamp
     const metrics = {
+      elapsedMs:out.timestamp-state.streamStart,
       codec: report.get(out.codecId)?.mimeType, encoder: out.encoderImplementation,
       powerEfficient: out.powerEfficientEncoder, reason: out.qualityLimitationReason,
       availableBps: route?.availableOutgoingBitrate, rttMs: Number.isFinite(rtt) ? rtt * 1000 : undefined,
@@ -201,6 +209,22 @@ const Quality = (() => {
     // A single cold keyframe can dominate the packet-weighted queue.
     // Wait for a complete moving interval before reducing text resolution.
     const enough = !metrics.starting && (!Number.isFinite(metrics.encodedFrames) || metrics.encodedFrames >= 8)
+    // A short-lived burst of packet queueing at high resolution can
+    // provoke several costly key frames as the spatial scale changes.
+    // Before resizing, try one interval at a lower frame budget. A second
+    // congested sample, loss or a real encoder shortage still steps down.
+    state.coldPacing=false
+    if(!state.paced && !state.level && !metrics.starting && state.paceLarge &&
+       metrics.elapsedMs<=3800 && metrics.codec?.toLowerCase()==='video/vp9' &&
+       queueMs>=50 && queueMs<600 && fps>=48 && metrics.encodedFps>=.8*fps &&
+       metrics.encodedFrames>=30 && encodeMs<24 && !(loss>=.01 || rttMs>=100) &&
+       (!reason || reason==='none')){
+      state.coldPacing=state.paced=true
+      state.adjustment='queue'
+      state.bad=1
+      state.good=0
+      return state.level
+    }
     const severe = loss >= 0.08 || (enough && queueMs >= 120)
     // A stale CPU/bandwidth flag on a static desktop must not walk the
     // session to the bottom rung. Confirm a real shortfall under load.
@@ -242,6 +266,8 @@ const Quality = (() => {
     track.contentHint = 'detail'
     const edge = sourceEdge(track)
     state.compact ??= compactWindows(track)
+    state.paceLarge=edge>=3000 && globalThis.desk?.platform==='darwin' && globalThis.desk?.arch==='arm64' &&
+      globalThis.navigator?.hardwareConcurrency>=8
     const current = budget(mode, state.level || 0, edge, state)
     if (mode === 'preview' && state.key?.startsWith('preview/0/'+edge+'/')) return
     if (state.key?.startsWith('preview/') || mode === 'preview') {

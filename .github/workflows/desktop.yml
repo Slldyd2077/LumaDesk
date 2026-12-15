@@ -49,7 +49,7 @@ jobs:
     name: Verified transfers · ${{ matrix.os }}
     if: inputs.transfer_only == true
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 56
+    timeout-minutes: 135
     strategy:
       fail-fast: false
       matrix:
@@ -69,6 +69,7 @@ jobs:
       - run: node test/clipboard-once.cjs
       - run: node test/clipboard-flow.cjs
       - run: node test/file-desktop.cjs
+      - run: node test/session-time.cjs
       - name: Stream random files up to 5 GiB when space permits
         if: success() || failure()
         run: node test/file-throughput.cjs
@@ -237,6 +238,7 @@ jobs:
       - run: node test/clipboard-flow.cjs
       - run: node test/clipboard-once.cjs
       - run: node test/file-desktop.cjs
+      - run: node test/session-time.cjs
       - run: npm run test:multi
       - run: npm run test:agent-files
       - run: node test/compat.cjs

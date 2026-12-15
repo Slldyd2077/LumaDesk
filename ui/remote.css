@@ -19,9 +19,13 @@ body[data-state=viewing] { overflow:hidden; }
   max-width:100%; color:var(--ink); font-weight:var(--label); }
 #target { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 #editTask .icon { color:var(--muted); }
-#stats,.bar #notice { grid-area:info; font-size:var(--caption); font-variant-numeric:tabular-nums;
+#stats,.bar #notice,#sessionWarning { grid-area:info; font-size:var(--caption); font-variant-numeric:tabular-nums;
   padding-inline:var(--s2); text-align:start; color:var(--muted); min-width:0; height:24px; min-height:24px;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+#sessionWarning,#fileTime { color:var(--warning); font-variant-numeric:tabular-nums; }
+.connectionStrip:has(#sessionWarning:not([hidden])) #stats,
+.connectionStrip:has(#notice:not(:empty)) #sessionWarning { visibility:hidden; }
+#sessionWarning:disabled,#fileTime:disabled { background:transparent; }
 .bar #notice:not(:empty) { color:var(--accent); align-content:center; }
 .connectionStrip:has(#notice:not(:empty)) #stats,#stats:empty { visibility:hidden; }
 .connectionStrip:has(#editTask[hidden]) :is(#stats,#notice) { grid-row:1/-1; }

@@ -3,6 +3,7 @@
 const { app, BrowserWindow, ipcMain, clipboard, screen, globalShortcut, desktopCapturer, dialog, shell,
   session, systemPreferences, Menu, powerMonitor, safeStorage, net, Tray, nativeImage } = require('electron')
 const {clipboardIO,createClipboard}=require('./clipboard.cjs')
+const {sessionLimit}=require('./session-limit.cjs')
 const {hostClipboard}=require('./clipboard-consent.cjs')
 const exchangePolicy=require('../ui/exchange-policy.js')
 const {DesktopDevices}=require('./devices/runtime.cjs')
@@ -141,6 +142,7 @@ function stop(notify = true, requestId) {
     if(old.persistent)devices.directory.disconnected(old.persistent.id,'closed')
     clearInterval(old.watchdog)
     globalShortcut.unregister(stopKey)
+    old.limit?.close()
     old.clipAccess?.close()
     old.folder?.close()
     old.route?.close()
@@ -308,7 +310,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   } else offer.root?.close()
   if (offer !== offeredDisplays || active || viewing) { folder?.close(); throw Error('Expired') }
   offeredDisplays = null
-  const s = { grants, control, folder, persistent, allowReturn:allowReturn === true, address:localServer?.address, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
+  const s = { grants, control, folder, persistent, allowReturn:allowReturn === true, address:localServer?.address, id:randomUUID(),beat:Date.now() }
   if(persistent)folder?.configure({binding:checkpointBinding(persistent)})
   s.clip={token:s.id,slot:null,generation:0,policy:exchangePolicy.grant(persistent?.origin==='agent'?null:persistent?
     grantPermission(persistent.row,persistent.origin,true).clipboard:clipPolicy)}
@@ -331,6 +333,17 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
         blocked:()=>{if(active===s)stop()},
         disabled:()=>{if(active===s && !win.isDestroyed())win.webContents.send('clipboard-off',s.id)}})
     }
+    s.limit=sessionLimit({control,allowContinue:control && persistent?.origin!=='agent',
+      signal:value=>{
+        if(active!==s)return
+        if(!win.isDestroyed())win.webContents.send('time-remaining',{id:s.id,value})
+        if(s.bar && !s.bar.isDestroyed())s.bar.webContents.send('time-remaining',value)
+      },
+      expire:reason=>{
+        if(active!==s)return
+        if(!win.isDestroyed())win.webContents.send('time-remaining',{id:s.id,value:{seconds:0,hard:reason==='limit'}})
+        stop()
+      }})
     s.watchdog = setInterval(() => {
       const now = Date.now()
       if (s.persistent && (!currentGrant(s,true) || devices.locked || devices.sleep || devices.io.locked() ||
@@ -343,7 +356,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
         if (!win.isDestroyed()) win.destroy()
         return
       }
-      if (now - s.started > 4 * 3600000 || (s.control && now - s.last > 1800000)) stop()
+      s.limit.tick()
     }, 2000)
     if (!rehearsal) await pin(s, lang)
     if (active !== s) throw Error('Ended')
@@ -520,6 +533,12 @@ function boot() {
         return identify(offeredDisplays)
       }
       case 'approve': return approve(data)
+      case 'extend-idle':{
+        const s=active
+        if(!currentGrant(s)||s.id!==data.id||!s.route.matches(data.slot,data.generation)||
+           devices.locked||devices.sleep||devices.io.locked())return false
+        return s.limit.acknowledge(data.token)
+      }
       case 'freeze-route':{
         const s=active
         if(!currentGrant(s)||s.id!==data.id||!Number.isSafeInteger(data.next))return false
@@ -608,7 +627,7 @@ function boot() {
     }
     if (action === 'release' && active?.id === data && active) active.route.release()
     if (action === 'input' && currentGrant(active) && active.id === data.id &&
-        active.route.send(data.event) && active && data.event.type !== 'release') active.last = Date.now()
+        active.limit.tick() && active.route.send(data.event) && active && data.event.type !== 'release') active.limit.touch()
   })
   for (const name of ['display-removed', 'display-metrics-changed', 'display-added']) {
     screen.on(name, (_event, changed) => {

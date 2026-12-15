@@ -106,6 +106,22 @@ if(fs.existsSync(join(root,'clipboard-consent.cjs'))){
     return access
   }
 }
+if(fs.existsSync(join(root,'session-limit.cjs'))){
+  const policy=require(join(root,'session-limit.cjs'))
+  const limit=policy.sessionLimit
+  policy.sessionLimit=options=>{
+    const start=Date.now()
+    const timer=limit({...options,clock:()=>Date.now()+stats.advanceMs})
+    const tick=timer.tick
+    timer.tick=()=>{
+      const ok=tick()
+      if(!ok)stats.expiredAt=Date.now()+stats.advanceMs-start
+      return ok
+    }
+    return timer
+  }
+  stats.advanceMs=0
+}
 const {DesktopDevices}=require(join(root,'devices/runtime.cjs'))
 require(join(root,'devices/runtime.cjs')).DesktopDevices=class IsolatedDesktop extends DesktopDevices{
   constructor(io){

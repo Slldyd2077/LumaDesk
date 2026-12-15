@@ -12,6 +12,35 @@
   function cancelPair(s) {
     if(s?.enrolling)devices?.cancelPair()
   }
+  const timerButtons=['sessionWarning','fileTime'].map(id=>document.getElementById(id))
+  function renderTime(s){
+    const info=s?.time
+    for(const el of timerButtons){
+      el.hidden=!info
+      if(!info)continue
+      const remaining=Math.floor(info.seconds/60)+':'+String(info.seconds%60).padStart(2,'0')
+      const can=s.control && typeof info.token==='string' && !info.hard
+      el.disabled=!can
+      const action=can?translate('Continue','继续会话'):translate('Ending','即将结束')
+      const prompt=can?translate('Restart the 30-minute idle timer','重置 30 分钟空闲计时'):
+        info.hard?translate('Four-hour session limit. Save your work.','即将达到四小时上限，请先保存工作。'):
+          translate('Idle limit. Save your work.','即将达到空闲上限，请先保存工作。')
+      LumaUI.update(el,remaining+' · '+action)
+      LumaUI.describe(el,prompt+' · '+s.label+' · '+remaining)
+    }
+  }
+  for(const el of timerButtons)el.onclick=event=>{
+    const s=session
+    if(!event.isTrusted||!s?.time?.token||!s.selected||!s.control||s.host||s.closed||
+       s.recovering||!s.online||s.ordered.readyState!=='open'||switching)return
+    s.ordered.send(JSON.stringify({type:'extend-idle',slot:s.selected.slot,generation:s.generation,token:s.time.token}))
+    el.disabled=true
+  }
+  api.on('time-remaining',({id,value})=>{
+    const s=session
+    if(!s?.host || s.grant!==id || !s.online || !s.clockVersion || s.ordered.readyState!=='open')return
+    s.ordered.send(JSON.stringify({type:'remaining',value}))
+  })
   const recent = recentControls(ui, {request: entry => {
     if (!session) start(false,null,'',entry)
   }})
@@ -52,6 +81,8 @@
     version: ['Update both computers to use multiple connections.', '请先更新两端应用，再同时连接多台电脑。'],
     network: ['Cannot reach the other computer. Check the invitation, network and firewall.', '无法连接另一台电脑，请检查邀请、网络和防火墙。'],
     closed: ['The other computer ended the session.', '对方已结束本次会话。'],
+    idleExpired:['The session ended after 30 minutes without input. Check file receipts before reconnecting.','30 分钟没有键鼠操作，会话已结束。重连后请先检查文件回执。'],
+    sessionLimit:['The four-hour session limit was reached. Connect again when ready.','已达到四小时上限。如需继续，请重新连接。'],
     direct:['No direct route was found. Retry on the same network or configure a TURN relay.','没有找到可用的直连路径。请在同一网络重试，或配置 TURN 中继。'],
     unreachable:['No route was found with the configured relay. Check TURN access and credentials.','配置中继后仍未找到可用路径。请检查 TURN 连通性和凭据。'],
     interrupted: ['The network connection was lost. Use a new invitation to reconnect.', '网络连接中断。重新连接请使用新邀请。'],
@@ -78,6 +109,7 @@
     s.stopWatching = null
     exchange.clear(s)
     files.detach(s)
+    renderTime(null)
     diagnostics.end(s)
     s.controls?.dispose()
     s.controls = null
@@ -227,6 +259,7 @@
         pending:true, mode:s.mode, agent:s.agent, literal:s.literal })
       render()
       files.select(s)
+      renderTime(s)
       await Surfaces.request(s, item)
       if (turn !== switchId || s.closed) return
       const active = () => session === s && s.selected === item && turn === switchId && !s.closed
@@ -331,7 +364,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             if(!trusted && !s.pairOnly)ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true,clipVersion:1, recover:1, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,fileVersion:2,observe:1,
+            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true,clockVersion:1,clipVersion:1, recover:1, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,fileVersion:2,observe:1,
               ...(api.device?{devices:2,pair:s.pairOnly,trusted:trusted?.id}:{}) })
           }
           const msg = await s.cipher.unpack(event.data)
@@ -349,6 +382,7 @@
     }
     if(s.enrolling)throw Error('Unexpected pairing operation')
     if (s.host && !s.nonce && msg.kind === 'hello') {
+      s.clockVersion=msg.clockVersion===1
       s.fileVersion=msg.fileVersion===2?2:1
       s.measures=msg.measures===2
       s.recover=msg.recover===1
@@ -386,6 +420,7 @@
     if (!s.host && !s.pc && msg.kind === 'offer' && msg.nonce === s.nonce && msg.sdp.type === 'offer') {
       if(s.pairOnly)throw Error('Pairing cannot start a session')
       if(s.trusted)devices.validate(s.trusted,msg)
+      s.clockVersion=msg.clockVersion===1
       s.fileVersion=msg.fileVersion===2?2:1
       s.measures=msg.measures===2
       s.recover=msg.recover===1
@@ -437,7 +472,7 @@
     s.offered = true
     sendSignal(s, { kind, trusted:s.trusted?.id, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
       platform: api.platform, control: s.control, sourceStatus: s.sourceStatus,
-      fileVersion:s.fileVersion,clipVersion:s.hasExchange?1:0,clip:s.host?s.clip:undefined,recover:s.recover?1:0,measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
+      clockVersion:s.clockVersion?1:0,fileVersion:s.fileVersion,clipVersion:s.hasExchange?1:0,clip:s.host?s.clip:undefined,recover:s.recover?1:0,measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
       screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver,label,device,scale}) =>
         ({ slot,primary,width,height,label,device,scale,mid:transceiver.mid })) : undefined,
       turn: s.host ? s.turn : undefined })
@@ -674,6 +709,15 @@
           s.ticket = event.key
           return
         }
+        if(!lossy && event.type==='remaining' && s.clockVersion){
+          const v=event.value
+          if(v!==null && (!Number.isSafeInteger(v?.seconds) || v.seconds<0 || v.seconds>120 ||
+            typeof v.hard!=='boolean'||v.token!=null && (typeof v.token!=='string'||!/^[0-9a-f-]{36}$/.test(v.token))))return
+          if(v?.seconds===0)return end(s,v.hard?'sessionLimit':'idleExpired')
+          s.time=v
+          if(session===s)renderTime(s)
+          return
+        }
         if (!lossy && s.diagnostics && event.type === 'stats') {
           if (event.generation === s.generation && event.slot === s.selected?.slot) {
             s.hostStats = VideoStats.clean(event.values)
@@ -712,6 +756,11 @@
           return
         }
         throw Error('Unknown host event')
+      }
+      if(!lossy && event.type==='extend-idle' && s.clockVersion && s.control){
+        if(Surfaces.describesSelection(s,event))api.request('extend-idle',{id:s.grant,token:event.token,
+          slot:s.selected.slot,generation:s.generation}).catch(()=>{})
+        return
       }
       if (!lossy && s.observe && event.type === 'refresh' && Surfaces.describesSelection(s,event)) {
         requestKeyFrame(s)
