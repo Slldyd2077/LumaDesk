@@ -5,7 +5,7 @@ const {join,dirname,basename}=require('node:path')
 // inside the integrity-checked archive. No path comes from a remote peer.
 const base=dirname(__dirname)
 function binary(name){
-  if(!['input','trust'].includes(name))throw Error('Invalid helper')
+  if(!['input','trust','update'].includes(name))throw Error('Invalid helper')
   const physical=basename(base)==='app.asar'?base+'.unpacked':base
   return join(physical,'native','bin',name+(process.platform==='win32'?'.exe':''))
 }

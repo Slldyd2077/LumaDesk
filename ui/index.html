@@ -323,12 +323,72 @@
   </dialog>
   <dialog id="preferences" aria-labelledby="deviceSettingsHeading">
     <div class="dialogHeading"><i data-icon="preferences" data-size="20"></i><h2 id="deviceSettingsHeading" data-d="settings"></h2></div>
-    <label><input id="keepOnline" type="checkbox"><span data-d="background"></span></label>
-    <p data-d="backgroundTip"></p>
-    <label><input id="openAtLogin" type="checkbox"><span data-d="login"></span></label>
-    <p id="loginTip"></p>
-    <h3 data-d="localIdentity"></h3><p id="localFingerprint"></p><p id="preferenceError" role="alert"></p>
-    <div class="choices"><button data-close data-d="cancel"></button><button id="savePreferences" class="primary" data-d="save"></button></div>
+    <div class="preferenceTabs" role="tablist" aria-labelledby="deviceSettingsHeading">
+      <button id="generalTab" role="tab" aria-selected="true" aria-controls="generalSection" data-local="general"></button>
+      <button id="permissionTab" role="tab" aria-selected="false" aria-controls="permissionSection" data-local="permissions" tabindex="-1"></button>
+      <button id="updateTab" role="tab" aria-selected="false" aria-controls="updateSection" data-local="updates" tabindex="-1"></button>
+    </div>
+    <div class="settingsBody">
+      <section role="tabpanel" id="generalSection" aria-labelledby="generalTab">
+        <label><input id="keepOnline" type="checkbox"><span data-d="background"></span></label>
+        <p data-d="backgroundTip"></p>
+        <label><input id="openAtLogin" type="checkbox"><span data-d="login"></span></label>
+        <p id="loginTip"></p>
+        <h3 data-d="localIdentity"></h3><p id="localFingerprint"></p><p id="preferenceError" role="alert"></p>
+      </section>
+      <section role="tabpanel" id="permissionSection" aria-labelledby="permissionTab" hidden>
+        <div class="settingsHeading">
+          <h3 data-local="checks"></h3>
+          <button id="checkLocalPermissions" data-local="refresh"></button>
+        </div>
+        <p id="checkExplanation"></p>
+        <dl id="permissionList"></dl>
+        <p id="permissionNote" role="status"></p>
+        <div class="settingsActions" id="macSettings" hidden>
+          <button id="openLocalScreen" data-local="screenSettings"></button>
+          <button id="openAccessibility" data-local="accessSettings"></button>
+        </div>
+      </section>
+      <section role="tabpanel" id="updateSection" aria-labelledby="updateTab" hidden>
+        <div class="settingsHeading">
+          <h3 id="localVersion"></h3>
+          <select id="releaseChannel">
+            <option value="preview" data-local="preview"></option><option value="stable" data-local="stable"></option>
+          </select>
+        </div>
+        <p class="sourceName" dir="ltr">github.com/Slldyd2077/LumaDesk</p>
+        <p id="lastUpdate" hidden></p>
+        <div class="settingsActions">
+          <button id="checkUpdate" data-local="check"></button>
+          <button id="cancelUpdate" data-local="cancel" hidden></button>
+          <button id="downloadUpdate" data-local="download" hidden></button>
+          <button id="revealUpdate" data-local="reveal" hidden></button>
+          <button id="installUpdate" class="primary" data-local="install" hidden></button>
+        </div>
+        <div id="releaseStatus" role="status"></div>
+        <div id="releaseProgress" hidden>
+          <progress></progress><span></span>
+        </div>
+        <div id="updateReview" hidden>
+          <div class="settingsHeading"><h3 id="releaseTag"></h3><span id="releaseSize"></span></div>
+          <p id="signatureStatus"></p>
+          <p id="updateFile" dir="ltr"></p>
+          <code id="updateDigest" dir="ltr"></code>
+          <details id="releaseDetails">
+            <summary data-local="notes"></summary>
+            <p id="releaseNotes" dir="auto"></p>
+          </details>
+        </div>
+        <div id="restoreRow" hidden>
+          <button id="rollbackUpdate"></button>
+          <p data-local="restoreHelp"></p>
+        </div>
+      </section>
+    </div>
+    <div class="choices">
+      <button id="exitPreferences" data-close data-d="cancel"></button>
+      <button id="savePreferences" class="primary" data-d="save"></button>
+    </div>
   </dialog>
   <dialog id="screenPermission" aria-labelledby="permissionTitle">
     <div class="dialogHeading"><i data-icon="lock" data-size="20"></i><h2 id="permissionTitle" data-t="recording"></h2></div>
@@ -585,6 +645,7 @@
   <script src="transfer-view.js"></script>
   <script src="files.js"></script>
   <script src="device-view.js"></script>
+  <script src="maintenance.js"></script>
   <script src="devices.js"></script>
   <script src="exchange-policy.js"></script>
   <script src="clipboard.js"></script>

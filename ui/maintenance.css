@@ -1,0 +1,53 @@
+/* These pages share a stable tab strip, scroll region and footer. */
+#preferences {
+  width:min(580px,100% - 32px); height:min(604px,100dvh - 40px);
+  padding:0; overflow:hidden;
+}
+#preferences[open] { display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr); }
+#preferences .dialogHeading { padding:var(--s5) var(--pad) 0; margin-bottom:var(--s4); }
+.preferenceTabs { display:flex; gap:var(--s5); padding-inline:var(--pad); border-bottom:1px solid var(--line); }
+.preferenceTabs [role=tab] { position:relative; min-width:0; border-radius:0; padding:0 var(--s1) var(--s2);
+  border:0; box-shadow:none; background:none; font-weight:var(--label); color:var(--secondary); }
+.preferenceTabs [role=tab]:enabled:hover,.preferenceTabs [role=tab][aria-selected=true] { color:var(--accent); }
+.preferenceTabs [role=tab][aria-selected=true]::after { content:""; position:absolute; bottom:0; left:0; right:0;
+  height:2px; background:var(--accent); }
+.settingsBody { padding:var(--s4) var(--pad); min-width:0; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+.settingsBody h3 { font-size:var(--body); }
+#generalSection h3 { margin-block:var(--s5) var(--s2); border-top:1px solid var(--line); padding-top:var(--s4); }
+#preferences .choices { margin:0; padding:var(--s3) var(--pad); position:static; background:var(--subtle); }
+.settingsHeading,.settingsActions,#releaseProgress,#restoreRow { display:flex; align-items:center; gap:var(--s2); flex-wrap:wrap; }
+.settingsHeading { justify-content:space-between; margin-bottom:var(--s1); }
+.settingsBody :is(button,select) { min-height:var(--hit-sm); font-size:var(--small); }
+.settingsBody select { border:1px solid var(--edge); color:var(--ink); background:var(--input);
+  font-family:inherit; border-radius:var(--r-control); padding:var(--s1) var(--s2); }
+.settingsBody select:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.settingsActions { padding-block:var(--s3); }
+#permissionList { margin-block:var(--s3); border-top:1px solid var(--line); }
+#permissionList>div { display:grid; grid-template-columns:minmax(108px,1fr) minmax(0,2fr); column-gap:var(--s2); align-items:center;
+  min-height:40px; padding-block:var(--s2); border-bottom:1px solid var(--line); font-size:var(--small); }
+#permissionList dt { color:var(--secondary); }
+#permissionList dd { margin:0; text-align:end; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; user-select:text; }
+#permissionList [data-tone=ok] dd,#releaseStatus[data-state=verified],#releaseStatus[data-state=current] { color:var(--success); }
+#permissionList [data-tone=warn] dd,#signatureStatus { color:var(--warning); }
+#permissionNote:empty { display:none; }
+#releaseStatus { min-height:20px; font-size:var(--small); color:var(--secondary); }
+#releaseStatus[data-state=error] { color:var(--danger); }
+#releaseProgress { margin-top:var(--s2); font-size:var(--caption); font-variant-numeric:tabular-nums; }
+#releaseProgress progress { flex:1; min-width:72px; height:8px; accent-color:var(--blue); }
+#updateReview,#restoreRow { border-top:1px solid var(--line); margin-top:var(--s4); padding-top:var(--s4); }
+#releaseTag,#releaseSize { font-variant-numeric:tabular-nums; }
+#releaseSize,.sourceName,#updateFile,#lastUpdate { font-size:var(--caption); color:var(--secondary); }
+#updateFile { margin-top:var(--s3); user-select:text; }
+#updateDigest { display:block; font:var(--caption)/1.5 var(--mono); user-select:all; overflow-wrap:anywhere; }
+#releaseDetails { margin-top:var(--s2); }
+#releaseDetails summary { font-size:var(--small); color:var(--accent); width:fit-content; }
+#releaseNotes { white-space:pre-wrap; user-select:text; }
+#restoreRow p { flex:1 1 200px; font-size:var(--caption); }
+@media(max-width:550px),(max-height:560px) {
+  #preferences { --pad:var(--s3); width:min(100% - 16px,560px); height:min(580px,100dvh - 20px); }
+  #preferences .dialogHeading { padding-top:var(--s3); margin-bottom:var(--s2); }
+  #preferences .choices { padding-block:var(--s2); }
+  .preferenceTabs { gap:var(--s3); }
+  .preferenceTabs button { font-size:var(--caption); }
+  #permissionList>div { grid-template-columns:minmax(86px,1fr) minmax(0,1.5fr); font-size:var(--caption); }
+}

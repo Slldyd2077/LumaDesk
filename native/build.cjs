@@ -20,6 +20,8 @@ if (process.platform === 'darwin') {
       '-module-cache-path', cache, 'Input.swift', '-o', 'bin/input'])
     build('/usr/bin/swiftc', ['-O', '-target', arch + '-apple-macosx13.0',
       '-module-cache-path', cache, 'Trust.swift', '-o', 'bin/trust'])
+    build('/usr/bin/swiftc', ['-O', '-target', arch + '-apple-macosx13.0',
+      '-module-cache-path', cache, 'UpdateKit.swift','Update.swift', '-o', 'bin/update'])
   } finally {
     rmSync(cache, { recursive: true, force: true })
   }
@@ -31,6 +33,7 @@ if (process.platform === 'darwin') {
   build(compiler, ['/nologo', '/optimize+', '/platform:anycpu', '/target:exe',
     '/r:System.Runtime.Serialization.dll', '/out:bin/input.exe', 'Input.cs'])
   build(compiler, ['/nologo','/optimize+','/platform:anycpu','/out:bin/trust.exe','Trust.cs'])
+  build(compiler, ['/nologo','/optimize+','/platform:anycpu','/out:bin/update.exe','Update.cs'])
 } else {
   throw new Error('Input is supported on macOS and Windows')
 }

@@ -6,6 +6,7 @@ function createDeviceUI(ui,api,actions) {
   const t=key=>DeviceView.text(key,ui.lang)
   const error=key=>DeviceView.text(key,ui.lang,true)
   const tr=(en,zh)=>ui.lang==='zh'?zh:en
+  const settingsPanel=maintenancePanel(ui,api)
   const model=new Map(),nodes=new Map(),quick=new Map()
   let profile={prefs:{list:false,sort:'custom',background:false}},temporary=false,selected,context
   let state='home',lang='',order=[]
@@ -24,6 +25,7 @@ function createDeviceUI(ui,api,actions) {
   const route=v=>v==='lan'||!v||v.startsWith('ws:')?t('lan'):v+' · '+t('public')
   const service=s=>s.startsWith('ws:')?'lan':s
   const scope=rights=>rights ? [rights.control?t('access'):t('view'),rights.agent?t('independent'):'',
+    rights.clipboard?Exchange.label(rights.clipboard.mode,ui.lang==='zh'):'',
     rights.find?(rights.transfer?t('sendFiles'):t('searchFiles'))+' · '+rights.folder:''].filter(Boolean).join(' · '):t('none')
   const fail=e=>e?.message||'unavailable'
   const call=async(op,params)=>{
@@ -353,6 +355,7 @@ function createDeviceUI(ui,api,actions) {
     update($('loginTip'),t(value.supportsLogin?'loginTip':'loginBlocked'))
     update($('localFingerprint'),value.fingerprint||t('noIdentity'))
     update($('preferenceError'),'')
+    settingsPanel.open(value)
     $('preferences').showModal()
   })
   act('savePreferences',async()=>{

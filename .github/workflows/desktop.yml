@@ -66,6 +66,7 @@ jobs:
       - run: npm ci
       - run: npm run build:native
       - run: npm test
+      - run: node test/update-native.cjs
       - run: node test/clipboard-once.cjs
       - run: node test/clipboard-flow.cjs
       - run: node test/file-desktop.cjs
@@ -196,7 +197,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15]
+        os: [windows-2025, macos-15-intel, macos-15]
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@v5
@@ -230,6 +231,8 @@ jobs:
           LUMA_TEST_OS_VAULT: '1'
       - run: node test/device-actions.cjs
         if: success() || failure()
+      - run: node test/update-native.cjs
+      - run: node test/maintenance-ui.cjs
       - run: node test/viewport.cjs
       - run: node test/recovery.cjs
       - run: node test/clipboard-flow.cjs

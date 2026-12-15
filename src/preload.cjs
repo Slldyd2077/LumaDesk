@@ -11,7 +11,7 @@ window.addEventListener('click',event=>{
   const action=button.id==='pairApprove'?'approve':
     button.id==='pauseDevice'?'resume':
     row && (button.classList.contains('deviceBody')||button.classList.contains('deviceConnect'))?'connect':null
-  const mark=click={action,id:row?.dataset.device}
+  const mark=click={action,id:row?.dataset.device,button:button.id}
   setTimeout(()=>{if(click===mark)click=null},0)
 },true)
 function owner(name,data){
@@ -23,7 +23,19 @@ function owner(name,data){
   }
   return ipcRenderer.invoke('device-owner',name,data)
 }
+const settingsButtons=Object.freeze({check:'checkUpdate',download:'downloadUpdate',install:'installUpdate',
+  rollback:'rollbackUpdate',show:'revealUpdate',probe:'checkLocalPermissions',accessibility:'openAccessibility'})
+function localSettings(action,channel){
+  if(!['status','cancel','permissions'].includes(action)){
+    const mark=click
+    click=null
+    if(!mark||!Object.hasOwn(settingsButtons,action)||mark.button!==settingsButtons[action])
+      return Promise.resolve({error:'permission'})
+  }
+  return ipcRenderer.invoke('local-settings',action,channel)
+}
 contextBridge.exposeInMainWorld('desk', {
+  settings:localSettings,
   platform: process.platform,
   device: owner,
   dropFiles:(token,session,files)=>{
@@ -35,7 +47,7 @@ contextBridge.exposeInMainWorld('desk', {
   request: (action, data) => ipcRenderer.invoke('desk', action, data),
   post: (action, data) => ipcRenderer.send('session', action, data),
   on: (action, fn) => {
-    if (['end', 'key', 'link', 'toolbar', 'input-status', 'devices', 'clipboard-off'].includes(action)) ipcRenderer.on(action, (_event, data) => fn(data))
+    if (['end', 'key', 'link', 'toolbar', 'input-status', 'devices', 'clipboard-off','update-state'].includes(action)) ipcRenderer.on(action, (_event, data) => fn(data))
   }
 })
 

@@ -14,17 +14,19 @@ const windows = process.platform === 'win32'
 const dist = join(root, 'dist')
 const name = pkg.productName
 const helper = windows ? 'native/bin/input.exe' : 'native/bin/input'
+const updateHelper=windows?'native/bin/update.exe':'native/bin/update'
 const vaultHelper=windows?'native/bin/trust.exe':'native/bin/trust'
 const run = (program, args) => execFileSync(program, args, { cwd: root, stdio: 'inherit', windowsHide: true })
 
 // Build the runtime from a positive list. Never point packager at a developer's checkout.
 function stage(dir) {
   const files = [
-    'package.json', 'LICENSE', 'native/index.cjs', 'native/keys.cjs','native/location.cjs', helper, vaultHelper, 'signaling/server.cjs',
+    'package.json', 'LICENSE', 'native/index.cjs', 'native/keys.cjs','native/location.cjs', helper, vaultHelper,updateHelper, 'signaling/server.cjs',
+    'src/maintenance.cjs','src/updates/installer.cjs','src/updates/catalog.cjs','src/updates/manager.cjs',
     'src/devices/crypto.cjs', 'src/devices/keyring.cjs', 'src/devices/store.cjs', 'src/devices/grant.cjs', 'src/devices/transport.cjs',
     'src/devices/presence.cjs', 'src/devices/handshake.cjs', 'src/devices/directory.cjs',
     'src/devices/policy.cjs', 'src/devices/runtime.cjs', 'signaling/presence.cjs',
-    'ui/devices.css', 'ui/device-view.js', 'ui/devices.js',
+    'ui/maintenance.css','ui/maintenance.js','ui/devices.css', 'ui/device-view.js', 'ui/devices.js',
     'src/transfer-checkpoints.cjs','src/transfer-tree.cjs','src/clipboard-consent.cjs','src/clipboard.cjs','ui/exchange-policy.js','ui/clipboard.js','src/main.cjs', 'src/identify.cjs', 'ui/identify.html', 'ui/identify.css', 'src/displays.cjs', 'src/folder.cjs', 'src/transfers.cjs', 'src/preload.cjs', 'src/stop.cjs',
     'ui/index.html', 'ui/components.js', 'ui/style.css', 'ui/tokens.css', 'ui/controls.css',
     'ui/connection.css', 'ui/remote.css', 'ui/dialogs.css', 'ui/files.css', 'ui/diagnostics.css', 'ui/mark.svg', 'ui/stop.html', 'ui/stop.css',
@@ -132,7 +134,7 @@ async function main() {
         require('node:assert/strict').deepEqual(JSON.parse(candidate),runtimeManifest)
       }else if (!candidate.equals(fs.readFileSync(join(root,file)))) throw new Error('Mismatched runtime file: ' + file)
     }
-    for(const binary of [helper,vaultHelper]){
+    for(const binary of [helper,vaultHelper,updateHelper]){
       if(!fs.statSync(join(runtime,binary)).isFile())throw Error('Missing helper '+binary)
     }
     await flipFuses(windows?join(folder,name+'.exe'):app,{
@@ -150,6 +152,7 @@ async function main() {
       const sign = target => run('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', target])
       sign(join(runtime, helper))
       sign(join(runtime, vaultHelper))
+      sign(join(runtime, updateHelper))
       run('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', '--timestamp=none', app])
       run('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', app])
     }

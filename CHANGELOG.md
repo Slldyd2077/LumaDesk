@@ -1,9 +1,19 @@
 # Release history · 更新记录
 
+## 0.7.1 · Local checks and reviewed updates · 本机检查与更新审查
+
+- Check the current copy, permissions and release channel from Settings. Review the source, file size, digest and signing limitations before deciding whether to update.
+- 在设置中核对当前应用副本、系统权限和发布通道。查看来源、文件大小、摘要与签名限制，再决定是否更新。
+- Require a local confirmation for each install or rollback. Wait for a clean exit, retain the previous program and check the version on the next launch.
+- 每次安装或回滚都需在本机明确确认。等待程序正常退出，保留旧版本，下次启动时核对实际版本。
+
 ## 0.7.0 · Office workspace · 远程办公
 
 - Choose clipboard directions independently. Copy once, or opt in to sharing new text and images on the active display.
 - 双方分别选择剪贴板方向。按需收发一次，也可明确选择同步当前屏幕上的新内容。
+
+- Select multiple files and folders, review name conflicts and restart interrupted transfers after validating the original device, file and destination. Each file has a separate disk receipt.
+- 多选文件和目录，逐项处理同名冲突。传输中断后，重新验证设备、源文件和目的目录，再从已校验的断点继续。各文件独立显示落盘回执。
 
 ## 0.6.0 · Interactive feedback · 操作反馈
 

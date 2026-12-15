@@ -85,7 +85,7 @@
 :is(#deviceHome.compact,#deviceSwitcher) .deviceDetail { font-size:var(--caption); }
 #addDialog:has(#deviceSwitcher:not([hidden])) { width:min(580px,calc(100% - 20px)); }
 #deviceSwitcher { padding-bottom:var(--s3); border-bottom:1px solid var(--line); }
-#deviceSwitcher h3,#preferences h3 { font-size:var(--body); margin-bottom:var(--s2); }
+#deviceSwitcher h3 { font-size:var(--body); margin-bottom:var(--s2); }
 #activeDevices { max-height:min(244px,36vh); overflow:auto; overscroll-behavior:contain; }
 #deviceSwitcher #activeDevices .deviceRow { grid-template-areas:"device status connect more"; grid-template-columns:minmax(0,1fr) 108px 92px 32px; padding:var(--s2); }
 #deviceSwitcher .deviceTime { display:none; }
@@ -108,9 +108,9 @@
 #pairPage .choices { grid-column:1/-1; flex:none; margin:0; border-top:1px solid var(--line); padding:var(--s3) var(--s5); }
 #pairCancel { margin-right:auto; }
 #pairMyName { margin-top:6px; }
-#pairPage label:has(input[type=checkbox]),#preferences label { padding-block:var(--s2); min-height:var(--hit); }
+#pairPage label:has(input[type=checkbox]),#generalSection label { padding-block:var(--s2); min-height:var(--hit); }
 #pairPage .accessChoice { margin-top:var(--s3); }
-#pairDirection,#globalFocus,#pairStorage p,#preferences label+p { padding-left:var(--s6); font-size:var(--caption); }
+#pairDirection,#globalFocus,#pairStorage p,#generalSection label+p { padding-left:var(--s6); font-size:var(--caption); }
 .trustWarning { border-left:2px solid var(--warning); color:var(--warning); padding:var(--s1) var(--s3); margin-block:var(--s3); }
 #pairPermissions fieldset { border-block:1px solid var(--line); padding-bottom:var(--s2); margin-bottom:var(--s2); }
 #pairPermissions legend { width:100%;display:flex; align-items:center; justify-content:space-between; }
@@ -144,8 +144,7 @@
 .ordering button { min-height:var(--hit-sm); font-size:var(--caption); }
 #deviceInfo .choices button { padding-inline:10px; min-width:0; }
 #deviceInfo #removeDevice { margin-right:auto; }
-#preferences h3 { margin-top:var(--s5); border-top:1px solid var(--line); padding-top:var(--s4); }
-#preferences label+p { margin-bottom:var(--s2); }
+#generalSection label+p { margin-bottom:var(--s2); }
 @media(max-width:850px) {
   #top #newDevice { padding-inline:var(--s2); }
   #top:has(#newDevice:not([hidden])) :is(#network,#lastDiagnostics) span { display:none; }

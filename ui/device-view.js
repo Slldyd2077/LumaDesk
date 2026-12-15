@@ -27,7 +27,7 @@ const DeviceView=(()=>{
     up:['Move up','上移'],down:['Move down','下移'],pause:['Pause access','暂停授权'],resume:['Resume access','恢复授权'],
     unpair:['Unpair','解除配对'],remove:['Remove','移除设备'],rePair:['Pair again','重新配对'],recheck:['Check again','重新检测'],
     checking:['Checking availability…','正在重新检测…'],network:['Network settings','网络设置'],agentDial:['Connect as agent','智能体连接'],
-    settings:['General settings','全局设置'],background:['Stay online when the window closes','关闭窗口后保持在线'],
+    settings:['Settings','设置'],background:['Stay online when the window closes','关闭窗口后保持在线'],
     backgroundTip:['Keep a visible tray or menu bar icon. Choose Quit to stop. Closing a session still disconnects.','保留可见的托盘或菜单栏图标。选择退出即可离线。关闭会话窗口仍会断开。'],
     login:['Open LumaDesk when I sign in','登录系统后启动 LumaDesk'],
     loginTip:['Starts the app after system sign-in. It cannot sign in or unlock your computer.','仅在登录系统后启动应用，不能登录或解锁电脑。'],

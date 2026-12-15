@@ -83,7 +83,7 @@ const preferences = {
   sandbox: true, contextIsolation: true, nodeIntegration: false,
   webSecurity: true, backgroundThrottling: false, devTools: !app.isPackaged
 }
-let win, localServer, active, keyboard, pending, offeredDisplays, devices, tray
+let win, localServer, active, keyboard, pending, offeredDisplays, devices, tray, serviceDesk
 let liveViewer=false, ownerPanel=false, leaving=false, background=false, language='en', scene='home'
 let generation = 0, viewing = false, agentFocus = false, reservation
 const displays = {
@@ -416,6 +416,10 @@ function boot() {
   Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null)
   const wc = win.webContents
   setupDevices(wc)
+  serviceDesk=require('./maintenance.cjs').maintenance({electron:require('electron'),win,trust,rehearsal,
+    lang:()=>language,recording:capturePermission,accessibility:canControl,lan:privateAddress,displays:readDisplays,
+    atRest:()=>!leaving && !active && !viewing && !localServer && !offeredDisplays && !devices.pair &&
+      !devices.confirming && devices.idle() && scene==='home' && localRoots.size===0})
   protectCapture()
   wc.setWindowOpenHandler(() => ({ action: 'deny' }))
   wc.on('will-navigate', event => event.preventDefault())
@@ -490,7 +494,7 @@ function boot() {
         return true
       }
       case 'restart': {
-        if (!mac || rehearsal || active || viewing || localServer || !app.isPackaged) return false
+        if (!mac || rehearsal || active || viewing || localServer || serviceDesk?.busy || !app.isPackaged) return false
         app.relaunch({ args:[] })
         app.quit()
         return true
@@ -647,6 +651,7 @@ function boot() {
       win.hide()
       return
     }
+    serviceDesk?.stop()
     void checkpoints.close()
     devices.close()
     stop(false)
@@ -689,9 +694,9 @@ function setupDevices(wc){
   devices=new DesktopDevices({
     safeStorage,profile:app.getPath('userData'),version:app.getVersion(),locked,permitted:allowed,
     network:()=>({address:rehearsal?'127.0.0.1':privateAddress(),online:rehearsal||net.isOnline()}),
-    busy:()=>!!(active||viewing||ownerPanel||localServer||offeredDisplays||!['home','ended','error'].includes(scene)),
+    busy:()=>!!(serviceDesk?.busy||active||viewing||ownerPanel||localServer||offeredDisplays||!['home','ended','error'].includes(scene)),
     sharing:()=>!!active,remoteActive:()=>liveViewer,
-    canDial:()=>!active && !localServer && ['home','viewing','ended','error'].includes(scene),
+    canDial:()=>!serviceDesk?.busy && !active && !localServer && ['home','viewing','ended','error'].includes(scene),
     control:canControl,inventory:readDisplays,identify:snapshot=>identify({snapshot}),
     connectedDisplays:screens=>{
       const keys=inventory(displays).map(s=>descriptor(s).key)

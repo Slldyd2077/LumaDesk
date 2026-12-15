@@ -46,7 +46,19 @@ test('the package includes every local style module and UI resource; tokens rema
     assert.doesNotMatch(css,/transition\s*:\s*all\b|backdrop-filter\s*:|filter\s*:\s*blur/)
     if(name!=='tokens.css')assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i,name)
   }
-  assert.equal(read('ui/style.css').split('\n').filter(line=>line.startsWith('@import')).length,8)
+  const styles=require('node:fs').readdirSync(path.join(top,'ui')).filter(name=>
+    name.endsWith('.css')&&!['style.css','stop.css','identify.css'].includes(name))
+  const imported=[...read('ui/style.css').matchAll(/@import url\("([a-z-]+\.css)"\);/g)].map(m=>m[1])
+  assert.equal(imported[0],'tokens.css')
+  assert.deepEqual(imported.sort(),styles.sort(),'Missing, duplicate or unknown style module')
+  const visit=folder=>{
+    for(const file of require('node:fs').readdirSync(path.join(top,folder),{withFileTypes:true})){
+      const name=folder+'/'+file.name
+      if(file.isDirectory())visit(name)
+      else if(name.endsWith('.cjs'))assert.ok(pack.includes("'"+name+"'"),'Unpackaged runtime: '+name)
+    }
+  }
+  visit('src')
   assert.ok(!pack.includes('review/devices'))
 })
 
