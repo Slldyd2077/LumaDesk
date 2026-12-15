@@ -10,15 +10,18 @@
 - Check the exact target, fresh frames and each file receipt through a versioned agent interface. F6 stops tool input. Observation and human takeover remain visible in the toolbar.
 - 智能体可用版本化接口核对输入目标、最新画面和每项文件回执。按 F6 停止工具输入，工具栏显示仅观察和本机接管状态。
 
-## 0.7.1 · Long transfers and reviewed updates · 长时间传输与更新审查
+- Local review can check a release, its digest and signing status. Installation and rollback require separate owner confirmation and verified recovery records.
+- 支持在本机核对发布来源、摘要和签名状态。安装与回滚分别要求机主确认并验证恢复记录。
 
-- Keep the connection active while the approved file stream is reading or writing new bytes. Paused or stalled jobs cannot keep a session alive. The four-hour limit, emergency stop and permission checks stay in effect.
-- 获准的文件流实际读写新字节时，连接保持活跃。暂停、卡住或空队列都不会延长会话。保留四小时上限、急停和权限检查。
+## 0.7.1 · Long transfers and local pause · 长时间传输与本机暂停
 
-- Check the current copy, permissions and release channel from Settings. Review the source, file size, digest and signing limitations before deciding whether to update.
-- 在设置中核对当前应用副本、系统权限和发布通道。查看来源、文件大小、摘要与签名限制，再决定是否更新。
-- Require a local confirmation for each install or rollback. Wait for a clean exit, retain the previous program and check the version on the next launch.
-- 每次安装或回滚都需在本机明确确认。等待程序正常退出，保留旧版本，下次启动时核对实际版本。
+- Keep the viewer paused after F6, including when a legacy agent requests another display or refocuses a parked session.
+- 按 F6 暂停后，旧版智能体切屏或再次请求聚焦后台设备都不能恢复输入。
+
+- Actual reads and writes in an approved file stream now refresh the host’s inactivity timer. A paused job, a stalled request, folder browsing and heartbeats leave it unchanged. Four hours remains the maximum session length.
+- 在授权目录内实际读写新的文件块时，会刷新被控端的空闲计时。暂停、卡住、浏览目录或发送心跳都不会延长会话。单次会话上限仍为四小时。
+- Preview publishing now requires separate Windows x64 and Apple silicon receipts for full-length transfers, matching hashes and idle expiry after cancellation.
+- 发布预览版前，分别检查 Windows x64 和 Apple 芯片 Mac 上的真实时长传输、文件摘要和取消后的空闲断开记录。
 
 ## 0.7.0 · Office workspace · 远程办公
 

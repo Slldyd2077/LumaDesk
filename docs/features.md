@@ -1,4 +1,4 @@
-# 0.7.1 capabilities and limits
+# 0.8.0 capabilities and limits
 
 [简体中文](features.zh-CN.md) · [Update and retest](retest.md) · [Field observations](field-note.md)
 

@@ -11,6 +11,7 @@ const run=promisify(execFile)
 const {validVersion,verify}=require('./catalog.cjs')
 const {binary}=require('../../native/location.cjs')
 const {handoff}=require('./handoff.cjs')
+const {journal}=require('./journal.cjs')
 const mac=process.platform==='darwin'
 const folder=id=>'.lumadesk-update-'+id
 const flag=(ok,code='changed')=>{if(!ok)throw Error(code)}
@@ -58,7 +59,9 @@ async function fingerprint(root,signal){
         flag(info.isFile())
         data=['file',info.size,await sha(file)]
       }
-      digest.update(JSON.stringify([key,...data])+'\n')
+      // Match native Windows ordinal traversal and UTF-8 records. File
+      // names cannot contain NUL, so sizes and paths are unambiguous.
+      digest.update([data[0],key,...data.slice(1)].join('\0')+'\0')
     }
   }
   await scan(root)
@@ -142,21 +145,23 @@ function installer({app,enabled,confirm,changed,idle,foreground,reveal}){
   const installed=!!(enabled && app.isPackaged && platform!=='unsupported' &&
     !relative(expected,process.execPath) && !relative(app.getPath('exe'),expected))
   const home=app.getPath('userData')
-  const journal=join(home,'last-update.json')
   const backup=dir=>join(dir,mac?'Previous.app':'Previous')
   const directory=id=>{flag(idValid(id));return join(parent,folder(id))}
   const targetOK=async()=>installed && await plain(parent) && await plain(target) && await regular(expected)
-  const previous=async()=>{
-    if(!installed||!await regular(journal).catch(()=>false))return null
-    const note=JSON.parse(await fs.readFile(journal,'utf8'))
+  const log=journal(home,async(note,running)=>{
     const dir=directory(note.id)
     flag(await plain(dir))
     const result=join(dir,'outcome')
     const last=await regular(result).catch(()=>false)?(await fs.readFile(result,'utf8')).trim():''
-    const info=outcome(note,version,last)
-    if(info?.canRestore)info.canRestore=await plain(backup(dir)).catch(()=>false)
+    const info=outcome(note,running,last)
+    if(info?.canRestore){
+      info.canRestore=await plain(backup(dir)).catch(()=>false) && await targetOK() &&
+        await fingerprint(backup(dir))===note.priorHash
+      if(!info.canRestore)info.outcome='unconfirmed'
+    }
     return info
-  }
+  })
+  const previous=async()=>installed?log.current(version):null
   let live
   async function prepare(asset){
     flag(await targetOK(),'unsupported')
@@ -218,15 +223,13 @@ function installer({app,enabled,confirm,changed,idle,foreground,reveal}){
     signal.throwIfAborted()
     return async()=>{
       flag(idle() && foreground(),'activity')
-      const child=spawn(name,[request.op,id,version,next,proof,String(process.pid)],{
+      const args=[request.op,id,version,next,proof,String(process.pid)]
+      if(!mac)args.push(back?request.previous.priorHash:note.priorHash)
+      const child=spawn(name,args,{
         cwd:dir,detached:true,stdio:['pipe','pipe','ignore'],windowsHide:true})
       await handoff(child,async()=>{
         flag(idle() && foreground(),'activity')
-        if(note){
-          const temporary=journal+'.'+randomUUID()
-          await fs.writeFile(temporary,JSON.stringify(note),{flag:'wx',mode:0o600})
-          await fs.rename(temporary,journal)
-        }
+        if(note)await log.stage(note)
         signal.throwIfAborted()
         flag(idle() && foreground(),'activity')
       })

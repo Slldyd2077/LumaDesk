@@ -53,6 +53,7 @@ function maintenance({electron,win,trust,rehearsal,atRest,lang,accessibility,rec
     reveal:file=>{if(!rehearsal && idle())shell.showItemInFolder(file)},
     changed:state=>{if(!win.isDestroyed())win.webContents.send('update-state',state)}})
   const updates=updater(io)
+  if(io.installed)void updates.status()
   let probing=false
   async function permissions(probe){
     if(!idle()||updates.busy||probing)throw Error('busy')

@@ -6,36 +6,7 @@ using System.Security.Principal;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-internal static class InstallTransaction {
-    internal static bool Plain(string path) {
-        return Directory.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
-    }
-
-    // Move, never erase, either version. The previous directory contains
-    // all of its original application files, including the uninstaller.
-    internal static bool Switch(string target, string alternate, string held, Func<bool> install, Func<bool> verify) {
-        if (!Plain(target) || Directory.Exists(held) || File.Exists(held)) throw new IOException();
-        bool rollback = install == null;
-        if (rollback && !Plain(alternate)) throw new IOException();
-        Directory.Move(target,held);
-        bool ok = false;
-        try {
-            if (rollback) Directory.Move(alternate,target);
-            else if (!install()) return false;
-            ok = Plain(target) && verify();
-            return ok;
-        } finally {
-            if (!ok) {
-                if (Directory.Exists(target)) {
-                    if (!Plain(target)) throw new IOException();
-                    string failed = rollback ? alternate : Path.Combine(Path.GetDirectoryName(held),"Unconfirmed");
-                    Directory.Move(target,failed);
-                }
-                Directory.Move(held,target);
-            }
-        }
-    }
-}
+using System.Runtime.InteropServices;
 
 internal static class ReleaseHandoff {
     static void Require(bool condition) {
@@ -69,60 +40,105 @@ internal static class ReleaseHandoff {
             Require(actual==expected);
         }
     }
+    static void Record(string work,string name,string value) {
+        string file=Path.Combine(work,name);
+        string tmp=Path.Combine(work,Guid.NewGuid().ToString("N"));
+        File.WriteAllText(tmp,value);
+        if(File.Exists(file))File.Replace(tmp,file,null);
+        else File.Move(tmp,file);
+    }
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    static extern int MessageBox(IntPtr parent,string text,string caption,uint flags);
+    // Manual recovery can run even when the GUI itself cannot launch. No
+    // argument supplied by the user is interpreted as a destination path.
+    static int Recovery(string programs,string target) {
+        string work=Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd('\\');
+        Require(InstallTransaction.Plain(programs)&&InstallTransaction.Plain(work));
+        Require(Exact(Path.GetDirectoryName(work),programs) &&
+                Regex.IsMatch(Path.GetFileName(work),@"\A\.lumadesk-update-[a-f0-9]{32}\z"));
+        string record=Path.Combine(work,"recovery");
+        Require((File.GetAttributes(record)&FileAttributes.ReparsePoint)==0 && new FileInfo(record).Length<256);
+        string[] lines=File.ReadAllLines(record);
+        Require(lines.Length==3 && Regex.IsMatch(lines[0],@"\A(Previous|Current-[0-9a-f]{32})\z") &&
+            Regex.IsMatch(lines[1],@"\A[0-9a-f]{64}\z") && Regex.IsMatch(lines[2],@"\A\d{1,5}\.\d{1,5}\.\d{1,5}\z"));
+        string status=Path.Combine(work,"outcome");
+        Require((File.GetAttributes(status)&FileAttributes.ReparsePoint)==0 && new FileInfo(status).Length<64);
+        string result=File.ReadAllText(status);
+        Require(result=="pending" || result=="interrupted");
+        string source=Path.Combine(work,lines[0]);
+        Require(VersionAt(source,lines[2])&&InstallTransaction.Fingerprint(source)==lines[1]&&!OtherRunning(target));
+        bool zh=System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
+        string question=zh?"\u66f4\u65b0\u4e2d\u65ad\uff0c\u786e\u8ba4\u6062\u590d\u672c\u673a\u7a0b\u5e8f\uff1f":
+            "Update interrupted. Restore the previous local application?";
+        if(MessageBox(IntPtr.Zero,question+"\nLumaDesk "+lines[2]+"\n"+target+"\nSHA-256 "+lines[1],
+            "LumaDesk",0x134)!=6)return 2; // Warning, Yes/No, default No.
+        Require(!OtherRunning(target));
+        InstallTransaction.Recover(target,source,lines[1],work);
+        Require(VersionAt(target,lines[2]) && InstallTransaction.Fingerprint(target)==lines[1]);
+        Record(work,"outcome","recovered");
+        return 0;
+    }
     static int Main(string[] args) {
+        string pendingWork=null;
         try {
-            Require(args.Length==6 && (args[0]=="install" || args[0]=="rollback"));
-            Require(Regex.IsMatch(args[1],@"\A[0-9a-f]{32}\z") && Regex.IsMatch(args[4],@"\A[0-9a-f]{64}\z"));
-            for(int i=2;i<=3;i++) Require(Regex.IsMatch(args[i],@"\A\d{1,5}\.\d{1,5}\.\d{1,5}\z"));
             Require(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator));
-            bool forward=args[0]=="install";
-            Require((new Version(args[3]).CompareTo(new Version(args[2]))>0)==forward && args[2]!=args[3]);
             string programs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs");
             string target=Path.Combine(programs,"LumaDesk");
+            if(args.Length==1 && args[0]=="--recover")return Recovery(programs,target);
+            Require(args.Length==7 && (args[0]=="install" || args[0]=="rollback"));
+            Require(Regex.IsMatch(args[1],@"\A[0-9a-f]{32}\z") && Regex.IsMatch(args[4],@"\A[0-9a-f]{64}\z") &&
+                Regex.IsMatch(args[6],@"\A[0-9a-f]{64}\z"));
+            for(int i=2;i<=3;i++) Require(Regex.IsMatch(args[i],@"\A\d{1,5}\.\d{1,5}\.\d{1,5}\z"));
+            bool forward=args[0]=="install";
+            Require((new Version(args[3]).CompareTo(new Version(args[2]))>0)==forward && args[2]!=args[3]);
             string work=Path.Combine(programs,".lumadesk-update-"+args[1]);
             string previous=Path.Combine(work,"Previous");
-            string result=Path.Combine(work,"outcome");
             string setup=Path.Combine(work,"LumaDesk-Setup-x64.exe");
             Require(InstallTransaction.Plain(programs) && InstallTransaction.Plain(work));
             Require(Exact(AppDomain.CurrentDomain.BaseDirectory,work) && VersionAt(target,args[2]));
-            if(!forward) Require(VersionAt(previous,args[3]));
-            if(forward) Require((File.GetAttributes(setup) & FileAttributes.ReparsePoint)==0);
+            if(!forward)Require(args[4]==args[6] && VersionAt(previous,args[3]) &&
+                InstallTransaction.Fingerprint(previous)==args[6]);
+            if(forward)Require((File.GetAttributes(setup)&FileAttributes.ReparsePoint)==0);
             using(FileStream stream=forward?File.Open(setup,FileMode.Open,FileAccess.Read,FileShare.Read):null)
             using(Process parent=Process.GetProcessById(Int32.Parse(args[5]))) {
                 Require(Exact(parent.MainModule.FileName,Path.Combine(target,"LumaDesk.exe")));
-                if(forward) CheckDigest(stream,args[4]);
-                Console.WriteLine("ready");
-                Console.Out.Flush();
+                if(forward)CheckDigest(stream,args[4]);
+                Console.WriteLine("ready");Console.Out.Flush();
                 Require(Console.ReadLine()=="apply");
-                Console.WriteLine("accepted");
-                Console.Out.Flush();
+                Console.WriteLine("accepted");Console.Out.Flush();
                 Require(parent.WaitForExit(60000));
-                for (int n=0;n<50 && OtherRunning(target);n++) Thread.Sleep(120);
+                for(int n=0;n<50 && OtherRunning(target);n++)Thread.Sleep(120);
                 Require(!OtherRunning(target) && VersionAt(target,args[2]) && InstallTransaction.Plain(work));
-                Func<bool> launch = null;
+                Func<bool> launch=null;
                 if(forward) {
-                    CheckDigest(stream,args[4]);
-                    launch = delegate {
-                        // Use the user's normal shell and the full Inno wizard.
-                        // Do not disable attachment checks or request elevation.
-                        ProcessStartInfo options=new ProcessStartInfo(setup);
+                    launch=delegate {
+                        CheckDigest(stream,args[4]);
+                        Require(!OtherRunning(target));
+                        // Keep the standard wizard and Windows attachment checks.
+                        var options=new ProcessStartInfo(setup);
                         options.UseShellExecute=true;
                         options.WorkingDirectory=work;
                         options.Arguments="/NORESTART /NOCLOSEAPPLICATIONS /NORESTARTAPPLICATIONS /DIR=\""+target+"\"";
                         using(Process child=Process.Start(options)) {
-                            if(child==null) return false;
+                            if(child==null)return false;
                             child.WaitForExit();
                             return child.ExitCode==0;
                         }
                     };
                 }
-                bool ok=InstallTransaction.Switch(target,previous,forward?previous:Path.Combine(work,"Replaced"),launch,
-                    delegate {return VersionAt(target,args[3]);});
-                string tmp=Path.Combine(work,Guid.NewGuid().ToString("N"));
-                File.WriteAllText(tmp,ok?(forward?"installed":"restored"):"recovered");
-                if(File.Exists(result))File.Replace(tmp,result,null);else File.Move(tmp,result);
-                return ok ? 0 : 2;
+                bool ok=InstallTransaction.Switch(target,previous,work,args[6],launch,
+                    delegate {return VersionAt(target,args[3]);},
+                    delegate(string saved,string hash) {
+                        Record(work,"recovery",saved+"\n"+hash+"\n"+args[2]);
+                        Record(work,"outcome","pending");
+                        pendingWork=work;
+                    });
+                Record(work,"outcome",ok?(forward?"installed":"restored"):"recovered");
+                return ok?0:2;
             }
-        } catch { return 1; }
+        }catch{
+            if(pendingWork!=null)try{Record(pendingWork,"outcome","interrupted");}catch{}
+            return 1;
+        }
     }
 }

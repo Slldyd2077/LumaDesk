@@ -422,6 +422,7 @@ jobs:
       - run: npm ci
       - run: npm run build:native
       - run: npm test
+      - run: node test/update-native.cjs
       - name: Verify native case, spaces and Unicode in a dedicated field
         run: ./scripts/windows-text.ps1
       - name: Check literal text and shortcuts in an isolated Chromium search field
@@ -476,6 +477,7 @@ jobs:
           npm ci
           npm run build:native
           npm test
+          node test/update-native.cjs
           npm run package
           node test/package-health.cjs
           version=$(node -p 'require("./package.json").version')

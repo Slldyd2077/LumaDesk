@@ -172,3 +172,36 @@ test('the parent stays open until the helper reads the exact line and returns it
   await assert.rejects(()=>handoff(boot('accepted'),async()=>{throw Error('activity')},3500),/activity/)
   assert.equal(count,2)
 })
+
+test('a failed follow-up update preserves the previous verified rollback record',async t=>{
+  const home=await mkdtemp(join(await realpath(tmpdir()),'luma-update-log-'))
+  t.after(()=>rm(home,{recursive:true,force:true}))
+  const actual=new Map()
+  const journal=require('../src/updates/journal.cjs').journal(home,async(note,version)=>{
+    if(!actual.has(note.id))throw Error('No staging directory')
+    return outcome(note,version,actual.get(note.id))
+  })
+  const a={schema:3,id:'1'.repeat(32),priorHash:'a'.repeat(64),before:'0.8.0',after:'0.8.1'}
+  const b={...a,id:'2'.repeat(32),before:'0.8.1',after:'0.8.2'}
+  const old=async()=>JSON.parse(await readFile(join(home,'last-update.json'),'utf8'))
+  await journal.stage(a)
+  assert.equal((await journal.current(a.before)).canRestore,false)
+  actual.set(a.id,'installed')
+  assert.equal((await journal.current(a.after)).previous,a.before)
+  assert.deepEqual(await old(),a)
+  await journal.stage(b)
+  for(const value of [undefined,'pending','interrupted','recovered']){
+    if(value)actual.set(b.id,value)
+    const current=await journal.current(a.after)
+    assert.ok(current.canRestore)
+    assert.equal(current.previous,a.before)
+    assert.deepEqual(await old(),a)
+  }
+  actual.set(b.id,'installed')
+  await journal.current(a.after)
+  assert.deepEqual(await old(),a)
+  assert.equal((await journal.current(b.after)).previous,b.before)
+  assert.deepEqual(await old(),b)
+  await assert.rejects(journal.stage({...b,id:'../bad'}))
+  assert.deepEqual(await old(),b)
+})
