@@ -248,7 +248,10 @@ func run() throws {
         try autoreleasepool {
             guard line.utf8.count <= 32768 else { throw InputFailure.invalidPacket }
             let packet = try decoder.decode(Packet.self, from: Data(line.utf8))
-            do { try input.accept(packet) }
+            do {
+                try input.accept(packet)
+                if packet.type != "text", let id = packet.receipt { report("posted", id) }
+            }
             catch InputFailure.focus {
                 input.anchor = nil
                 input.lastClick = nil

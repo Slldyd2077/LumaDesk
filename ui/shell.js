@@ -4,6 +4,29 @@
   const publicServer = 'wss://0.peerjs.com'
   const copy = {
     language: ['中文', 'English'],
+    recording: ['Screen recording on this Mac', '这台 Mac 的屏幕录制权限'],
+    stepSettings: ['In System Settings → Privacy & Security → Screen & System Audio Recording, enable LumaDesk.', '在「系统设置 → 隐私与安全性 → 屏幕与系统录音」中允许 LumaDesk。'],
+    stepRestart: ['If macOS asks you to quit and reopen, do so. You can also restart LumaDesk here.', '若系统提示退出并重新打开，请按提示操作。也可以在这里重启 LumaDesk。'],
+    stepInvite: ['Create a new invitation. The previous session will not restart.', '重新创建邀请。旧会话不会自动恢复。'],
+    noAudio: ['Only the picture is requested. No camera, microphone or system audio is shared.', '应用只请求画面，不共享摄像头、麦克风或系统音频。'],
+    denied: ['Screen recording is off. You can still view another computer.', '还没有屏幕录制权限。你仍可以查看另一台电脑。'],
+    restricted: ['Device policy restricts screen recording. Contact the device owner.', '设备策略限制屏幕录制，请联系设备管理者。'],
+    granted: ['Recording is allowed. Go back and create a new invitation.', '已取得录屏权限。请返回后重新创建邀请。'],
+    unknown: ['The capture request failed. Check permission for this copy of LumaDesk.', '屏幕采集请求未成功。请核对当前安装的 LumaDesk 是否有权限。'],
+    systemSettings: ['Open System Settings', '打开系统设置'],
+    recheck: ['Check again', '重新检测'],
+    restart: ['Restart LumaDesk', '重启应用'],
+    performance: ['Connection diagnostics', '连接诊断'],
+    lastDiagnostics: ['Last session', '上次诊断'],
+    timingHelp: ['Recent intervals. A dash means unavailable. RTT measures the network. The next frame may not yet show the result. Times overlap.','按最近的采样区间计算，破折号表示没有数据。RTT 只反映网络。下一帧未必包含操作结果，各项时间有重叠。'],
+    sizeChanges: ['Recent resolution changes', '最近的分辨率变化'],
+    customLimits: ['Video limits for this display', '当前屏幕的画面上限'],
+    limitHelp: ['Leave blank for adaptive defaults. The encoder may deliver less.','留空恢复自适应默认值，实际表现还取决于编码器和网络。'],
+    bitrate: ['Bitrate (Mbps)', '码率（Mbps）'],
+    fpsCap: ['Frame rate (fps)', '帧率（fps）'],
+    saveHelp: ['Save up to 120 samples. The report excludes images, text, file names, invitations and network addresses.', '最多保存 120 条样本。不包含画面、输入文字、文件名、邀请或网络地址。'],
+    saveStats: ['Save report', '保存报告'],
+    closePanel: ['Close', '关闭'],
     network: ['Network', '网络设置'],
     pairing: ['Pairing for new invitations', '新邀请的配对方式'],
     lan: ['LAN', '局域网'],
@@ -116,6 +139,9 @@
     motion: ['Motion', '流畅'],
     map: ['Shortcut mapping', '快捷键映射'],
     literal: ['Original keys', '原键'],
+    literalText: ['Type literal characters', '按本机字符输入'],
+    literalOn: ['Literal typing on. Use Send text for IME input.', '按本机字符输入已开启。输入法组词请用「发送文字」。'],
+    literalOff: ['Physical keyboard mapping restored.', '已恢复物理键盘映射。'],
     explorer: ['Open File Explorer', '打开资源管理器'],
     address: ['Focus address bar', '定位地址栏'],
     find: ['Search this folder', '搜索此文件夹'],
@@ -266,6 +292,7 @@
     const live = status === 'live'
     $('accessText').textContent = t(live ? info.control ? 'control' : 'readOnly' :
       status === 'local' ? 'localFocus' : status === 'waiting' ? 'pictureWaiting' : 'picturePaused')
+    $('access').setAttribute('aria-label',$('accessText').textContent + ' · ' + t('performance'))
     $('resume').hidden = status !== 'local' && !canPlay
     $('resumeText').hidden = $('resume').hidden
     for (const id of ['map', 'shortcuts', 'type', 'remoteEsc']) $(id).disabled = !live
@@ -307,9 +334,20 @@
     validateSelection()
   }
   $('shareName').oninput = validateSelection
+  function permission(status) {
+    $('permissionState').textContent = t(['denied','restricted','granted'].includes(status) ? status : 'unknown')
+    $('openRecording').disabled = status === 'restricted'
+    $('restartApp').disabled = status === 'restricted'
+    if (!$('screenPermission').open) $('screenPermission').showModal()
+  }
+  $('openRecording').onclick = () => actions.settings()
+  $('restartApp').onclick = () => actions.restart()
+  $('checkRecording').onclick = () => actions.recheck()
   function translate() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
     document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t) })
+    label('access',t('performance'))
+    label('stats',t('performance'))
     $('language').lang = lang === 'zh' ? 'en' : 'zh-CN'
     $('invite').placeholder = $('extraInvite').placeholder = t('placeholder')
     $('screens').setAttribute('aria-label', t('screenList'))
@@ -322,7 +360,7 @@
     for (const id of ['network', 'addDevice', 'editTask', 'endAll', 'focusAgent', 'remoteEsc', 'map', 'shortcuts', 'type', 'fullscreen', 'stop']) label(id, t(id))
     // Avoid a native tooltip covering remote pixels when a pointer rests on the video.
     video.setAttribute('aria-label', t('viewing'))
-    const hint = t('toolbar') + 'F6' + (navigator.platform.startsWith('Mac') ? t('macKeys') : '')
+    const hint = t('performance') + ' · ' + t('toolbar') + 'F6' + (navigator.platform.startsWith('Mac') ? t('macKeys') : '')
     $('escapeHint').textContent = $('access').title = hint
     $('viewer').querySelector('.bar').setAttribute('aria-label', hint)
     updateScope()
@@ -419,6 +457,7 @@
       $('windowsKeys').hidden = data.platform !== 'win32'
       if (data.platform && data.platform === data.local) $('map').hidden = true
       displayMapping(!!data.cross)
+      $('literal').setAttribute('aria-pressed',String(!!data.literal))
       if (data.agent) focusAgent(true)
       feed(data.pending ? 'waiting' : 'live')
       if (!data.pending) video.focus()
@@ -542,6 +581,14 @@
     $('map').textContent = value
     label('map',t('map')+' · '+value)
   }
+  $('literal').onclick = () => {
+    const enabled = $('literal').getAttribute('aria-pressed') !== 'true'
+    $('literal').setAttribute('aria-pressed',String(enabled))
+    actions.literal(enabled)
+    $('keys').hidePopover()
+    video.focus()
+    notice(t(enabled ? 'literalOn' : 'literalOff'))
+  }
   $('map').onclick = () => {
     const enabled = $('map').getAttribute('aria-pressed') !== 'true'
     displayMapping(enabled)
@@ -634,7 +681,7 @@
   window.shell = {
     video, stage: $('stage'), get lang() { return lang },
     bind(handlers) { actions = handlers },
-    set, notice, prefill, releaseFocus, feed, pendingLink, target,
+    set, notice, prefill, releaseFocus, feed, pendingLink, target, permission,
     stats(text) { $('stats').textContent = $('stats').title = text }
   }
 })()

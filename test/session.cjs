@@ -146,6 +146,7 @@ async function pair(host, guest, button, interrupted = false) {
     console.log('Video, drag, click, wheel, text, key and blur passed', await v.textContent('#stats'))
     await v.click('#resume')
     await interaction.verify(host, guest)
+    await require('./field-flow.cjs').fieldFlow(host,guest)
   }
   if (button === '#approve') {
     await v.click('#focusAgent')

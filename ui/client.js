@@ -6,6 +6,7 @@
   const translate = (en, zh) => ui.lang === 'zh' ? zh : en
   let session, switchId = 0, switching = false
   const calls = new Set()
+  const diagnostics = createDiagnostics(ui, api, {local})
   const deck = createDeck(ui, {
     select: item => select(item), add: (invite, task) => add(invite, task),
     resume: () => { if (session?.localOnly) local(false) },
@@ -23,7 +24,8 @@
     timeout: ['Connection timed out. On restricted networks, configure a TURN relay.', '连接超时。受限网络请配置 TURN 中继。'],
     verify: ['Verification failed. Create a new invitation.', '验证失败，请重新创建邀请。'],
     expired: ['This invitation has expired. Create a new one.', '邀请已过期，请重新创建。'],
-    capture: ['Check screen recording permission and the emergency shortcut, then restart LumaDesk.', '请检查录屏权限及紧急断开快捷键冲突，然后重新启动 LumaDesk。'],
+    capture: ['Could not capture the selected display. Check screen recording permission and display availability.', '无法采集所选屏幕，请检查屏幕录制权限和显示器连接。'],
+    activation: ['The host could not start sharing. Check the selected displays, Accessibility and the emergency shortcut.', '被控端无法开始共享。请检查屏幕选择、辅助功能权限和紧急断开快捷键。'],
     congested: ['Input could not be delivered safely. The connection was stopped.', '键鼠事件积压，已停止连接。']
   }
   function render() {
@@ -33,6 +35,9 @@
   function detach(s) {
     if (!s || s.host) return
     s.pendingText?.finish('unconfirmed')
+    s.stopWatching?.()
+    s.stopWatching = null
+    diagnostics.end(s)
     s.controls?.dispose()
     s.controls = null
     clearTimeout(s.pictureTimer)
@@ -42,6 +47,7 @@
       s.selected.mode = s.mode
       s.selected.agent = s.agent
       s.selected.map = s.map
+      s.selected.literal = s.literal
     }
     video.srcObject = null
   }
@@ -144,9 +150,13 @@
       s.mode = item.mode || 'detail'
       s.agent = item.agent || false
       s.map = item.map ?? s.cross
+      s.literal = !!item.literal
       s.selectedAt = performance.now()
+      s.metrics = { samples:new Map(), readyAt:s.selectedAt }
+      s.hostStats = null
+      diagnostics.start(s)
       ui.set('viewing', { control:s.control, cross:s.map, platform:s.remote, local:api.platform, target:s.label,
-        pending:true, mode:s.mode, agent:s.agent })
+        pending:true, mode:s.mode, agent:s.agent, literal:s.literal })
       render()
       await Surfaces.request(s, item)
       if (turn !== switchId || s.closed) return
@@ -157,6 +167,7 @@
         onFrame: () => {
           clearTimeout(s.pictureTimer)
           if (!active()) return
+          if (!s.stopWatching) s.stopWatching = VideoStats.watch(video,s.metrics,active)
           switching = false
           render()
           if (notice) ui.notice(notice)
@@ -196,6 +207,8 @@
     ui.set(host ? 'preparing' : 'connecting')
     deadline(s, 12000, 'network')
     try {
+      s.version = VideoStats.version(await api.request('version').catch(() => null))
+      if (session !== s) return
       const parsed = host ? { secret: Luma.random(32), expiresAt: Date.now() + 300000 } : Luma.parse(data)
       const { secret, expiresAt } = parsed
       s.secret = secret
@@ -224,7 +237,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus: true, multi:1 })
+            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, multi:1, diagnostics:1 })
           }
           const msg = await s.cipher.unpack(event.data)
           if (s === session && !s.online) await signal(s, msg)
@@ -238,6 +251,7 @@
       s.sourceStatus = msg.sourceStatus === true
       const code = await Luma.verifyCode(s.secret, s.nonce)
       s.multi = msg.multi === 1
+      s.diagnostics = s.multi && msg.diagnostics === 1
       const options = await api.request('displays')
       s.requestId = options.id
       s.available = options.screens.filter(screen => s.multi || screen.primary)
@@ -252,6 +266,8 @@
       s.remote = msg.platform
       s.cross = s.remote !== api.platform
       s.multi = msg.multi === 1
+      s.hostVersion = VideoStats.version(msg.build)
+      s.diagnostics = s.multi && msg.diagnostics === 1
       if (!s.multi && calls.size > 1) return end(s, 'version')
       const platform = s.remote === 'darwin' ? 'Mac' : s.remote === 'win32' ? 'Windows' : 'Desktop'
       const fallback = platform + ' · ' + s.nonce.slice(0,4).toUpperCase()
@@ -276,7 +292,7 @@
     s.offered = true
     sendSignal(s, { kind, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
       platform: api.platform, control: s.control, sourceStatus: s.sourceStatus,
-      multi:s.multi ? 1 : 0, name:s.host ? s.label : undefined,
+      multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, name:s.host ? s.label : undefined,
       screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver}) =>
         ({ slot,primary,width,height,mid:transceiver.mid })) : undefined,
       turn: s.host ? s.turn : undefined })
@@ -289,12 +305,13 @@
     s.approved = true
     s.control = control
     if (s.turn && !Luma.validTurn(s.turn)) return end(s, 'relay')
-    let stage = 'capture'
+    let stage = 'activation'
     ui.set('connecting')
     try {
       s.label = Surfaces.label(name)
       const approval = await api.request('approve', { control, lang:ui.lang, selection, requestId:s.requestId })
       if (s !== session) return
+      stage = 'capture'
       s.grant = approval.id
       s.privateIP = approval.address
       for (const screen of approval.screens) {
@@ -322,7 +339,16 @@
       if (s !== session) return
       await s.pc.setLocalDescription(await s.pc.createOffer())
       publish(s, 'offer')
-    } catch { end(s, stage) }
+    } catch {
+      if (s !== session || s.closed) return
+      const state = await recordingStatus()
+      if (s !== session || s.closed) return
+      if (api.platform === 'darwin' && (['denied','restricted'].includes(state) ||
+          (stage === 'capture' && state !== 'granted'))) {
+        end(s)
+        ui.permission(state)
+      } else end(s, stage)
+    }
   }
   function peer(s) {
     deadline(s, 25000, 'timeout')
@@ -394,7 +420,7 @@
         if (s.host) {
           if (performance.now() - s.last > 3200) api.post('release', s.grant)
           api.post('heartbeat')
-          Surfaces.tune(s).catch(() => end(s,'negotiation'))
+          Surfaces.tune(s).then(() => sourceStats(s)).catch(() => end(s,'negotiation'))
         }
         else if (session === s && s.selected) stats(s).catch(() => {})
       }, 1500)
@@ -408,7 +434,8 @@
     if (data === 'online' && !lossy) { s.ws.close(); if (s.host) api.post('paired'); return }
     if (s.sourceStatus && !s.host && !lossy && (data === 'video-live' || data === 'video-paused')) {
       s.last = performance.now()
-      s.controls?.sourceState(data === 'video-live')
+      s.senderLive = data === 'video-live'
+      s.controls?.sourceState(s.senderLive && !(s.metrics?.stalled >= 2))
       return
     }
     if (data === 'ping' && !lossy) { s.last = performance.now(); return }
@@ -417,9 +444,22 @@
     try {
       const event = JSON.parse(data)
       if (!s.host) {
+        if (!lossy && s.diagnostics && event.type === 'stats') {
+          if (event.generation === s.generation && event.slot === s.selected?.slot) {
+            s.hostStats = VideoStats.clean(event.values)
+            s.hostStatsAt = performance.now()
+          }
+          return
+        }
         if (!lossy && s.multi && event.type === 'selected') return Surfaces.ack(s, event)
         if (!lossy && s.multi && ['focus-blocked','posted'].includes(event.type)) {
           if (event.generation !== s.generation || event.slot !== s.selected?.slot) return
+          const when = s.metrics?.samples.get(event.receipt)
+          if (when !== undefined) {
+            s.metrics.samples.delete(event.receipt)
+            s.metrics.ack = { time:performance.now(), inputAckMs:performance.now()-when,
+              inputQueueMs:Number.isFinite(event.hostMs) ? event.hostMs : undefined }
+          }
           if (s.pendingText && s.pendingText.seq === event.receipt) s.pendingText.finish(event.type)
           if (event.type === 'posted') return
           if (session === s && event.generation === s.generation) ui.notice(translate(
@@ -432,6 +472,17 @@
         Surfaces.hostSelect(s, event, api).catch(() => end(s, 'verify'))
         return
       }
+      if (!lossy && s.diagnostics && event.type === 'profile') {
+        if (!Surfaces.describesSelection(s,event)) return
+        const {mbps,fps} = event
+        if ((mbps !== null && (!Number.isInteger(mbps) || mbps<1 || mbps>50)) ||
+            (fps !== null && (!Number.isInteger(fps) || fps<10 || fps>60))) return
+        s.selected.quality.profile = {mbps,fps}
+        s.selected.quality.key = ''
+        s.selected.captureMode = null
+        Surfaces.tune(s).catch(() => end(s,'negotiation'))
+        return
+      }
       if (!lossy && event.type === 'mode' && ['detail', 'motion'].includes(event.value)) {
         if (s.mode !== event.value) {
           s.mode = event.value
@@ -441,33 +492,58 @@
       }
       if (s.control && s.gate(event, lossy) && Surfaces.describesSelection(s,event)) {
         if (Surfaces.live(s.selected) || event.type === 'release') {
+          if ((event.probe === true || event.type === 'text') && s.diagnostics) {
+            s.probes ||= new Map()
+            if (s.probes.size >= 24) s.probes.delete(s.probes.keys().next().value)
+            s.probes.set(event.seq,performance.now())
+          }
+          Surfaces.activity(s,event)
           api.post('input', { id:s.grant, event:{ ...event, slot:s.selected.slot, generation:s.generation } })
         } else api.post('release', s.grant)
       }
     } catch { end(s, 'verify') }
   }
-  async function stats(s) {
+  async function sourceStats(s) {
     const item = s.selected
+    if (!item || !s.diagnostics || s.closed || s.routing || s.ordered.bufferedAmount > 4096) return
+    const epoch = s.generation
+    try {
+      const report = await s.pc.getStats()
+      if (s.closed || s.generation !== epoch || s.selected !== item || s.ordered.readyState !== 'open') return
+      const values = VideoStats.tx(report,item,item.measurement ||= {})
+      s.ordered.send(JSON.stringify({type:'stats',slot:item.slot,generation:epoch,values}))
+    } catch { /* A stats failure must not interrupt the desktop. */ }
+  }
+  async function stats(s) {
+    const item = s.selected, record = s.metrics
     const report = await s.pc.getStats()
-    if (s !== session || s.selected !== item || s.closed) return
-    let inbound, route
-    for (const entry of report.values()) {
-      if (entry.type === 'inbound-rtp' && entry.kind === 'video' && (!s.multi || item.mid === entry.mid)) inbound = entry
-      if (entry.type === 'transport') route = report.get(entry.selectedCandidatePairId)
-    }
+    if (s !== session || s.selected !== item || s.closed || s.metrics !== record) return
+    const now = performance.now()
+    const receiver = VideoStats.rx(report,item.mid,record)
+    const host = s.hostStats && now-s.hostStatsAt < 4500 ? s.hostStats : {}
+    const playback = VideoStats.presentation(video,record)
+    const timings = record.ack && now-record.ack.time < 3500 ? record.ack : {}
+    const values = { ...host,...receiver,...playback,...timings,ageMs:now-record.readyAt,
+      control:s.control,inputQueueBytes:s.ordered.bufferedAmount }
     const parts = []
-    if (route) {
-      const relay = [route.localCandidateId, route.remoteCandidateId].some(k => report.get(k)?.candidateType === 'relay')
-      parts.push(relay ? 'TURN' : 'P2P')
-      if (Number.isFinite(route.currentRoundTripTime)) parts.push(Math.round(route.currentRoundTripTime * 1000) + ' ms RTT')
-    }
-    if (inbound) {
-      if (inbound.frameWidth) parts.push(inbound.frameWidth + '×' + inbound.frameHeight)
-      if (Number.isFinite(inbound.framesPerSecond)) parts.push(inbound.framesPerSecond + ' fps')
-      const codec = report.get(inbound.codecId)?.mimeType
-      if (codec) parts.push(codec.split('/').pop())
-    }
+    if (values.route) parts.push(values.route)
+    if (Number.isFinite(values.networkRttMs)) parts.push(Math.round(values.networkRttMs) + ' ms RTT')
+    if (values.receivedWidth) parts.push(values.receivedWidth + '×' + values.receivedHeight)
+    const fps = values.presentedFps ?? values.decodedFps
+    if (Number.isFinite(fps)) parts.push(Math.round(fps)+' fps')
+    if (values.codec) parts.push(values.codec)
     ui.stats(parts.join(' · '))
+    diagnostics.sample(s,values)
+    // Lack of new desktop content alone is not a stall. Only compare a
+    // progressing sender with a receiver that has stopped decoding.
+    if (record.sent != null && host.encodedTotal > record.sent && receiver.decodedTotal === record.decoded) {
+      if (++record.stalled >= 2) s.controls?.sourceState(false)
+    } else record.stalled = 0
+    if (receiver.decodedTotal > record.decoded && record.stalled === 0 && s.senderLive !== false) {
+      s.controls?.sourceState(true)
+    }
+    record.sent = host.encodedTotal
+    record.decoded = receiver.decodedTotal
   }
   function transmit(s, input, lossy = false) {
     if (s !== session || !s.online || s.host || !s.control) return false
@@ -478,6 +554,17 @@
       return false
     }
     if (!lossy) s.fence++
+    if (s.metrics && (input.type === 'text' || input.type === 'wheel' || input.down === true)) {
+      const now = performance.now()
+      const stamp = s.metrics
+      if (stamp.display && stamp.display.action === undefined) stamp.display.action = now
+      if (s.diagnostics && (input.type === 'text' || !stamp.lastProbe || now-stamp.lastProbe >= 250)) {
+        input = { ...input, probe:true }
+        stamp.lastProbe = now
+        if (stamp.samples.size >= 24) stamp.samples.delete(stamp.samples.keys().next().value)
+        stamp.samples.set(s.seq+1,now)
+      }
+    }
     try {
       channel.send(JSON.stringify({ ...input, generation:s.generation, slot:s.selected.slot, fence: s.fence, seq: ++s.seq }))
       return true
@@ -504,7 +591,11 @@
   api.on('input-status', event => {
     const s = session
     if (!s?.host || !s.multi || !Surfaces.describesSelection(s,event) || s.ordered?.readyState !== 'open') return
-    s.ordered.send(JSON.stringify(event))
+    const at = s.probes?.get(event.receipt)
+    if (at !== undefined) {
+      s.probes.delete(event.receipt)
+      s.ordered.send(JSON.stringify({...event,hostMs:performance.now()-at}))
+    } else s.ordered.send(JSON.stringify(event))
   })
   api.on('toolbar', () => ui.releaseFocus())
   api.on('key', event => session?.controls?.key(event))
@@ -516,8 +607,20 @@
       ui.pendingLink(invite)
     } else ui.prefill(invite)
   })
+  async function recordingStatus() {
+    if (api.platform !== 'darwin') return 'granted'
+    return api.request('screen-status').catch(() => 'unknown')
+  }
   ui.bind({
-    host: data => start(true, data),
+    host: async data => {
+      const status = await recordingStatus()
+      if (session) return
+      if (['denied','restricted'].includes(status)) return ui.permission(status)
+      return start(true, data)
+    },
+    recheck: async () => ui.permission(await recordingStatus()),
+    settings: () => api.request('screen-settings').catch(() => ui.permission('unknown')),
+    restart: () => api.request('restart').catch(() => ui.permission('unknown')),
     join: value => start(false, value),
     approve, cancel: () => end(session), addLink: invite => deck.open(invite),
     copy: link => api.request('copy', link),
@@ -526,6 +629,7 @@
       if (session?.ordered?.readyState === 'open') session.ordered.send(JSON.stringify({ type: 'mode', value }))
     },
     text: sendText,
+    literal: enabled => { session?.controls?.release(); if (session) session.literal = enabled },
     map: enabled => { session?.controls?.release(); if (session) session.map = enabled },
     shortcut: name => session?.controls?.shortcut(name),
     local,

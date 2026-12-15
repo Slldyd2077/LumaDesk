@@ -1,9 +1,11 @@
 'use strict'
 
-const { app, BrowserWindow, ipcMain, clipboard, screen, globalShortcut, desktopCapturer,
+const { app, BrowserWindow, ipcMain, clipboard, screen, globalShortcut, desktopCapturer, dialog, shell,
   session, systemPreferences, Menu, powerMonitor } = require('electron')
 const { networkInterfaces } = require('node:os')
 const { join } = require('node:path')
+const fs = require('node:fs/promises')
+const VideoStats = require('../ui/stats.js')
 const { pathToFileURL } = require('node:url')
 const { listen } = require('../signaling/server.cjs')
 const { createInput } = require('../native/index.cjs')
@@ -93,6 +95,11 @@ function pin(s, lang) {
     query: { lang: lang === 'zh' ? 'zh' : 'en', control: s.control ? '1' : '0', screens: s.grants.map(g => g.slot).join(',') }
   }).then(() => { if (active === s) bar.showInactive() })
 }
+function capturePermission() {
+  if (!mac || rehearsal) return 'granted'
+  try { return systemPreferences.getMediaAccessStatus('screen') }
+  catch { return 'unknown' }
+}
 function canControl() {
   return rehearsal || !mac || systemPreferences.isTrustedAccessibilityClient(false)
 }
@@ -105,6 +112,8 @@ function displayOptions() {
 async function approve({ control, lang, selection, requestId }) {
   if (active || viewing || !offeredDisplays || requestId !== offeredDisplays.id ||
       typeof control !== 'boolean' || (control && !canControl())) throw Error('Permission')
+  const permission = capturePermission()
+  if (permission === 'denied' || permission === 'restricted') throw Error('Screen permission')
   const grants = authorize(offeredDisplays.snapshot, selection, displays)
   offeredDisplays = null
   const s = { grants, control, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
@@ -210,11 +219,38 @@ function boot() {
       return
     }
     event.preventDefault()
-    wc.send('key', { type: 'key', code: input.code, down: input.type === 'keyDown' })
+    wc.send('key', { type:'key', code:input.code, down:input.type === 'keyDown',
+      key:input.key, control:input.control, alt:input.alt, meta:input.meta })
   })
   ipcMain.handle('desk', async (event, action, data) => {
     if (!trust(event)) throw Error('Sender')
     switch (action) {
+      case 'version': return app.getVersion()
+      case 'screen-status': return capturePermission()
+      case 'screen-settings': {
+        if (!mac || rehearsal || active || viewing) return false
+        await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture')
+        return true
+      }
+      case 'restart': {
+        if (!mac || rehearsal || active || viewing || localServer || !app.isPackaged) return false
+        app.relaunch({ args:[] })
+        app.quit()
+        return true
+      }
+      case 'save-stats': {
+        const report = VideoStats.report(data)
+        if (!report.samples.length) return 'error'
+        const dest = await dialog.showSaveDialog(win, {
+          defaultPath:'LumaDesk-diagnostics-' + Date.now() + '.json',
+          filters:[{name:'JSON',extensions:['json']}]
+        })
+        if (dest.canceled || !dest.filePath) return 'cancelled'
+        try {
+          await fs.writeFile(dest.filePath,JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600})
+          return 'saved'
+        } catch { return 'error' }
+      }
       case 'lan': return lan(data)
       case 'displays': return displayOptions()
       case 'approve': return approve(data)

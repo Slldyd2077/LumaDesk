@@ -108,7 +108,7 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
     if (closed) return false
     const packet = translate(event, bounds)
     if (!packet) return false
-    if (packet.type === 'text' && Number.isSafeInteger(event.seq)) packet.receipt = event.seq
+    if ((packet.type === 'text' || event.probe === true) && Number.isSafeInteger(event.seq)) packet.receipt = event.seq
     if (child.stdin.writableLength > 16384) {
       fail(new Error('Host input queue stalled'))
       return false

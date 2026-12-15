@@ -11,6 +11,10 @@ const { setTimeout: delay } = require('node:timers/promises')
 const profiles = mkdtempSync(join(tmpdir(), 'lumadesk-perf-'))
 const apps = []
 const size = Number(process.env.LUMA_WIDTH || 1920)
+const height = Number(process.env.LUMA_HEIGHT || size*9/16)
+const cap = Number(process.env.LUMA_MBPS || 0)
+const fps = Number(process.env.LUMA_FPS || 0)
+assert.ok([size*9/16, size*10/16].includes(height))
 const mode = process.env.LUMA_MODE || 'detail'
 const count = Number(process.env.LUMA_SAMPLES || 120)
 const codec = process.env.LUMA_CODEC || 'auto'
@@ -43,7 +47,7 @@ async function launch(role) {
     }
     for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => log.push(name))
   })
-  await page.evaluate(({ role, size, codec }) => {
+  await page.evaluate(({ role, size, height, codec }) => {
     const now = () => performance.timeOrigin + performance.now()
     const marks = window.trial = { received: [], sent: [], dispatch: [], painted: [], frames: [] }
     let marker = 0
@@ -64,6 +68,11 @@ async function launch(role) {
       }
       createDataChannel(name, options) {
         const dc = super.createDataChannel(name, options)
+        if (role === 'viewer' && name === 'controls') dc.addEventListener('message', e => {
+          if (typeof e.data !== 'string' || e.data[0] !== '{') return
+          const sample = JSON.parse(e.data)
+          if (sample.type === 'stats') (marks.metrics ||= []).push(sample.values)
+        })
         if (role === 'host') {
           dc.addEventListener('message', ({data}) => {
             const at = now()
@@ -96,7 +105,7 @@ async function launch(role) {
     navigator.mediaDevices.getDisplayMedia = async () => {
       const canvas = document.createElement('canvas')
       const w = canvas.width = size
-      const h = canvas.height = size * 9 / 16
+      const h = canvas.height = height
       const ctx = canvas.getContext('2d', { alpha: false })
       const sheet = document.createElement('canvas')
       sheet.width = w
@@ -119,7 +128,7 @@ async function launch(role) {
       }, 16)
       return stream
     }
-  }, { role, size, codec })
+  }, { role, size, height, codec })
   return page
 }
 
@@ -139,6 +148,18 @@ async function run() {
   if (await v.getAttribute('body', 'data-state') !== 'viewing') throw Error('No first picture')
   const firstPictureMs = Math.round(performance.now() - start)
   if (mode === 'motion') await v.click('#mode')
+  if (cap && fps) {
+    await v.click('#access')
+    await v.fill('#limitMbps',String(cap))
+    await v.fill('#limitFps',String(fps))
+    await v.click('#diagnosticLimits button[type=submit]')
+    await v.waitForFunction(({cap,fps}) => {
+      const status = document.getElementById('perf-6')?.textContent || ''
+      return status.includes(cap+' Mbps') && status.includes(fps+' fps')
+    }, {cap,fps})
+    await v.click('#diagnostics [data-close]')
+    await v.click('#resume')
+  }
   await v.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
@@ -181,7 +202,7 @@ async function run() {
   const vData = await v.evaluate(async n => {
     const video = shell.video
     const rect = video.getBoundingClientRect()
-    const width = Math.min(rect.width, rect.height * 16 / 9)
+    const width = Math.min(rect.width, rect.height * video.videoWidth / video.videoHeight)
     const cx = rect.x + rect.width / 2
     const cy = rect.y + rect.height / 2
     const clock = () => performance.timeOrigin + performance.now()
@@ -229,9 +250,10 @@ async function run() {
   if (codec !== 'auto') assert.equal(to.codec.toUpperCase(), 'VIDEO/' + codec)
   assert.ok(frames > 0 && seconds > 0)
   const output = {
+    metrics:vData.metrics,
     hostDisplayEvents: await apps[0].evaluate(() => globalThis.rehearsalSignals),
     version: await apps[0].evaluate(({app}) => app.getVersion()), platform: process.platform,
-    sourceWidth: size, mode, codec: to.codec, encoder: to.encoder, firstPictureMs,
+    sourceWidth:size,sourceHeight:height,requestedMbps:cap,requestedFps:fps,mode,codec: to.codec, encoder: to.encoder, firstPictureMs,
     width: to.w, height: to.h, encodedFps: +(frames / seconds).toFixed(1),
     meanEncodeMs: +((to.encode - from.encode) * 1000 / frames).toFixed(2),
     videoMbps: +((to.bytes - from.bytes) * 8 / seconds / 1e6).toFixed(2),

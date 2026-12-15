@@ -17,6 +17,7 @@ async function intercept(page) {
         dc.send = data => {
           if (data.startsWith('{')) {
             const { type, button, down, code, text, x } = JSON.parse(data)
+            if (type === 'text' && window.sentCharacters) window.sentCharacters.push(text)
             eventsSent.push({ name, type, button, down, code, units:text?.length, x })
           }
           send(data)

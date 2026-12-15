@@ -225,6 +225,10 @@ static class Input {
             Report("focus-blocked", p.receipt);
             return;
         }
+        ProcessPacket(p);
+        if (p.receipt.HasValue) Report("posted", p.receipt);
+    }
+    static void ProcessPacket(Packet p) {
         switch (p.type) {
             case "release":
                 if (!Release()) throw new InvalidOperationException();
@@ -237,7 +241,6 @@ static class Input {
                 return;
             case "text":
                 Text(p.text);
-                if (p.receipt.HasValue) Report("posted", p.receipt);
                 return;
             case "move": case "button": case "wheel":
                 cursorX = p.x.Value;

@@ -123,9 +123,9 @@ test('sender transactions serialize mode changes, avoid redundant writes and ign
   assert.equal(commits.length, 2)
   assert.equal(commits[0].degradationPreference, 'maintain-resolution')
   assert.equal(commits[0].encodings[0].maxFramerate, 30)
-  assert.equal(commits[1].degradationPreference, 'maintain-framerate')
+  assert.equal(commits[1].degradationPreference, 'maintain-resolution')
   assert.equal(state.applied.maxFramerate, 60)
-  assert.equal(sender.track.contentHint, 'motion')
+  assert.equal(sender.track.contentHint, 'detail')
   pc.connectionState = 'closed'
   await tune(sender, pc, 'detail', state)
   assert.equal(commits.length, 2)
@@ -147,7 +147,7 @@ test('unsupported hints retry from fresh parameters without disrupting the strea
   assert.deepEqual(state.applied, { maxBitrate: 12000000, maxFramerate: 30 })
 })
 
-test('Mac detail mode uses smooth VP8 at 1080p and retains accelerated alternatives for larger displays', async () => {
+test('Mac detail mode uses smooth VP8 at 1440p and retains accelerated alternatives for larger displays', async () => {
   const codecs = [{mimeType:'video/H265'}, {mimeType:'video/VP8'}]
   const env = {desk:{platform:'darwin'}, RTCRtpSender:{getCapabilities:() => ({codecs})},
     navigator:{mediaCapabilities:{encodingInfo: async ({video}) =>

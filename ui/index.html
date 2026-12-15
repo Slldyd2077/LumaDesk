@@ -11,6 +11,7 @@
   <header id="top">
     <h1 class="identity"><img src="mark.svg" alt="" width="32" height="32">LumaDesk</h1>
     <div class="tools">
+      <button id="lastDiagnostics" class="quiet" hidden data-t="lastDiagnostics"></button>
       <button id="network" class="quiet" aria-haspopup="dialog">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h9m5 0h4M3 17h4m5 0h9"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg>
         <span data-t="network"></span>
@@ -95,9 +96,9 @@
 
   <section id="viewer" hidden>
     <div class="bar" role="group" aria-keyshortcuts="F6">
-      <span id="access" role="status"><span aria-hidden="true"></span><span id="accessText"></span></span>
+      <button id="access" class="quiet" aria-haspopup="dialog"><span aria-hidden="true"></span><span id="accessText"></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg></button>
       <button id="editTask" class="quiet" hidden><span id="target" dir="auto"></span></button>
-      <span id="stats" dir="auto"></span>
+      <button class="quiet" id="stats" dir="auto" aria-haspopup="dialog"></button>
       <button id="resume" hidden data-t="resume"></button>
       <div class="tools">
         <button id="addDevice" class="quiet" hidden>
@@ -146,6 +147,7 @@
         <button data-key="find"><span data-t="find"></span><kbd>Ctrl F</kbd></button>
         <button id="sendPath" data-t="sendPath"></button>
       </section>
+      <button id="literal" aria-pressed="false" data-t="literalText"></button>
       <button data-key="copy" data-t="remoteCopy"></button>
       <button data-key="paste" data-t="remotePaste"></button>
       <button data-key="undo" data-t="undo"></button>
@@ -155,6 +157,45 @@
   </section>
 
   <aside id="notice" role="status"></aside>
+
+  <dialog id="screenPermission" aria-labelledby="permissionTitle">
+    <h2 id="permissionTitle" data-t="recording"></h2>
+    <p id="permissionState" role="status"></p>
+    <ol><li data-t="stepSettings"></li><li data-t="stepRestart"></li><li data-t="stepInvite"></li></ol>
+    <p data-t="noAudio"></p>
+    <div class="choices">
+      <button data-close data-t="back"></button>
+      <button id="checkRecording" data-t="recheck"></button>
+      <button id="restartApp" data-t="restart"></button>
+      <button id="openRecording" class="primary" data-t="systemSettings"></button>
+    </div>
+  </dialog>
+  <dialog id="diagnostics" aria-labelledby="diagnosticsTitle">
+    <h2 id="diagnosticsTitle" data-t="performance"></h2>
+    <p id="linkVersions"></p>
+    <strong id="linkSummary"></strong>
+    <div class="perfBody" tabindex="0">
+      <p data-t="timingHelp"></p>
+      <dl id="readings"></dl>
+      <h3 data-t="sizeChanges"></h3>
+      <p id="sizeHistory"></p>
+      <form id="diagnosticLimits" hidden>
+        <h3 data-t="customLimits"></h3>
+        <p data-t="limitHelp"></p>
+        <div class="account">
+          <div><label for="limitMbps" data-t="bitrate"></label><input type="number" step="1" id="limitMbps" min="1" max="50" placeholder="1–50"></div>
+          <div><label for="limitFps" data-t="fpsCap"></label><input type="number" step="1" id="limitFps" min="10" max="60" placeholder="10–60"></div>
+        </div>
+        <button type="submit" data-t="apply"></button>
+      </form>
+      <p data-t="saveHelp"></p>
+    </div>
+    <p id="diagMessage" role="status"></p>
+    <div class="choices">
+      <button id="saveStats" data-t="saveStats" disabled></button>
+      <button data-close class="primary" data-t="closePanel"></button>
+    </div>
+  </dialog>
 
   <dialog id="settings" aria-labelledby="networkHeading">
     <form autocomplete="off">
@@ -256,6 +297,8 @@
   <script src="controls.js"></script>
   <script src="surfaces.js"></script>
   <script src="deck.js"></script>
+  <script src="stats.js"></script>
+  <script src="diagnostics.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

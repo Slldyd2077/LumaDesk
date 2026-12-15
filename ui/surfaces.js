@@ -27,7 +27,20 @@ const Surfaces = (() => {
     return !!encodings?.some(encoding => encoding.active !== false)
   }
   function settings(s, item) {
-    return item === s.selected ? s.mode : 'preview'
+    if (item !== s.selected) return 'preview'
+    if (s.mode === 'detail' && s.activeUntil > performance.now()) return 'interactive'
+    return s.mode
+  }
+  function activity(s, event) {
+    if (!s.selected || s.mode !== 'detail') return
+    if (event.type === 'button') s.dragging = event.down
+    if (event.type === 'release') s.dragging = false
+    if (event.type !== 'wheel' && !(s.dragging && event.type === 'move')) return
+    // Extend one short boost through a scroll gesture or drag. Do not ask
+    // for a new transaction per pointer sample.
+    const active = s.activeUntil > performance.now()
+    s.activeUntil = performance.now()+1700
+    if (!active) tune(s).catch(() => {})
   }
   async function tune(s) {
     if (s.closed || !s.pc?.remoteDescription) return
@@ -35,10 +48,11 @@ const Surfaces = (() => {
       const mode = settings(s, item)
       if (item.captureMode !== mode) {
         item.captureMode = mode
-        const fps = mode === 'preview' ? 2 : mode === 'motion' ? 60 : 30
+        const fps = mode === 'preview' ? 2 : item.quality.profile?.fps ||
+          (mode === 'motion' ? 60 : mode === 'interactive' ? 48 : 30)
         // Limiting the capturer as well as the sender avoids encoding an
         // unbounded full-size stream just to draw a dormant thumbnail.
-        if (s.surfaces.length > 1 || mode === 'preview' || item.wasPreview) {
+        if (s.surfaces.length > 1 || mode === 'preview' || item.wasPreview || item.quality.profile) {
           item.wasPreview = mode === 'preview'
           try { await item.track.applyConstraints({ frameRate: { ideal: fps, max: fps } }) }
           catch { /* Some OS capture backends only expose the sender limit. */ }
@@ -55,6 +69,8 @@ const Surfaces = (() => {
     const target = slot === null ? null : s.surfaces.find(item => item.slot === slot)
     if (slot !== null && !target) throw Error('Unapproved display')
     s.routing = true
+    s.activeUntil = 0
+    s.dragging = false
     s.generation = generation
     s.selected = null
     try {
@@ -94,6 +110,6 @@ const Surfaces = (() => {
     if (!s.selected || s.routing) return false
     return !s.multi || (s.generation === event.generation && s.selected.slot === event.slot)
   }
-  return { parse, label, live, tune, hostSelect, request, ack, describesSelection, MAX_DISPLAYS }
+  return { parse, label, live, tune, activity, hostSelect, request, ack, describesSelection, MAX_DISPLAYS }
 })()
 if (typeof module !== 'undefined') module.exports = Surfaces

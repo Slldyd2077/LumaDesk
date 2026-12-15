@@ -437,3 +437,40 @@ button:enabled:active { transform:scale(.985); transition-duration:0s; }
   #viewer .bar .tools #remoteEsc { font-size:10px; }
   #viewer .bar .tools button { min-width:28px; padding:0 2px; }
 }
+
+/* Keep metrics off the video. The live panel only mutates existing cells. */
+.bar #access { min-height:34px; padding-inline:6px; flex:none; }
+.bar #stats { display:block; min-height:30px; padding-inline:4px; text-align:start; font-weight:450; }
+.bar #stats:empty { visibility:hidden; }
+#diagnostics { width:min(690px,100% - 28px); }
+#diagnostics[open] { display:flex; flex-direction:column; }
+#linkSummary { display:block; font-size:15px; margin:5px 0 12px; font-variant-numeric:tabular-nums; }
+.perfBody { padding:4px; margin:0 -4px; overflow:auto; overscroll-behavior:contain; }
+#diagnostics p { font-size:13px; }
+#readings { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:14px 0; gap:1px; overflow:hidden; border-radius:12px; background:var(--line); }
+#readings div { padding:8px 12px; min-width:0; background:var(--field); }
+#readings dt { color:var(--muted); font-size:12px; }
+#readings dd { margin:2px 0 0; font-size:14px; font-weight:550; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#diagnostics h3 { font-size:15px; margin:16px 0 6px; }
+#sizeHistory { white-space:pre-line; font-variant-numeric:tabular-nums; }
+#diagnostics .choices { position:static; margin:0; padding:12px 0 0; }
+#diagnosticLimits button { margin:12px 0; min-height:36px; }
+#diagMessage:not(:empty) { padding-top:8px; }
+@media(max-width:680px) {
+  #readings div { padding:7px; }
+  #readings dd { font-size:12px; }
+  .bar #access { min-height:28px; padding-inline:0; gap:5px; }
+  #top #lastDiagnostics { font-size:12px; min-width:0; }
+}
+@media(max-width:380px){
+  #top #lastDiagnostics { max-width:56px; padding:0 2px; }
+  #diagnostics h2 { font-size:17px; }
+  #diagnostics .choices button { padding:0 8px; }
+}
+
+#screenPermission ol { padding-inline-start:23px; }
+#screenPermission li { margin:10px 0; }
+#screenPermission .choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#screenPermission .choices button { padding:6px; }
+
+#literal[aria-pressed="true"]::after { content:'✓'; margin-left:auto; }

@@ -45,6 +45,14 @@ function shortcutKeys(name, remote) {
   return Object.hasOwn(explorer,name) ? explorer[name] : undefined
 }
 
+function literalText(event, held) {
+  if (!event.down || event.control || event.meta || event.alt ||
+      Array.from(held.keys()).some(code => /^(Control|Alt|Meta)/.test(code))) return
+  const key = event.key ?? (event.code === 'Space' ? ' ' : '')
+  if (typeof key === 'string' && key.isWellFormed() && Array.from(key).length === 1 &&
+      !/[\x00-\x1f\x7f-\x9f]/.test(key)) return key
+}
+
 function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
   const { video } = ui
   const events = new AbortController()
@@ -88,6 +96,13 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
     if (peer.agent && api.platform === 'darwin' && code === 'KeyD' &&
         (keys.has('MetaLeft') || keys.has('MetaRight')) &&
         ![...keys.keys()].some(k => /^(Alt|Shift|Control)/.test(k))) return
+    if (peer.literal) {
+      const text = literalText(event, keys)
+      if (text !== undefined) {
+        send({type:'text',text})
+        return
+      }
+    }
     if (!down && !keys.has(code)) return
     const mapped = keys.get(code) || remoteCode(code, api.platform, peer.remote, peer.map)
     if (down) {
@@ -156,6 +171,9 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
   listen(video, 'focus', () => api.post('keyboard', !!controlling()))
   listen(video, 'blur', () => { api.post('keyboard', false); release() })
   listen(window, 'blur', release)
+  listen(video, 'compositionstart', () => {
+    if (controlling()) ui.notice(ui.lang === 'zh' ? '使用「发送文字」完成本机输入法组词。' : 'Use Send text to compose with your local IME.')
+  })
   listen(video, 'contextmenu', e => e.preventDefault())
   listen(video, 'pointercancel', release)
   listen(video, 'lostpointercapture', () => { if (held.size) release() })
@@ -164,7 +182,8 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
     if (peer.agent && (e.code === 'Escape' || (api.platform === 'darwin' && e.metaKey && !e.altKey && !e.shiftKey && !e.ctrlKey && e.code === 'KeyD'))) return
     if (e.code !== 'Escape') e.preventDefault()
     if (e.code === 'F6') return ui.releaseFocus()
-    key({ code: e.code, down: e.type === 'keydown' })
+    key({ code:e.code, down:e.type === 'keydown',key:e.key,
+      control:e.ctrlKey,meta:e.metaKey,alt:e.altKey })
   })
 
   function coords(e, drag) {
@@ -252,4 +271,4 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { pointerQueue, remoteCode, shortcutKeys }
+if (typeof module !== 'undefined') module.exports = { pointerQueue, remoteCode, shortcutKeys, literalText }

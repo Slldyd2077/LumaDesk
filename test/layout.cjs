@@ -30,7 +30,7 @@ async function check(browser, [width, height, locale, colorScheme]) {
   await page.goto(pathToFileURL(path.resolve(__dirname, '../ui/index.html')).href)
   await page.evaluate(() => {
     window.calls = []
-    const methods = ['host', 'join', 'cancel', 'copy', 'approve', 'shortcut', 'mode', 'map', 'text', 'fullscreen']
+    const methods = ['local','literal','restart','settings','recheck','host', 'join', 'cancel', 'copy', 'approve', 'shortcut', 'mode', 'map', 'text', 'fullscreen']
     shell.bind(Object.fromEntries(methods.map(name => [name, value => calls.push([name, value])])))
     window.example = Luma.invite('wss://signal.example.org', Luma.random(32), Date.now() + 300000)
   })
@@ -54,6 +54,15 @@ async function check(browser, [width, height, locale, colorScheme]) {
   }
 
   await inspect('home')
+  await page.evaluate(()=>shell.permission('denied'))
+  await inspect('capture-denied')
+  await page.click('#checkRecording')
+  assert.equal((await call())[0],'recheck')
+  await page.evaluate(()=>shell.permission('restricted'))
+  assert.ok(await page.isDisabled('#openRecording'))
+  await page.evaluate(()=>shell.permission('granted'))
+  await page.evaluate(()=>{ calls.length = 0 })
+  await page.keyboard.press('Escape')
   assert(await page.evaluate(() => ['#join span', '#host', '#inviteTip'].every(sel => {
     const el = document.querySelector(sel)
     return el.closest('.sheet') && el.textContent.trim().length > 0
@@ -171,7 +180,7 @@ async function check(browser, [width, height, locale, colorScheme]) {
   assert(await page.isHidden('#type'))
   assert(await page.isHidden('#map'))
   await inspect('view-only')
-  await page.evaluate(() => shell.set('viewing', { control: true, cross: true, target: 'Windows · 9DH2' }))
+  await page.evaluate(() => shell.set('viewing', { control: true, cross: true, platform:'win32', local:'darwin', target:'Windows · 9DH2' }))
   assert.equal(await focused(), 'video')
   await page.evaluate(() => { shell.releaseFocus(); shell.notice('') })
   assert.equal(await focused(), 'mode')
@@ -198,6 +207,18 @@ async function check(browser, [width, height, locale, colorScheme]) {
   await inspect('pending')
   await page.keyboard.press('Escape')
   await page.evaluate(() => shell.feed('live'))
+  await page.click('#shortcuts')
+  await inspect('windows-keys')
+  await page.click('[data-key=address]')
+  assert.deepEqual(await call(),['shortcut','address'])
+  await page.click('#shortcuts')
+  await page.click('#sendPath')
+  await page.fill('#text','abc\nxyz')
+  assert.ok(await page.isDisabled('#sendText'))
+  await page.fill('#text','D:\\项目 甲\\LumaDesk test.txt')
+  await inspect('path')
+  await page.click('#sendText')
+  assert.deepEqual(await call(), ['text','D:\\项目 甲\\LumaDesk test.txt'])
   await page.click('#map')
   assert.deepEqual(await call(), ['map', false])
   await page.evaluate(() => shell.notice('Test notice'.repeat(25)))
@@ -246,6 +267,16 @@ async function check(browser, [width, height, locale, colorScheme]) {
   await page.evaluate(() => shell.feed('local'))
   await inspect('multi-local')
   await page.evaluate(() => shell.feed('live'))
+  await page.evaluate(() => {
+    const session = {version:'0.2.1',hostVersion:'0.2.1',remote:'win32',selected:{},diagnostics:true}
+    const d = createDiagnostics(shell,{platform:'darwin'},{local:()=>{}})
+    d.start(session)
+    d.sample(session,{route:'P2P',codec:'VP8',sourceWidth:1920,sourceHeight:1080,sourceFps:30,
+      receivedWidth:1920,receivedHeight:1080,presentedFps:29.8,encodedFps:30})
+  })
+  await page.click('#access')
+  await inspect('diagnostics')
+  await page.click('#diagnostics [data-close]')
   await page.click('#stop')
   assert.equal((await call())[0], 'cancel')
   await page.evaluate(() => shell.set('error', { message: 'Network failure '.repeat(20) }))

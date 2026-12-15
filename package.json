@@ -1,7 +1,7 @@
 {
   "name": "lumadesk",
   "productName": "LumaDesk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Remote desktop for people and computer use agents",
   "license": "Apache-2.0",
   "author": "LumaDesk contributors",
