@@ -43,3 +43,6 @@ try {
     }
 }
 Invoke-Check 'not_installed' @('-Status')
+# The last child process correctly exits 1 for a missing app. Return the
+# assertion result, rather than leaking that expected code to the CI shell.
+exit 0
