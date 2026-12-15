@@ -1,0 +1,227 @@
+// Build with the in-box .NET Framework compiler. Runs only during a session,
+// under the interactive user's normal privileges, with redirected pipes.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+
+[DataContract]
+sealed class Packet {
+    [DataMember(IsRequired = true)] public string type;
+    [DataMember(EmitDefaultValue = false)] public int? x, y, button, clicks, code;
+    [DataMember(EmitDefaultValue = false)] public bool? down;
+    [DataMember(EmitDefaultValue = false)] public double? dx, dy;
+    [DataMember(EmitDefaultValue = false)] public string text;
+    [DataMember(EmitDefaultValue = false)] public int? units;
+    [DataMember(EmitDefaultValue = false)] public bool? drag;
+}
+
+static class Input {
+    [StructLayout(LayoutKind.Sequential)]
+    struct Mouse {
+        public int x, y, data;
+        public uint flags, time;
+        public UIntPtr extra;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct Keyboard {
+        public ushort vk, scan;
+        public uint flags, time;
+        public UIntPtr extra;
+    }
+    [StructLayout(LayoutKind.Explicit)]
+    struct Payload {
+        [FieldOffset(0)] public Mouse mouse;
+        [FieldOffset(0)] public Keyboard key;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct Record {
+        public uint type;
+        public Payload payload;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern uint SendInput(uint count, [In] Record[] events, int size);
+    [DllImport("user32.dll")]
+    static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")]
+    static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+
+    const uint Move = 0x0001, Wheel = 0x0800, Horizontal = 0x1000, VirtualDesktop = 0x4000, Absolute = 0x8000;
+    const uint Extended = 0x0001, KeyUp = 0x0002, Unicode = 0x0004, ScanCode = 0x0008;
+    static readonly uint[] ButtonDown = { 2, 32, 8 }, ButtonUp = { 4, 64, 16 };
+    static readonly int Size = Marshal.SizeOf(typeof(Record));
+    static readonly DataContractJsonSerializer Json = new DataContractJsonSerializer(typeof(Packet));
+    static readonly List<int> Keys = new List<int>(), Buttons = new List<int>();
+    static readonly int[] Clicks = { 1, 1, 1 };
+    static bool dryRun;
+    static int left, top, width, height, cursorX, cursorY;
+    static double remainderX, remainderY;
+
+    static void Emit(params Record[] records) {
+        if (!dryRun && SendInput((uint)records.Length, records, Size) != records.Length)
+            throw new InvalidOperationException();
+    }
+
+    static void Trace(Packet p) {
+        if (!dryRun) return;
+        using (var bytes = new MemoryStream()) {
+            Json.WriteObject(bytes, p);
+            Console.WriteLine(Encoding.UTF8.GetString(bytes.ToArray()));
+        }
+    }
+
+    static Record Stroke(int scan, uint flags) {
+        Record r = new Record();
+        r.type = 1;
+        r.payload.key.scan = (ushort)scan;
+        r.payload.key.flags = flags;
+        return r;
+    }
+
+    static void Key(int code, bool down) {
+        bool held = Keys.Contains(code);
+        if (!held && !down) return;
+        uint flags = ScanCode;
+        if (code >= 0xe000) flags |= Extended;
+        if (!down) flags |= KeyUp;
+        Emit(Stroke(code & 0xff, flags));
+        if (!down) Keys.Remove(code);
+        else if (!held) Keys.Add(code);
+        if (dryRun) Trace(new Packet { type = "key", code = code, down = down });
+    }
+
+    static void Text(string text) {
+        if (String.IsNullOrEmpty(text) || text.Length > 4096) throw new InvalidDataException();
+        // One SendInput batch keeps surrogate pairs together and avoids
+        // interleaving a different application event between down and up.
+        var events = new Record[text.Length * 2];
+        for (int i = 0; i < text.Length; i++) {
+            events[i * 2] = Stroke(text[i], Unicode);
+            events[i * 2 + 1] = Stroke(text[i], Unicode | KeyUp);
+        }
+        Emit(events);
+        if (dryRun) {
+            Trace(new Packet { type = "text", units = text.Length, down = true });
+            Trace(new Packet { type = "text", units = text.Length, down = false });
+        }
+    }
+
+    static int AbsoluteAxis(int pixel, int origin, int extent) {
+        // Aim at the center of a pixel, including on displays left/above (0,0).
+        double target = (pixel - origin + 0.5) * 65536.0 / extent;
+        return Math.Max(0, Math.Min(65535, (int)target));
+    }
+
+    static Record Point(uint flags, int data, bool position) {
+        Record r = new Record();
+        if (position) {
+            r.payload.mouse.x = AbsoluteAxis(cursorX, left, width);
+            r.payload.mouse.y = AbsoluteAxis(cursorY, top, height);
+            flags |= Move | VirtualDesktop | Absolute;
+        }
+        r.payload.mouse.flags = flags;
+        r.payload.mouse.data = data;
+        return r;
+    }
+
+    static void Button(int button, bool down, int clicks, bool position) {
+        if (Buttons.Contains(button) == down) return;
+        Emit(Point(down ? ButtonDown[button] : ButtonUp[button], 0, position));
+        if (down) {
+            Buttons.Add(button);
+            Clicks[button] = clicks;
+        } else Buttons.Remove(button);
+        if (dryRun) Trace(new Packet { type = "button", button = button, down = down,
+            x = cursorX, y = cursorY, clicks = Clicks[button] });
+    }
+
+    static void Scroll(double dx, double dy) {
+        if (!(Math.Abs(dx) <= 8192 && Math.Abs(dy) <= 8192)) throw new InvalidDataException();
+        // 100 DOM pixels per wheel notch. Windows uses 120 units and positive Y goes up.
+        remainderX += dx * 1.2;
+        remainderY -= dy * 1.2;
+        int x = (int)Math.Round(remainderX), y = (int)Math.Round(remainderY);
+        remainderX -= x;
+        remainderY -= y;
+        if (x == 0 && y == 0) return;
+        var events = new List<Record> { Point(0, 0, true) };
+        if (x != 0) events.Add(Point(Horizontal, x, false));
+        if (y != 0) events.Add(Point(Wheel, y, false));
+        Emit(events.ToArray());
+        if (dryRun) Trace(new Packet { type = "wheel", dx = x, dy = y });
+    }
+
+    static bool Release() {
+        bool ok = true;
+        for (int i = Buttons.Count - 1; i >= 0; i--) {
+            try { Button(Buttons[i], false, 1, false); } catch { ok = false; }
+        }
+        for (int i = Keys.Count - 1; i >= 0; i--) {
+            try { Key(Keys[i], false); } catch { ok = false; }
+        }
+        remainderX = remainderY = 0;
+        return ok;
+    }
+
+    static void Accept(Packet p) {
+        switch (p.type) {
+            case "release":
+                if (!Release()) throw new InvalidOperationException();
+                return;
+            case "key":
+                int code = p.code.Value;
+                if ((code & 0xff) < 1 || (code & 0xff) > 127 || ((code >> 8) != 0 && (code >> 8) != 0xe0))
+                    throw new InvalidDataException();
+                Key(code, p.down.Value);
+                return;
+            case "text":
+                Text(p.text);
+                return;
+            case "move": case "button": case "wheel":
+                cursorX = p.x.Value;
+                cursorY = p.y.Value;
+                if (!dryRun && (cursorX < left || cursorY < top || cursorX >= left + width || cursorY >= top + height))
+                    throw new InvalidDataException();
+                if (p.type == "move") {
+                    Emit(Point(0, 0, true));
+                    if (dryRun) Trace(new Packet { type = "move", x = cursorX, y = cursorY, drag = Buttons.Count != 0 });
+                } else if (p.type == "button") {
+                    int number = p.button.Value, count = p.clicks.Value;
+                    if (number < 0 || number > 2 || count < 1 || count > 3) throw new InvalidDataException();
+                    Button(number, p.down.Value, count, true);
+                } else Scroll(p.dx.Value, p.dy.Value);
+                return;
+            default: throw new InvalidDataException();
+        }
+    }
+
+    static int Main(string[] args) {
+        if (args.Length != 1 || (args[0] != "--dry-run" && args[0] != "--session")) return 64;
+        dryRun = args[0] == "--dry-run";
+        bool ok = true;
+        try {
+            if (Size != (IntPtr.Size == 8 ? 40 : 28)) throw new InvalidOperationException();
+            if (!dryRun && !SetProcessDpiAwarenessContext(new IntPtr(-4))) throw new InvalidOperationException();
+            left = GetSystemMetrics(76);
+            top = GetSystemMetrics(77);
+            width = GetSystemMetrics(78);
+            height = GetSystemMetrics(79);
+            if (width <= 0 || height <= 0) throw new InvalidOperationException();
+            using (var stream = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false, true))) {
+                string line;
+                while ((line = stream.ReadLine()) != null) {
+                    if (line.Length > 32768) throw new InvalidDataException();
+                    using (var bytes = new MemoryStream(Encoding.UTF8.GetBytes(line)))
+                        Accept((Packet)Json.ReadObject(bytes));
+                }
+            }
+        } catch { ok = false; }
+        finally { if (!Release()) ok = false; }
+        if (!ok) Console.Error.WriteLine("Windows input unavailable. Check the active display and application privileges.");
+        return ok ? 0 : 1;
+    }
+}

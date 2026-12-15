@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ws: wss:; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LumaDesk</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-state="home">
+  <header id="top">
+    <h1 class="identity"><img src="mark.svg" alt="" width="32" height="32">LumaDesk</h1>
+    <div class="tools">
+      <button id="network" class="quiet" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h9m5 0h4M3 17h4m5 0h9"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg>
+        <span data-t="network"></span>
+      </button>
+      <button id="language" class="quiet">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><ellipse cx="12" cy="12" rx="4" ry="9.25"/><path d="M3 12h18"/></svg>
+        <span data-t="language"></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="desk">
+    <section id="home">
+      <div class="sheet">
+        <form id="connect" autocomplete="off">
+          <h2 data-t="connect"></h2>
+          <label for="invite" data-t="invite"></label>
+          <input id="invite" required spellcheck="false" autocorrect="off" autocapitalize="off" dir="ltr" aria-describedby="inviteTip">
+          <button id="join" class="primary" type="submit" disabled aria-describedby="inviteTip">
+            <span data-t="join"></span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </button>
+          <p id="inviteTip" role="status"></p>
+        </form>
+        <div class="local">
+          <svg class="art" aria-hidden="true" viewBox="0 0 240 124">
+            <defs>
+              <linearGradient id="back" x1="0" x2=".8" y1=".1" y2=".8">
+                <stop stop-color="#5482ef"/><stop offset="1" stop-color="#143998"/>
+              </linearGradient>
+              <linearGradient id="horizon" x1=".7" x2=".1" y1="0" y2="1">
+                <stop stop-color="#73e2ff"/><stop offset=".68" stop-color="#559bff"/><stop offset="1" stop-color="#3355b2"/>
+              </linearGradient>
+              <clipPath id="frame"><rect x="35" y="14" width="124" height="74" rx="5"/></clipPath>
+              <clipPath id="portable"><rect x="118" y="56" width="91" height="53" rx="3"/></clipPath>
+            </defs>
+            <g fill="#617ca9">
+              <path d="m88 90-3 13H73q-5 0-5 4h58q0-4-5-4h-12l-3-13z"/>
+              <rect x="30" y="9" width="134" height="84" rx="9" fill="#173571"/>
+              <g clip-path="url(#frame)">
+                <rect x="35" y="14" width="124" height="74" fill="url(#back)"/>
+                <path fill="url(#horizon)" d="M-3 90C46 88 53 63 87 54S142 57 181 4v88z"/>
+                <path fill="#92f5fc" d="M30 92C103 88 86 47 170 51v45z"/>
+                <path fill="#61aef4" d="M66 99C129 85 122 54 164 63v35z"/>
+              </g>
+              <rect x="114" y="52" width="99" height="62" rx="7" fill="#162d66"/>
+              <g clip-path="url(#portable)">
+                <rect x="118" y="56" width="91" height="53" fill="url(#horizon)"/>
+                <path fill="#335cce" d="M109 93C144 87 161 116 220 72v47H104z"/>
+                <path fill="#163a9d" d="M90 91C136 78 146 128 218 87v36H106z"/>
+              </g>
+              <path d="M106 112h115q0 6-7 6H113q-7 0-7-6z"/>
+              <path d="M152 112h23q0 3-3 3h-17q-3 0-3-3z" fill="#afc7e8"/>
+              <path d="m148 67 6 24 5-8 10-2z" fill="white" stroke="#224385" stroke-width="1.5"/>
+            </g>
+            <g fill="none" stroke="#5689e3" stroke-width="2" stroke-linecap="round">
+              <path d="M174 24h10q12 0 12 12v5" stroke-dasharray="2 5"/>
+              <path d="m192 38 4 5 4-5"/>
+            </g>
+          </svg>
+          <h2 data-t="share"></h2>
+          <p data-t="shareTip"></p>
+          <button id="host" aria-describedby="scope">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14V6q0-2 2-2h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2zm9 2v4m-4 0h8M9 10h6m-3-3v6"/></svg>
+            <span data-t="host"></span>
+          </button>
+        </div>
+      </div>
+      <div class="footnote">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM9 12l2 2 4-5"/></svg>
+        <p id="scope"></p>
+      </div>
+    </section>
+
+    <section id="session" class="sheet" hidden aria-labelledby="heading">
+      <span id="signal" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 14V6q0-2 2-2h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2zm9 2v4m-4 0h8"/><path id="indicator" d="M8 10h8"/></svg>
+      </span>
+      <h2 id="heading" tabindex="-1"></h2>
+      <p id="guide"></p>
+      <div id="ticket" hidden>
+        <label class="sr" data-t="invite" for="ticketValue"></label>
+        <input id="ticketValue" dir="ltr" readonly spellcheck="false">
+        <button id="copy" class="primary">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15q-2 0-2-2V5q0-2 2-2h8q2 0 2 2"/></svg>
+          <span data-t="copy"></span>
+        </button>
+        <p id="expiry"></p>
+      </div>
+      <div id="verify" hidden>
+        <p data-t="verify"></p>
+        <strong id="code" dir="ltr"></strong>
+        <p id="permission" hidden data-t="permission"></p>
+      </div>
+      <p id="hotkey" hidden></p>
+      <div class="choices">
+        <button id="cancel"></button>
+        <button id="viewOnly" hidden data-t="viewOnly"></button>
+        <button id="approve" class="primary" hidden data-t="approve"></button>
+      </div>
+    </section>
+  </main>
+
+  <section id="viewer" hidden>
+    <div class="bar" role="group" aria-keyshortcuts="F6">
+      <span id="access"><span aria-hidden="true"></span><span id="accessText"></span></span>
+      <span id="stats" dir="auto"></span>
+      <div class="tools">
+        <button id="mode" class="quiet">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2zM6 15l3-3 2 2 4-5 3 4"/></svg>
+          <span class="wide"></span>
+        </button>
+        <button id="map" class="quiet" aria-pressed="false">⌘ ⇄ Ctrl</button>
+        <button id="shortcuts" popovertarget="keys" class="quiet">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8"/></svg>
+          <span class="wide" data-t="shortcuts"></span>
+        </button>
+        <button id="type" class="quiet" aria-haspopup="dialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8V5h14v3m-7-3v14m-4 0h8"/></svg>
+          <span class="wide" data-t="type"></span>
+        </button>
+        <button id="fullscreen" class="quiet">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+        </button>
+        <button id="stop" class="danger">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></svg>
+          <span class="wide" data-t="stop"></span>
+        </button>
+      </div>
+    </div>
+    <div id="stage">
+      <video id="video" playsinline autoplay muted disablepictureinpicture disableremoteplayback tabindex="0" aria-describedby="escapeHint"></video>
+      <span id="escapeHint" class="sr"></span>
+    </div>
+    <div id="keys" popover>
+      <button data-key="copy" data-t="remoteCopy"></button>
+      <button data-key="paste" data-t="remotePaste"></button>
+      <button data-key="undo" data-t="undo"></button>
+      <button data-key="switch" data-t="switch"></button>
+      <button data-key="release" data-t="release"></button>
+    </div>
+  </section>
+
+  <aside id="notice" role="status"></aside>
+
+  <dialog id="settings" aria-labelledby="networkHeading">
+    <form autocomplete="off">
+      <h2 id="networkHeading" data-t="network"></h2>
+      <div class="fields">
+        <p data-t="networkTip" id="networkTip"></p>
+        <label for="server" data-t="server"></label>
+        <input id="server" dir="ltr" aria-describedby="networkTip validation" spellcheck="false" placeholder="wss://signal.example.org">
+        <details>
+          <summary data-t="turnSetup"></summary>
+          <p id="turnTip" data-t="turnTip"></p>
+          <label for="turn" data-t="turn"></label>
+          <input id="turn" dir="ltr" aria-describedby="turnTip validation" spellcheck="false" placeholder="turns:turn.example.org:5349">
+          <div class="account">
+            <div>
+              <label for="username" data-t="username"></label>
+              <input id="username" spellcheck="false">
+            </div>
+            <div>
+              <label for="credential" data-t="credential"></label>
+              <input id="credential" type="password" autocomplete="new-password">
+            </div>
+          </div>
+        </details>
+      </div>
+      <p id="validation" role="alert"></p>
+      <div class="choices">
+        <button type="button" data-close data-t="cancel"></button>
+        <button type="submit" class="primary" data-t="apply"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="typing" aria-labelledby="typeHeading">
+    <form>
+      <h2 id="typeHeading" data-t="type"></h2>
+      <label for="text" data-t="text"></label>
+      <textarea id="text" rows="4" spellcheck="false" required maxlength="1024" autofocus></textarea>
+      <div class="choices">
+        <button type="button" data-close data-t="cancel"></button>
+        <button id="sendText" type="submit" class="primary" data-t="send"></button>
+      </div>
+    </form>
+  </dialog>
+  <script src="shell.js"></script>
+  <script src="protocol.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>

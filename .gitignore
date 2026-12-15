@@ -1,0 +1,8 @@
+node_modules/
+native/bin/
+dist/
+.cache/
+.DS_Store
+.env*
+*.log
+test-results/

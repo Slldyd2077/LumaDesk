@@ -1,0 +1,110 @@
+'use strict'
+
+const { spawn } = require('node:child_process')
+const { join } = require('node:path')
+const { createInterface } = require('node:readline')
+const { keyNumber } = require('./keys.cjs')
+
+function inputBounds(display) {
+  const { bounds, scaleFactor } = display
+  if (process.platform !== 'win32') return bounds // Quartz uses global points, even on Retina.
+  if (process.versions.electron) {
+    // An adjacent monitor's origin is not necessarily bounds.x * scaleFactor.
+    return require('electron').screen.dipToScreenRect(null, bounds)
+  }
+  // Plain Node tests have no Electron screen service.
+  return { ...bounds, width: Math.round(bounds.width * scaleFactor), height: Math.round(bounds.height * scaleFactor) }
+}
+
+function unit(n) { return Number.isFinite(n) && n >= 0 && n <= 1 }
+function delta(n) { return Number.isFinite(n) && Math.abs(n) <= 8192 }
+
+// Only the fields below ever reach the child. Never pass an untrusted message
+// verbatim to an OS API, subprocess, or logging sink.
+function translate(event, bounds, platform = process.platform) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return null
+  const { type, down } = event
+  if (type === 'release') return { type }
+  if (type === 'key') {
+    const code = keyNumber(event.code, platform)
+    return typeof down === 'boolean' && Number.isInteger(code) ? { type, code, down } : null
+  }
+  if (type === 'text') {
+    const { text } = event
+    if (typeof text !== 'string' || !text.length || text.length > 4096 || !text.isWellFormed() || text.includes('\0')) return null
+    return { type, text }
+  }
+  if (!unit(event.x) || !unit(event.y)) return null
+  const point = {
+    type,
+    x: bounds.x + Math.round(event.x * (bounds.width - 1)),
+    y: bounds.y + Math.round(event.y * (bounds.height - 1))
+  }
+  if (type === 'move') return point
+  if (type === 'button') {
+    const { button, clicks = 1 } = event
+    if (![0, 1, 2].includes(button) || ![1, 2, 3].includes(clicks) || typeof down !== 'boolean') return null
+    return { ...point, button, down, clicks }
+  }
+  if (type === 'wheel' && delta(event.dx) && delta(event.dy)) {
+    return { ...point, dx: event.dx, dy: event.dy }
+  }
+  return null
+}
+
+// One helper per approved host session. The caller revokes access on any
+// error, sends release on viewer blur, and closes on disconnect/display change.
+function createInput({ display, dryRun = false, onError = () => {}, onTrace = () => {} }) {
+  if (!['darwin', 'win32'].includes(process.platform)) throw new Error('Unsupported input platform')
+  if (typeof dryRun !== 'boolean') throw new TypeError('dryRun must be a boolean')
+  const bounds = inputBounds(display)
+  if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isSafeInteger) ||
+    bounds.width < 1 || bounds.height < 1) throw new Error('Invalid host display')
+  const filename = process.platform === 'win32' ? 'input.exe' : 'input'
+  const child = spawn(join(__dirname, 'bin', filename), [dryRun ? '--dry-run' : '--session'], {
+    stdio: ['pipe', dryRun ? 'pipe' : 'ignore', 'pipe'], windowsHide: true
+  })
+  let closed = false
+  let failed = false
+  let diagnostic = ''
+  const exited = new Promise(resolve => child.once('close', resolve))
+  function close() {
+    if (!closed) {
+      closed = true
+      child.stdin.end() // EOF releases all held keys and buttons in the helper.
+    }
+    return exited
+  }
+  function fail(error) {
+    if (failed) return
+    failed = true
+    close()
+    onError(error)
+  }
+  child.once('error', fail)
+  child.stdin.on('error', fail)
+  child.stderr.on('data', chunk => { diagnostic = (diagnostic + chunk).slice(-256) })
+  if (dryRun) {
+    createInterface({ input: child.stdout }).on('line', line => {
+      try { onTrace(JSON.parse(line)) } catch (error) { fail(error) }
+    })
+  }
+  child.on('close', code => {
+    if (!closed || code !== 0) fail(new Error(diagnostic.trim() || 'Input helper stopped'))
+  })
+
+  function send(event) {
+    if (closed) return false
+    const packet = translate(event, bounds)
+    if (!packet) return false
+    if (child.stdin.writableLength > 16384) {
+      fail(new Error('Host input queue stalled'))
+      return false
+    }
+    child.stdin.write(JSON.stringify(packet) + '\n')
+    return true
+  }
+  return { send, close }
+}
+
+module.exports = { createInput, translate }

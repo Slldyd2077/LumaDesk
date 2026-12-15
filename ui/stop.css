@@ -1,0 +1,6 @@
+body { margin:0; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between;
+  height:40px; padding:5px 7px 5px 13px; font:13px system-ui; color:white; background:#16254a; -webkit-app-region:drag }
+button { font:inherit; font-weight:600; padding:5px 12px; background:#af2137; border:0; color:white; border-radius:6px; -webkit-app-region:no-drag }
+button:hover { background:#ce2a42 }
+button:focus-visible { outline:2px solid white }
+kbd { font:12px system-ui; color:#cedbf2 }

@@ -1,0 +1,29 @@
+{
+  "name": "lumadesk",
+  "productName": "LumaDesk",
+  "version": "0.1.0",
+  "description": "Remote desktop for people and computer use agents",
+  "license": "Apache-2.0",
+  "author": "LumaDesk contributors",
+  "repository": "github:Slldyd2077/LumaDesk",
+  "private": true,
+  "main": "src/main.cjs",
+  "engines": {"node": ">=22.12"},
+  "scripts": {
+    "build:native": "node native/build.cjs",
+    "start": "npm run build:native && electron .",
+    "signal": "node signaling/server.cjs",
+    "test": "node --test test/*.test.cjs",
+    "package": "node scripts/package.cjs",
+    "e2e": "node test/session.cjs"
+  },
+  "dependencies": {
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "44.7.0",
+    "playwright": "1.66.0",
+    "sharp": "0.34.5"
+  }
+}

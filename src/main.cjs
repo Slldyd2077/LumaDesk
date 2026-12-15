@@ -1,0 +1,206 @@
+'use strict'
+
+const { app, BrowserWindow, ipcMain, clipboard, screen, globalShortcut, desktopCapturer,
+  session, systemPreferences, Menu, powerMonitor } = require('electron')
+const { networkInterfaces } = require('node:os')
+const { join } = require('node:path')
+const { pathToFileURL } = require('node:url')
+const { listen } = require('../signaling/server.cjs')
+const { createInput } = require('../native/index.cjs')
+const protocol = require('../ui/protocol.js')
+const html = join(__dirname, '../ui/index.html')
+const stopKey = 'CommandOrControl+Alt+Shift+D'
+const rehearsal = process.env.LUMA_DRY_RUN === '1'
+const mac = process.platform === 'darwin'
+if (!mac) app.setAppUserModelId('io.github.slldyd2077.lumadesk')
+const preferences = {
+  sandbox: true, contextIsolation: true, nodeIntegration: false,
+  webSecurity: true, backgroundThrottling: false, devTools: !app.isPackaged
+}
+let win, localServer, active, keyboard, pending
+let generation = 0
+if (rehearsal) globalThis.lumaTraces = []
+
+function links(args) {
+  const raw = args.find(v => v.startsWith('lumadesk://'))
+  if (!raw) return
+  try { protocol.parse(raw) } catch { return }
+  if (!win || win.webContents.isLoading()) pending = raw
+  else {
+    win.webContents.send('link', raw)
+    win.show()
+  }
+}
+app.on('open-url', (e, url) => { e.preventDefault(); links([url]) })
+app.on('second-instance', (_e, args) => { links(args); win?.show() })
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  links(process.argv)
+  app.whenReady().then(boot)
+}
+
+function trust(event) {
+  return win && !win.isDestroyed() && event.sender === win.webContents &&
+    event.senderFrame === win.webContents.mainFrame && event.senderFrame.url === pathToFileURL(html).href
+}
+function stop(notify = true) {
+  generation++
+  keyboard = false
+  localServer?.close()
+  localServer = null
+  const old = active
+  active = null
+  if (old) {
+    clearInterval(old.watchdog)
+    globalShortcut.unregister(stopKey)
+    old.input?.close()
+    if (old.bar && !old.bar.isDestroyed()) old.bar.destroy()
+  }
+  if (win && !win.isDestroyed()) {
+    if (win.isFullScreen()) win.setFullScreen(false)
+    if (notify) win.webContents.send('end')
+  }
+}
+function pin(s, lang) {
+  const { x, y, width } = s.display.workArea
+  const bar = new BrowserWindow({
+    width: 340, height: 40, x: Math.round(x + width / 2 - 170), y: y + 6,
+    show: false, alwaysOnTop: true, frame: false, resizable: false,
+    maximizable: false, minimizable: false, skipTaskbar: true,
+    webPreferences: { ...preferences, preload: join(__dirname, 'stop.cjs') }
+  })
+  s.bar = bar
+  bar.setContentProtection(true)
+  bar.setAlwaysOnTop(true, 'screen-saver')
+  if (mac) bar.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  bar.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  bar.webContents.on('will-navigate', e => e.preventDefault())
+  bar.once('closed', () => { if (active === s) stop() })
+  bar.webContents.once('render-process-gone', () => { if (active === s) stop() })
+  return bar.loadFile(join(__dirname, '../ui/stop.html'), {
+    query: { lang: lang === 'zh' ? 'zh' : 'en', control: s.input ? '1' : '0' }
+  }).then(() => { if (active === s) bar.showInactive() })
+}
+function canControl() {
+  return rehearsal || !mac || systemPreferences.isTrustedAccessibilityClient(false)
+}
+async function approve(control, lang) {
+  if (active || (control && !canControl())) throw Error('Permission')
+  const s = { display: screen.getPrimaryDisplay(), started: Date.now(), last: Date.now(), beat: Date.now() }
+  if (!rehearsal && !globalShortcut.register(stopKey, () => stop())) throw Error('Shortcut')
+  active = s
+  try {
+    if (control) {
+      s.input = createInput({
+        display: s.display, dryRun: rehearsal, onError: () => { if (active === s) stop() },
+        onTrace: event => { if (rehearsal && globalThis.lumaTraces.length < 500) globalThis.lumaTraces.push(event) }
+      })
+    }
+    s.watchdog = setInterval(() => {
+      const now = Date.now()
+      if (now - s.started > 4 * 3600000 || (s.input && now - s.last > 1800000) ||
+          now - s.beat > 30000) stop()
+    }, 2000)
+    if (!rehearsal) await pin(s, lang)
+    if (active !== s) throw Error('Ended')
+    s.capture = true
+  } catch (error) {
+    if (active === s) stop(false)
+    throw error
+  }
+}
+function protectCapture() {
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(_wc === win.webContents && permission === 'display-capture' && !!active)
+  })
+  session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
+    const s = active
+    if (!s?.capture || request.frame !== win.webContents.mainFrame || request.audioRequested) return callback({})
+    s.capture = false
+    try {
+      const list = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
+      const source = list.find(item => item.display_id === String(s.display.id)) ||
+        (list.length === 1 && screen.getAllDisplays().length === 1 ? list[0] : null)
+      callback(source && active === s ? { video: source } : {})
+    } catch { callback({}) }
+  })
+}
+async function lan(room) {
+  if (active || localServer || !/^[a-f0-9]{64}$/.test(room)) throw Error('Room')
+  const id = ++generation
+  const addresses = Object.values(networkInterfaces()).flat()
+    .filter(n => n.family === 'IPv4' && !n.internal).map(n => n.address)
+  const host = rehearsal ? '127.0.0.1' : addresses.find(ip => {
+    try { return !!protocol.endpoint('ws://' + ip) } catch { return false }
+  })
+  if (!host) throw Error('LAN')
+  const service = await listen({ host, onlyRoom: room, capacity: 1 })
+  if (id !== generation) { service.close(); throw Error('Cancelled') }
+  localServer = service
+  return service.address
+}
+function boot() {
+  win = new BrowserWindow({
+    width: 1000, height: 680, minWidth: 320, minHeight: 420,
+    show: false, autoHideMenuBar: true,
+    webPreferences: { ...preferences, preload: join(__dirname, 'preload.cjs') }
+  })
+  Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null)
+  const wc = win.webContents
+  protectCapture()
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }))
+  wc.on('will-navigate', event => event.preventDefault())
+  wc.on('will-attach-webview', event => event.preventDefault())
+  wc.on('before-input-event', (event, input) => {
+    if (!keyboard || input.isComposing || input.code === 'Escape' ||
+        (input.type !== 'keyDown' && input.type !== 'keyUp')) return
+    if (input.code === 'F6') {
+      event.preventDefault()
+      if (input.type === 'keyDown') wc.send('toolbar')
+      return
+    }
+    if (input.code === 'KeyD' && input.alt && input.shift && (mac ? input.meta : input.control)) {
+      event.preventDefault()
+      stop()
+      return
+    }
+    event.preventDefault()
+    wc.send('key', { type: 'key', code: input.code, down: input.type === 'keyDown' })
+  })
+  ipcMain.handle('desk', async (event, action, data) => {
+    if (!trust(event)) throw Error('Sender')
+    switch (action) {
+      case 'lan': return lan(data)
+      case 'permission': return canControl()
+      case 'approve': return approve(data.control === true, data.lang)
+      case 'fullscreen': return win.setFullScreen(!win.isFullScreen())
+      case 'copy':
+        protocol.parse(data)
+        clipboard.writeText(data)
+        return
+      default: throw Error('Action')
+    }
+  })
+  ipcMain.on('session', (event, action, data) => {
+    if (action === 'stop' && active?.bar?.webContents === event.sender) return stop()
+    if (!trust(event)) return
+    if (action === 'disarm') stop(false)
+    if (action === 'keyboard') keyboard = data === true
+    if (action === 'heartbeat' && active) active.beat = Date.now()
+    if (action === 'online' && !rehearsal && active?.bar) win.minimize()
+    if (action === 'input' && active?.input && active.input.send(data)) active.last = Date.now()
+  })
+  for (const name of ['display-removed', 'display-metrics-changed', 'display-added']) {
+    screen.on(name, () => { if (active) stop() })
+  }
+  for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => stop())
+  wc.on('render-process-gone', () => { stop(false); app.quit() })
+  wc.on('did-start-navigation', () => stop(false))
+  wc.on('did-finish-load', () => {
+    if (pending) { wc.send('link', pending); pending = null }
+    if (!rehearsal) win.show()
+  })
+  win.on('close', () => stop(false))
+  win.on('closed', () => app.quit())
+  win.loadFile(html)
+}

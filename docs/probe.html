@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>LumaDesk · Offline test</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; min-width: 300px; min-height: 360px; height: 100svh;
+    display: grid; grid-template: repeat(3, 28px) / repeat(3, 28px);
+    place-content: space-between; padding: 6px; background-color: #f6f8fc;
+    background-image: radial-gradient(#ccd4e1 0.8px, transparent 1px);
+    background-size: 20px 20px; color: #152745; font: 15px system-ui, sans-serif }
+  button, input { font: inherit }
+  button { padding: 0; border: none; border-radius: 6px; color: white;
+    background: #153d88; font-weight: 650; cursor: pointer }
+  button:hover { background: #0d2c66 }
+  :focus-visible { outline: 3px solid #eb7909; outline-offset: 2px }
+  section { position: absolute; left: 50%; width: min(84vw, 460px);
+    transform: translate(-50%, -50%); text-align: center; display: grid; gap: 6px }
+  #read { top: max(90px, 25svh) }
+  #write { top: max(270px, 75svh) }
+  output { display: block; background: #152745; color: white; border-radius: 8px;
+    font: bold 20px/38px ui-monospace, monospace; white-space: pre; overflow: hidden }
+  output.light { background: white; color: #152745 }
+  code { font: 12px/1.4 ui-monospace, monospace; color: #9a224d; background: white;
+    padding: 1px 4px; user-select: none }
+  label { font-size: 13px; color: #415370 }
+  input { min-width: 0; width: 100%; border: 1px solid #8493aa; border-radius: 6px;
+    color: #152745; background: white; padding: 7px 10px; text-align: center }
+  small { color: #415370; font-size: 11px }
+</style>
+<body>
+  <button>A</button><button>B</button><button>C</button>
+  <button>D</button><button>E</button><button>F</button>
+  <button>G</button><button>H</button><button>I</button>
+  <section id="read">
+    <strong>LumaDesk · Offline test</strong>
+    <output id="hits" aria-label="Hits">0</output>
+    <small>Code · 读数　<code id="token"></code></small>
+  </section>
+  <section id="write">
+    <label for="answer">Answer · 答案</label>
+    <input id="answer" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off">
+    <small>Reload to reset · 刷新重置</small>
+  </section>
+  <script>
+    const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const random = crypto.getRandomValues(new Uint8Array(6));
+    document.getElementById('token').textContent =
+      Array.from(random, byte => alphabet[byte % alphabet.length]).join('');
+    const hits = document.getElementById('hits');
+    let count = 0;
+    let recent = '';
+    document.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      if (event.target.closest('#answer')) return;
+      const button = event.target.closest('button');
+      recent = (recent + (button ? button.textContent : '×')).slice(-10);
+      hits.classList.toggle('light');
+      hits.value = ++count + '  ' + recent;
+    });
+  </script>
+</body>
+</html>
