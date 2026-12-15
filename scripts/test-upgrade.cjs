@@ -42,7 +42,14 @@ function check(m,expected,...args) {
   }
 }
 function remove(){
-  if(win)execFileSync(path.join(root,'unins000.exe'),['/VERYSILENT','/NORESTART'])
+  if(win){
+    // Inno can return before its cleanup process deletes the uninstaller.
+    execFileSync('powershell.exe',['-NoProfile','-Command',
+      "$p=Start-Process -Wait -PassThru -FilePath (Join-Path $env:LOCALAPPDATA 'Programs\\LumaDesk\\unins000.exe') -ArgumentList '/VERYSILENT','/NORESTART'; exit $p.ExitCode"])
+    const until=Date.now()+30000
+    while(fs.existsSync(root) && Date.now()<until) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,250)
+    if(fs.existsSync(root))throw Error('Uninstaller left entries: '+fs.readdirSync(root).join(', '))
+  }
   else fs.rmSync(root,{recursive:true})
   assert(!fs.existsSync(exe))
 }
