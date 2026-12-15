@@ -80,6 +80,9 @@ async function verify(dpr,theme,lang) {
             backgroundThrottling:false,preload:path+'/src/'+kind+'.cjs'}})
         await win.loadFile(path+'/ui/'+kind+'.html',{query:{lang,n:'2',label:'Studio',
           dimensions:'2560 × 1440 · 150%',screens:'1,2',control:'1'}})
+        // The Windows compositor cannot capture a never-shown native window.
+        // Only the disposable hosted runner may display the synthetic badge.
+        if(process.env.GITHUB_ACTIONS==='true' && process.env.RUNNER_ENVIRONMENT==='github-hosted')win.showInactive()
       },{kind,lang})])
       await badge.emulateMedia({colorScheme:theme})
       await badge.waitForFunction(()=>!!document.querySelector('strong').textContent)
