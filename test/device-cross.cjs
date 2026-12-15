@@ -73,10 +73,10 @@ function control(){
 }
 async function trial(){
   const env=lab()
-  let bus,stage='boot'
+  let bus,stage='boot',current
   const result={platform:process.platform,version:require('../package.json').version,checks:{}}
   try{
-    let app=await env.boot(local,{lang:'en'})
+    let app=current=await env.boot(local,{lang:'en'})
     let p=app.page
     bus=control()
     stage='ready'
@@ -116,7 +116,26 @@ async function trial(){
     await app.close()
     await bus.sync('out')
     const boot=performance.now()
-    app=await env.boot(local,{lang:'en'})
+    app=current=await env.boot(local,{lang:'en'})
+    await app.page.evaluate(()=>{
+      const d=window.connectionLog=[]
+      const put=(kind,value)=>{if(d.length<80)d.push({ms:Math.round(performance.now()),kind,value})}
+      const old=shell.set
+      shell.set=(state,data)=>{put('phase',state);return old(state,data)}
+      const Native=window.RTCPeerConnection
+      window.RTCPeerConnection=class extends Native{
+        constructor(...args){
+          super(...args)
+          for(const name of ['connectionState','iceConnectionState','iceGatheringState','signalingState']){
+            this.addEventListener(name.toLowerCase()+'change',()=>put(name,this[name]))
+          }
+          this.addEventListener('icecandidate',ev=>{if(ev.candidate)put('candidateType',ev.candidate.type)})
+        }
+      }
+      const row=()=>[...document.querySelectorAll('#deviceHome .deviceRow')].map(r=>r.dataset.status).join()
+      new MutationObserver(()=>put('availability',row())).observe(document.getElementById('deviceHome'),{
+        subtree:true,attributeFilter:['data-status']})
+    })
     p=app.page
     await app.waitOnline()
     check((await app.snap()).rows[0].id===id)
@@ -130,6 +149,7 @@ async function trial(){
       const t=performance.now()
       if(viewer){
         await app.row(other).locator('.deviceConnect').click()
+        stage='await-viewer-'+round
         await app.live()
         const startMs=Math.round(performance.now()-t)
         const box=await p.locator('#video').boundingBox()
@@ -139,6 +159,7 @@ async function trial(){
         result.checks.viewer={startMs,route}
       }else{
         await p.waitForSelector('body[data-state=sharing]',{timeout:34000})
+        stage='await-capture-'+round
         await app.wait(()=>captureCount===1)
         check((await app.meta()).notices===0)
         const end=Date.now()+12000
@@ -171,6 +192,15 @@ async function trial(){
     process.exitCode=1
   }finally{
     bus?.close()
+    if(current) {
+      result.trace=await current.page.evaluate(()=>({activity:window.connectionLog||[],captures:window.captureCount,
+        scene:document.body.dataset.state,feed:document.getElementById('viewer').dataset.feed})).catch(()=>null)
+      result.client=await current.app.evaluate(()=>{
+        const d=globalThis.labDirectory.directory
+        return {pending:d.pending.size,active:d.sessions.size,displaysQueried:globalThis.labState.screenCount,
+          status:d.list().map(r=>[r.status,r.error,r.here]),socket:d.bus?.counters()}
+      }).catch(()=>null)
+    }
     await env.cleanup()
     fs.writeFileSync(join(dest,'summary.json'),JSON.stringify(result,null,2))
     console.log('Isolated peer trial',result)
