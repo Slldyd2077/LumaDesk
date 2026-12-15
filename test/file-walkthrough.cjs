@@ -1,0 +1,150 @@
+'use strict'
+
+// Real WebRTC and real file receipts. Only the user content and device
+// identities are synthetic. Recording delays pace the operator, never the queue.
+const fs=require('node:fs/promises')
+const path=require('node:path')
+const os=require('node:os')
+const assert=require('node:assert/strict')
+const {createHash,randomBytes}=require('node:crypto')
+const {chromium}=require(process.env.DESKTOP_PLAYWRIGHT || 'playwright')
+const {setTimeout:delay}=require('node:timers/promises')
+const {endpoint}=require('./agent-files.cjs')
+const {listen}=require('../signaling/server.cjs')
+const dir=process.env.LUMA_FILES_OUTPUT
+const hold=async(ms=800)=>{if(dir) await delay(ms)}
+const digest=data=>createHash('sha256').update(data).digest('hex')
+async function main(){
+  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'luma-file-walk-'))
+  const a=path.join(tmp,'Studio'),b=path.join(tmp,'Review')
+  const server=await listen()
+  const browser=await chromium.launch()
+  const clients=[]
+  if(dir) await fs.mkdir(dir,{recursive:true})
+  const before=!!process.env.LUMA_UI_SOURCE
+  const results={source:before?'baseline':'candidate',bytes:0}
+  try{
+    await fs.mkdir(a);await fs.mkdir(b)
+    await fs.mkdir(path.join(a,'Exports'));await fs.mkdir(path.join(b,'Archive'))
+    const large=randomBytes(2*1024*1024+21)
+    const file='Desktop 04.bin'
+    const reply='联调反馈.txt'
+    const note='LumaDesk test\r\n屏幕 1\r\nWindows → macOS'
+    await fs.writeFile(path.join(a,file),large)
+    await fs.writeFile(path.join(a,'Project.md'),'# Interface review\n')
+    await fs.writeFile(path.join(a,'Schedule.csv'),'Step,Phase\n1,Review\n')
+    await fs.writeFile(path.join(a,'界面规范.txt'),'UI design')
+    await fs.writeFile(path.join(b,reply),'previous')
+    await fs.writeFile(path.join(b,'Archive',reply),note)
+    await fs.writeFile(path.join(b,'Notes.md'),'# Feedback')
+    await fs.writeFile(path.join(b,'Display.json'),'{"scale":150}')
+    const opts={viewport:{width:1200,height:840},theme:'dark'}
+    const host=await endpoint(browser,'win32',true,server.address,b,'zh-CN',opts)
+    clients.push(host)
+    const viewer=await endpoint(browser,'darwin',false,server.address,a,'zh-CN',opts)
+    clients.push(viewer)
+    const h=host.page,v=viewer.page
+    const shot=async label=>{
+      if (dir) await v.screenshot({path:path.join(dir,label+'.png'),scale:'css'})
+    }
+    await h.click('#host')
+    await h.waitForSelector('#ticketValue')
+    await v.fill('#invite',await h.inputValue('#ticketValue'))
+    await v.click('#join')
+    await h.waitForSelector('#approve')
+    assert.equal(await h.textContent('#code'),await v.textContent('#code'))
+    await h.fill('#shareName','Atlas')
+    await h.click('#folderConsent summary')
+    await h.click('#chooseRoot')
+    await h.check('#transferConsent')
+    await h.click('#approve')
+    await v.waitForSelector('#viewer[data-feed=live]')
+    await v.click('#focusAgent')
+    await hold(900)
+    await v.click('#filesButton')
+    await v.waitForSelector('.chooseLocal')
+    await hold()
+    await shot('01-local-folder')
+    await v.click('.chooseLocal')
+    const local=v.locator('[data-side=local]'),remote=v.locator('[data-side=remote]')
+    const send=local.locator('li').filter({hasText:file}).locator('.queueItem')
+    const getRect=()=>send.boundingBox()
+    await send.waitFor()
+    await remote.locator('.queueItem').first().waitFor()
+    await hold()
+    const origin=await getRect()
+    await shot('02-browsers')
+    await send.click()
+    const job=v.locator('#fileQueue li').first()
+    await job.locator('.toggleJob').click()
+    await v.waitForSelector('#fileQueue li[data-phase=paused]')
+    await hold()
+    await shot('03-paused')
+    assert.deepEqual(await getRect(),origin,'File row moved under the cursor')
+    await job.locator('.toggleJob').click()
+    await v.waitForFunction(()=>['running','verifying','complete'].includes(document.querySelector('#fileQueue li')?.dataset.phase))
+    await shot('04-stream')
+    await v.waitForSelector('#fileQueue li[data-phase=complete]',{timeout:120000})
+    assert.equal(digest(await fs.readFile(path.join(b,file))),digest(large))
+    await hold()
+    await shot('05-sent')
+    assert.deepEqual(await getRect(),origin)
+    await v.click('#receiveFiles')
+    const input=remote.locator('input')
+    assert.equal(await input.evaluate(el=>el===document.activeElement),true)
+    await input.fill('反馈')
+    await hold(460)
+    await input.press('Enter')
+    const selection=remote.locator('li').filter({hasText:'Archive/'}).locator('.queueItem')
+    await selection.waitFor()
+    assert.equal(await remote.locator('.queueItem').count(),2)
+    await hold()
+    await shot('06-search')
+    await selection.click()
+    await v.waitForFunction(()=>document.querySelectorAll('#fileQueue [data-phase=complete]').length===2)
+    assert.equal(await fs.readFile(path.join(a,reply),'utf8'),note)
+    await hold(1050)
+    await shot('07-received')
+    assert.deepEqual(await getRect(),origin)
+    await v.click('#sendFiles')
+    await send.click()
+    await v.waitForSelector('#fileQueue li[data-phase=failed]')
+    assert.equal(digest(await fs.readFile(path.join(b,file))),digest(large))
+    await hold()
+    await shot('08-conflict')
+    if(!before) {
+      assert.ok((await v.textContent('#queueSummary')).includes('2 / 3'))
+      assert.ok((await v.textContent('#queueSummary')).includes('失败'))
+      const geometry=await v.evaluate(()=>{
+        const q=document.getElementById('queueDock').getBoundingClientRect()
+        const p=document.getElementById('filePanes').getBoundingClientRect()
+        return {bottom:p.bottom,top:q.top}
+      })
+      assert.ok(geometry.bottom<=geometry.top+1,'Queue overlaps a file pane')
+    }
+    results.bytes=large.length
+    results.sourceAction=origin
+    results.movement=0
+    results.states=['complete','complete','failed']
+    await v.click('#clearJobs')
+    await v.waitForFunction(()=>!document.querySelector('#fileQueue li'))
+    await hold()
+    await v.keyboard.press('Escape')
+    await hold(400)
+    assert.equal(await v.getAttribute('#viewer','data-feed'),'local')
+    await v.click('#resume')
+    await hold(400)
+    await v.click('#stop')
+    await h.waitForSelector('body[data-state=ended]')
+    for(const client of clients)assert.deepEqual(client.errors,[])
+    console.log('Both file receipts verified, conflict preserved original, source stayed put',results)
+    if(dir)await fs.writeFile(path.join(dir,'results.json'),JSON.stringify(results,null,2))
+  } finally {
+    for(const c of clients)await c.close()
+    if(dir&&clients.length===2)await clients[1].page.video().saveAs(path.join(dir,'viewer.webm'))
+    server.close()
+    await browser.close()
+    await fs.rm(tmp,{recursive:true,force:true,maxRetries:3})
+  }
+}
+main().catch(e=>{console.error(e.stack);process.exitCode=1})

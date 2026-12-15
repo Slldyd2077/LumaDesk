@@ -147,6 +147,18 @@ async function review(browser,caseRow,record=false){
     await take('home')
     await page.click('#network')
     await take('network')
+    if(!comparison) {
+      const focused=()=>show(()=>document.activeElement.id)
+      assert.equal(await focused(),'lan')
+      await page.keyboard.press('Tab')
+      assert.equal(await focused(),'buffered')
+      await page.keyboard.press('Shift+Tab')
+      assert.equal(await focused(),'lan')
+      await page.keyboard.press('Shift+Tab')
+      assert.ok(await show(()=>document.activeElement.matches('#settings button.primary')))
+      await page.keyboard.press('Tab')
+      assert.equal(await focused(),'lan')
+    }
     await page.keyboard.press('Escape')
     assert.equal(await show(()=>document.activeElement.id),'network')
     await page.fill('#invite','invalid invitation')

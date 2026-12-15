@@ -523,6 +523,12 @@
       $('windowsKeys').hidden = data.platform !== 'win32'
       if (data.platform && data.platform === data.local) $('map').hidden = true
       displayMapping(!!data.cross)
+      for(const item of $('keys').querySelectorAll('button[data-key] kbd')){
+        const key=item.dataset.shortcut
+        if(!key) continue
+        const mac=data.platform==='darwin'
+        item.textContent=key==='Tab'?(mac?'⌘ Tab':'Alt Tab'):(mac?'⌘ ':'Ctrl ')+key
+      }
       $('literal').setAttribute('aria-pressed',String(!!data.literal))
       if (data.agent) focusAgent(true)
       feed(data.pending ? 'waiting' : 'live')
@@ -589,6 +595,7 @@
     showPairing()
     $('settings').showModal()
     $('settings').querySelector('.fields').scrollTop = 0
+    $(choice).focus({preventScroll:true})
   }
   $('pairing').onchange = showPairing
   function clearValidation() {
@@ -660,6 +667,12 @@
     $('map').textContent = value
     label('map',t('map')+' · '+value)
   }
+  document.addEventListener('focusin',event=>{
+    const menu=$('keys')
+    if(menu.matches(':popover-open') && event.target!==$('shortcuts') && !menu.contains(event.target)) {
+      menu.hidePopover()
+    }
+  })
   $('keys').addEventListener('toggle',event=>{
     $('shortcuts').setAttribute('aria-expanded',String(event.newState==='open'))
   })
@@ -694,6 +707,20 @@
   // just dismissed. Never delay a deliberate press elsewhere on the video.
   let lastLocal, dismissed
   for (const modal of document.querySelectorAll('dialog')) {
+    // Keep Tab inside the active modal, including the first and last stop.
+    // Native radio groups have one stop. Collapsed details and permissions
+    // can change while the panel is open, so resolve the edges on demand.
+    modal.addEventListener('keydown', e => {
+      if (e.key!=='Tab' || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
+      const candidates=Array.from(modal.querySelectorAll('button,input,textarea,select,summary,a[href],[tabindex]'))
+      const available=el=>el.tabIndex>=0 && !el.matches(':disabled, [type=radio]:not(:checked)') &&
+        !el.closest('[inert]') && el.checkVisibility({visibilityProperty:true})
+      const edge=e.shiftKey ? candidates.find(available) : candidates.findLast(available)
+      if (e.target!==edge && e.target!==modal) return
+      const next=e.shiftKey ? candidates.findLast(available) : candidates.find(available)
+      e.preventDefault()
+      next?.focus()
+    })
     modal.addEventListener('close',()=>{
       if (lastLocal?.modal===modal && performance.now()-lastLocal.at<450) dismissed=lastLocal
       lastLocal=null
@@ -701,7 +728,7 @@
   }
   document.addEventListener('pointerdown', e => {
     const modal=e.target.closest('dialog')
-    const repeat=dismissed
+    const repeat=dismissed || (lastLocal && !lastLocal.modal.open ? lastLocal : null)
     dismissed=null
     lastLocal=modal?{modal,x:e.clientX,y:e.clientY,button:e.button,at:performance.now()}:null
     if (repeat && e.target===video && e.button===repeat.button && performance.now()-repeat.at<350 &&
@@ -719,6 +746,18 @@
     }
   }, true)
   document.addEventListener('keydown', e => {
+    if ($('keys').matches(':popover-open') && !e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey &&
+        ['ArrowDown','ArrowUp','Home','End'].includes(e.key)) {
+      const options=Array.from($('keys').querySelectorAll('button')).filter(b=>!b.disabled && !b.closest('[hidden]'))
+      const current=options.indexOf(document.activeElement)
+      const step=e.key==='ArrowDown'?1:-1
+      const i=e.key==='Home'?0:e.key==='End'?options.length-1:current<0 ?
+        (step>0?0:options.length-1):(current+step+options.length)%options.length
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      options[i]?.focus()
+      return
+    }
     if (e.key === 'Escape' && $('keys').matches(':popover-open')) {
       e.preventDefault()
       e.stopImmediatePropagation()

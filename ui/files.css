@@ -61,6 +61,9 @@
 .fileList li[data-kind=photo]>.icon { color:var(--accent); }
 .fileList .fileName { min-width:0; user-select:text; }
 .fileName b,.fileName small,.jobDetail b,.jobTarget { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fileName b:has(.suffix) { display:flex; }
+.fileName b span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fileName b .suffix { flex:none; max-width:50%; overflow:hidden; text-overflow:ellipsis; }
 .fileName b,.jobDetail b { font-weight:var(--medium); font-size:var(--small); }
 .fileName small,.fileBytes,.paneFooter small,.jobDetail small { font-size:var(--caption); font-variant-numeric:tabular-nums; }
 .fileBytes { color:var(--secondary); white-space:nowrap; }
@@ -69,9 +72,11 @@
 .rowTools .iconButton { padding:0; }
 .rowTools :is(.queueItem,.browseItem) { gap:var(--s1); font-size:var(--caption); font-weight:var(--medium);
   min-width:78px; border-color:transparent; box-shadow:none; }
-.queueItem:enabled { color:var(--accent); background:var(--selected); }
-.queueItem:enabled:hover { background:var(--selected-hover); }
-.queueItem:enabled:active { color:var(--on-blue); background:var(--blue); }
+.queueItem:enabled { color:var(--accent); background:transparent; }
+.filePane[data-source] .queueItem:enabled { background:var(--selected); }
+.filePane[data-source] .fileList li:focus-within .queueItem:enabled { background:var(--panel); }
+.filePane .rowTools .queueItem:enabled:hover { background:var(--selected-hover); }
+.filePane .rowTools .queueItem:enabled:active { color:var(--on-blue); background:var(--blue); }
 .browseItem { color:var(--secondary); background:transparent; }
 .browseItem:enabled:hover { background:var(--hover); }
 .paneFooter { border-top:1px solid var(--line); color:var(--muted); background:var(--subtle); grid-row:6; min-width:0; }
@@ -83,7 +88,6 @@
 .filePlaceholder { grid-area:5/1/6/2; }
 .selectFolder { grid-row:2/-1; }
 .selectFolder p { max-width:260px; }
-.selectFolder .i24 { color:var(--accent); }
 .selectFolder .chooseLocal { flex:none; }
 #queueDock { display:grid; grid-template-rows:40px minmax(0,1fr); min-width:0; min-height:0;
   border-top:1px solid var(--edge); background:var(--panel); }

@@ -107,6 +107,27 @@ async function verify(host, guest) {
   await v.click('#focusAgent')
   assert.match(await v.title(), /^(Windows|Mac) · [A-Z0-9_-]{4}/)
 
+  // A local dialog dismissal cannot deliver an accidental repeated click.
+  await v.click('#type')
+  const close=await v.locator('#typing [data-close]').boundingBox()
+  const cx=close.x+close.width/2,cy=close.y+close.height/2
+  await clear()
+  await v.mouse.click(cx,cy)
+  await v.mouse.click(cx,cy)
+  assert.equal(await v.getAttribute('#typing','open'),null)
+  assert.deepEqual(await buttons(),[],'Closing a local dialog leaked a repeated press')
+  await v.mouse.click(x,y)
+  assert.deepEqual(await buttons(),[[0,true],[0,false]],'An intentional press was delayed')
+  await v.click('#shortcuts')
+  await clear()
+  await v.keyboard.press('ArrowDown')
+  assert.ok(await v.evaluate(()=>document.activeElement.closest('#keys')!==null))
+  await v.keyboard.press('End')
+  assert.equal(await v.evaluate(()=>document.activeElement.dataset.key),'release')
+  await v.keyboard.press('Escape')
+  assert.equal(await v.evaluate(()=>document.activeElement.id),'shortcuts')
+  assert.deepEqual(await events(),[],'Local navigation reached the remote desktop')
+
   // Light dismissal must not also click the remote desktop.
   await v.click('#shortcuts')
   await clear()

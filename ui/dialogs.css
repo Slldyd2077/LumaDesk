@@ -32,7 +32,10 @@ dialog .choices { position:sticky; bottom:calc(-1 * var(--pad)); margin:var(--s5
 dialog .choices button { min-width:76px; }
 #settings { width:min(500px,calc(100% - 28px)); }
 #settings form { display:flex; flex-direction:column; max-height:calc(100dvh - 44px - var(--pad) * 2); }
-#settings .fields { min-height:0; padding:var(--s1); margin:-4px; overflow:auto; overscroll-behavior:contain; }
+#settings .fields { min-height:0; padding:4px 12px 4px 4px; margin:-4px -12px -4px -4px; overflow:auto;
+  overscroll-behavior:contain; scrollbar-width:thin; }
+#settings .fields label:not(:has(input)) { margin-top:var(--s3); }
+#settings .fields input:not([type=checkbox],[type=radio]) { margin-block:4px; }
 #settings .choices { position:static; margin-top:var(--s4); padding-bottom:0; margin-bottom:0; }
 #settings .choices button { min-height:var(--hit-lg); }
 #settings #validation:not(:empty) { margin-top:var(--s2); }
@@ -50,7 +53,7 @@ dialog .choices button { min-width:76px; }
 #bufferOption { margin-top:var(--s4); }
 #bufferOption label { align-items:flex-start; min-height:24px; }
 #bufferOption p { padding-inline-start:var(--s6); }
-#settings details { margin-top:var(--s4); border-top:1px solid var(--line); padding-top:var(--s2); }
+#settings details { margin-top:var(--s3); border-top:1px solid var(--line); padding-top:var(--s1); }
 #settings details[open] summary { color:var(--accent); }
 #turnTip { margin-block:var(--s1); }
 .account { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 var(--s3); }

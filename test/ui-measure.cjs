@@ -11,7 +11,7 @@ const assert=require('node:assert/strict')
 
 async function setup(page,root) {
   await page.route('**/client.js',r=>r.fulfill({contentType:'text/javascript',body:''}))
-  const version=process.env.LUMA_UI_SOURCE?'0.3.3':require('../package.json').version
+  const version=path.resolve(root)===process.cwd()?require('../package.json').version:'0.3.3'
   await page.addInitScript(({version})=>{
     window.uiBuild=version
     window.desk={platform:navigator.platform.startsWith('Win')?'win32':'darwin',on(){},post(){},
@@ -66,6 +66,31 @@ async function setup(page,root) {
       await settle()
       if(targets.some(id=>$(id).open)) throw Error('Dialog left open')
     }
+    window.liveUpdates=async (diagnostics,n)=>{
+      const ui=window.shell
+      ui.set('viewing',{platform:'win32',control:true,local:'darwin',cross:true,target:'Atlas'})
+      ui.notice('')
+      diag.start(s)
+      if (diagnostics) $('access').click()
+      await settle()
+      const update=i=>{
+        const sample={ageMs:i*1500,sourceWidth:2560,sourceHeight:1600,encodedWidth:1280,encodedHeight:800,
+          receivedWidth:1280,receivedHeight:800,networkRttMs:i%13,codec:'VP8',route:'P2P',
+          presentedFps:36+i%5,sourceFps:48,encodedFps:42,encodeMs:11+i%4/10,packetLossPct:0,bufferMs:3+i%5}
+        diag.sample(s,sample)
+        ui.stats('P2P · '+sample.networkRttMs+' ms RTT · 1280×800 · '+sample.presentedFps+' fps · VP8')
+      }
+      update(0)
+      await settle()
+      window.updateSample=async()=>{
+        for(let i=1;i<=n;i++) { update(i); await tick() }
+      }
+      window.finishSample=()=>{
+        if(diagnostics) $('diagnostics').close()
+        diag.end(s)
+        ui.set('home')
+      }
+    }
     window.workload=cycle
     window.settleUI=settle
   })
@@ -101,9 +126,18 @@ async function sample(browser,root,round) {
   await cdp.send('HeapProfiler.collectGarbage')
   const last=await metrics()
   const delta=k=>after[k]-ready[k]
+  const refresh={}
+  for(const active of [false,true]){
+    await p.evaluate(active=>liveUpdates(active,36),active)
+    const pre=await metrics()
+    await p.evaluate(()=>updateSample())
+    const post=await metrics()
+    await p.evaluate(()=>finishSample())
+    refresh[active?'diagnosticMs':'toolbarMs']=(post.TaskDuration-pre.TaskDuration)*1000/36
+  }
   await ctx.close()
   assert.deepEqual(warnings,[])
-  return {...ui,taskMs:1000*delta('TaskDuration'),scriptMs:1000*delta('ScriptDuration'),
+  return {...ui,...refresh,taskMs:1000*delta('TaskDuration'),scriptMs:1000*delta('ScriptDuration'),
     layoutMs:1000*delta('LayoutDuration'),styleMs:1000*delta('RecalcStyleDuration'),
     layouts:delta('LayoutCount'),styleUpdates:delta('RecalcStyleCount'),heapMiB:last.JSHeapUsedSize/1048576}
 }

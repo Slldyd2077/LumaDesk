@@ -7,7 +7,7 @@ function createFileDesk(ui, api, actions) {
   const tr = (en,zh) => ui.lang === 'zh' ? zh : en
   const words = {
     fileName:['Name','名称'],bytes:['Size','大小'],operations:['Actions','操作'],
-    folder:['Folder','文件夹'],confirmed:['verified','已校验'],emptyQueue:['No transfers','暂无传输'],
+    confirmed:['verified','已校验'],
     sender:['Send files','发送文件'],receiver:['Receive files','接收文件'],queue:['Queue','队列'],
     authorized:['File transfer','文件收发'],lookup:['File search','文件查找'],locked:['Files · Not enabled','文件 · 未授权'],
     lockedHelp:['To transfer files, the host must choose a folder and allow sending and receiving when approving a new control session. No folder was shared.',
@@ -48,7 +48,7 @@ function createFileDesk(ui, api, actions) {
   }
   function tool(key,fn,cls='') {
     const glyph=button(key,fn,('iconButton '+cls).trim())
-    glyph.replaceChildren(icon(key,16))
+    glyph.replaceChildren(icon(key,16),make('span',text(key),'sr'))
     return describe(glyph,text(key))
   }
   function button(name, onclick, className) {
@@ -179,27 +179,32 @@ function createFileDesk(ui, api, actions) {
       timer=null
       if (session!==s || !s.files) return
       const f=s.files
-      const pending=f.queue.jobs.filter(j=>!final(j)).length
-      $('filesButton').toggleAttribute('data-pending',pending>0)
+      const pending=f.queue.jobs.some(j=>!final(j))
+      $('filesButton').toggleAttribute('data-pending',pending)
       if (!$('fileDialog').open) return
       const jobs=f.queue.jobs
-      const done=jobs.filter(j=>j.state==='complete').length
-      const failed=jobs.filter(j=>j.state==='failed').length
-      const canceled=jobs.filter(j=>j.state==='canceled').length
-      const paused=jobs.filter(j=>j.state==='paused').length
+      const counts={complete:0,failed:0,canceled:0,paused:0}
+      for(const j of jobs) if(Object.hasOwn(counts,j.state)) counts[j.state]++
+      const {complete:done,failed,canceled,paused}=counts
       $('jumpQueue').disabled=!jobs.length
       update($('jumpQueue'),text('queue')+' · '+jobs.length)
       $('queueEmpty').hidden=!!jobs.length
-      $('queueSummary').dataset.state=failed?'failed':done===jobs.length?'complete':'active'
+      const summaryState=failed?'failed':done===jobs.length?'complete':'active'
+      if ($('queueSummary').dataset.state!==summaryState) $('queueSummary').dataset.state=summaryState
       const summary=jobs.length?[done+' / '+jobs.length+' '+text('confirmed'),
         failed?failed+' '+text('failed'):'',paused?paused+' '+text('paused'):'',canceled?canceled+' '+text('canceled'):''
       ].filter(Boolean).join(' · '):''
       update($('queueSummary'),summary)
       const queue=$('fileQueue')
-      const atEnd=queue.scrollHeight-queue.clientHeight-queue.scrollTop<4
+      // Reading scroll geometry forces layout. Only do it for new rows;
+      // progress updates leave existing rows and the user's position alone.
+      const atEnd=jobs.length>f.taskRows.size && queue.scrollHeight-queue.clientHeight-queue.scrollTop<4
       let appended=false
-      for (const [job,row] of f.taskRows) {
-        if (!f.queue.jobs.includes(job)) { row.remove(); f.taskRows.delete(job) }
+      if(f.taskRows.size && (f.taskRows.size!==jobs.length || !f.taskRows.has(jobs.at(-1)))) {
+        const keep=new Set(jobs)
+        for (const [job,row] of f.taskRows) {
+          if (!keep.has(job)) { row.remove(); f.taskRows.delete(job) }
+        }
       }
       for (const job of f.queue.jobs) {
         let row=f.taskRows.get(job)
@@ -222,7 +227,9 @@ function createFileDesk(ui, api, actions) {
           detail.append(label,progress,state,destination)
           const receipt=make('details',undefined,'jobReceipt')
           receipt.hidden=true
-          receipt.append(make('summary',text('verify')),make('code'))
+          const receiptLabel=make('summary',text('verify'))
+          describe(receiptLabel,text('verify')+' · '+name+' · '+job.destination)
+          receipt.append(receiptLabel,make('code'))
           detail.append(receipt)
           row.append(detail,button('pause',()=>job.paused?f.queue.resume(job):f.queue.pause(job),'toggleJob'),
             button('cancel',()=>f.queue.cancel(job),'cancelJob'))
@@ -232,7 +239,10 @@ function createFileDesk(ui, api, actions) {
           appended=true
           f.taskRows.set(job,row)
         }
-        row.dataset.phase=job.state
+        if(row.dataset.phase===job.state && row.received===job.received && row.paused===job.paused) continue
+        if(row.dataset.phase!==job.state) row.dataset.phase=job.state
+        row.received=job.received
+        row.paused=job.paused
         const [detail,pause,cancel]=row.children
         const [,progress,status,,receipt]=detail.children
         if (job.state==='complete' && job.digest && receipt.hidden) {
@@ -256,7 +266,7 @@ function createFileDesk(ui, api, actions) {
       }
       if (appended && atEnd && !queue.contains(document.activeElement)) queue.scrollTop=queue.scrollHeight
       $('queueTitle').hidden=!f.transfer
-      $('clearJobs').hidden=!f.queue.jobs.some(j=>['complete','failed','canceled'].includes(j.state))
+      $('clearJobs').hidden=!(done||failed||canceled)
     },70)
   }
   function pane(s,here) {
@@ -327,6 +337,7 @@ function createFileDesk(ui, api, actions) {
         $('fileMessage').textContent=tr('Wait for both folders to load. Refresh a folder if needed.','请等双方目录加载完成，读取失败时先刷新。')
         return
       }
+      if(f.send!==here) markSource(f,here)
       const directory=dest.directory()
       if (f.queue.pending(here,item,directory)) { $('fileMessage').textContent=text('duplicate'); return }
       const ok=f.queue.enqueue(here,item,directory,dest.path())
@@ -343,8 +354,7 @@ function createFileDesk(ui, api, actions) {
       state=data
       placeholder.hidden=!!data.total
       if (!data.total) emptyText.textContent=text(query?'noMatches':'empty')
-      status.textContent=data.total ? String(data.total)+(query?tr(data.total===1?' match':' matches',' 项结果'):tr(data.total===1?' item':' items',' 项')) : ''
-      if(!data.total) status.textContent=tr('0 items','0 项')
+      status.textContent=data.total ? String(data.total)+(query?tr(data.total===1?' match':' matches',' 项结果'):tr(data.total===1?' item':' items',' 项')) : tr('0 items','0 项')
       if (data.partial) status.textContent+=tr(' · Partial results, refine the name',' · 仅显示部分结果，请缩小范围')
       if (data.skipped) status.textContent+=tr(' · Skipped ',' · 已跳过 ')+data.skipped
       for (const item of data.rows) {
@@ -357,8 +367,17 @@ function createFileDesk(ui, api, actions) {
         const date = Number.isFinite(item.modified) ? new Date(item.modified).toLocaleString(ui.lang==='zh'?'zh-CN':'en-US',
           {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}) : '—'
         detail.title=item.relative+' · '+date
-        const basename=make('b',item.relative.slice(slash+1))
-        basename.dir='auto'
+        const filename=item.relative.slice(slash+1)
+        const basename=make('b')
+        const dot=filename.lastIndexOf('.')
+        if(!item.directory && dot>0 && filename.length-dot<=12){
+          const stem=make('span',filename.slice(0,dot))
+          stem.dir='auto'
+          basename.append(stem,make('span',filename.slice(dot),'suffix'))
+        } else {
+          basename.dir='auto'
+          basename.textContent=filename
+        }
         const detailLine=make('small',slash<0?date:item.relative.slice(0,slash+1)+' · '+date)
         detail.append(basename,detailLine)
         const amount=make('span',item.directory?'—':size(item.size),'fileBytes')
@@ -419,7 +438,7 @@ function createFileDesk(ui, api, actions) {
     }
     const label=make('div',undefined,'paneHeading')
     label.append(title)
-    if (f.transfer) label.append(bar)
+    if (f.transfer && (!here || f.token)) label.append(bar)
     const bottom=make('div',undefined,'paneFooter')
     bottom.append(status,footer)
     block.append(label,folder,form,columns,list,placeholder,bottom)
@@ -440,21 +459,24 @@ function createFileDesk(ui, api, actions) {
       },'primary chooseLocal')
       const empty=make('div',undefined,'selectFolder')
       pick.prepend(icon('folder',18))
-      empty.append(icon('folder',24),make('p',text('pickHint')),pick,status)
+      empty.append(make('p',text('pickHint')),pick,status)
       block.classList.add('needsFolder')
       block.replaceChildren(label,empty)
     }
     return model
   }
-  function chooseDirection(send) {
-    const f=session?.files
-    if (!f?.transfer || f.ended) return
+  function markSource(f,send) {
     f.send=send
     $('sendFiles').setAttribute('aria-pressed',String(send))
     $('receiveFiles').setAttribute('aria-pressed',String(!send))
     for (const model of [f.here,f.there]) model.block.toggleAttribute('data-source',model===(send?f.here:f.there))
+  }
+  function chooseDirection(send) {
+    const f=session?.files
+    if (!f?.transfer || f.ended) return
+    markSource(f,send)
     if (!f.token) {
-      $('fileMessage').textContent=text('pickHint')
+      $('fileMessage').textContent=''
       f.here.block.querySelector('.chooseLocal')?.focus()
       return
     }
@@ -470,6 +492,7 @@ function createFileDesk(ui, api, actions) {
     $('fileMessage').textContent=''
     $('filePanes').classList.toggle('dual',!!f?.transfer)
     $('fileActions').hidden=!f?.transfer
+    describe($('jumpQueue'),tr('Transfer queue','传输队列'))
     $('fileDialog').querySelector('.fileBody').scrollTop=0
     $('queueDock').hidden=!f?.transfer
     $('queueTitle').hidden=!f?.transfer

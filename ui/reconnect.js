@@ -67,8 +67,11 @@ function recentControls(ui, actions) {
       const [,time,ask,forget]=nodes.get(row.key).children
       const seconds = Math.max(0,Math.ceil((row.expiresAt-Date.now())/1000))
       time.textContent = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
-      ask.textContent = tr('Request again','请求重连')
-      forget.textContent = tr('Forget','移除')
+      LumaUI.update(ask,tr('Request again','请求重连'))
+      LumaUI.update(forget,tr('Forget','移除'))
+      for(const button of [ask,forget]) {
+        LumaUI.describe(button,[button.textContent,row.label,'#'+row.key].join(' · '))
+      }
     }
     if (!rows.length) { clearInterval(timer); timer=null }
     else if (!timer) timer=setInterval(sync,1000)

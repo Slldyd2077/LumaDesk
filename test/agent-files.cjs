@@ -12,14 +12,15 @@ const { chromium } = require(process.env.DESKTOP_PLAYWRIGHT || 'playwright')
 const { listen } = require('../signaling/server.cjs')
 const { openFolder } = require('../src/folder.cjs')
 const {summarize} = require('../scripts/diagnostics.cjs')
-const version = require('../package.json').version
+const version = process.env.LUMA_UI_SOURCE ? '0.3.3' : require('../package.json').version
 const output = process.env.LUMA_FILES_OUTPUT
 const sum = data => createHash('sha256').update(data).digest('hex')
-const app = pathToFileURL(resolve('ui/index.html')).href
+const app = pathToFileURL(resolve(process.env.LUMA_UI_SOURCE||'.','ui/index.html')).href
 
-async function endpoint(browser,platform,host,server,root,locale) {
-  const context = await browser.newContext({locale, viewport:{width:1040,height:740},
-    colorScheme:locale==='zh-CN'?'dark':'light', ...(output?{recordVideo:{dir:output}}:{})})
+async function endpoint(browser,platform,host,server,root,locale,config={}) {
+  const viewport=config.viewport||{width:1040,height:740}
+  const context = await browser.newContext({locale, viewport,
+    colorScheme:config.theme||(locale==='zh-CN'?'dark':'light'), ...(output?{recordVideo:{dir:output,size:viewport}}:{})})
   const page = await context.newPage()
   page.setDefaultTimeout(12000)
   const errors = []
@@ -143,6 +144,7 @@ async function trial(browser,from,to,locale) {
     await v.click('#focusAgent')
     await shot('agent')
     await button(zh?/文件收发/:/File transfer/).click()
+    assert.equal(await v.locator('[data-side=local] .fileTools').count(),0)
     await button(zh?/选择本机文件夹/:/Choose local folder/).click()
     await v.locator('[data-action=send]').waitFor()
     await v.locator('[data-action=receive]').waitFor()
@@ -178,6 +180,14 @@ async function trial(browser,from,to,locale) {
       await v.setViewportSize({width,height})
       await receiveMode.click()
       assert.equal(await box.evaluate(el=>el===document.activeElement),true)
+      const position=await v.evaluate(()=>{
+        const q=document.querySelector('#queueDock').getBoundingClientRect()
+        const bottom=document.querySelector('#filePanes').getBoundingClientRect().bottom
+        const names=Array.from(document.querySelectorAll('.filePane button,.jobReceipt summary'))
+          .map(el=>el.getAttribute('aria-label') || el.textContent)
+        return {overlap:bottom>q.top+1,unique:new Set(names).size===names.length}
+      })
+      assert.ok(!position.overlap && position.unique,JSON.stringify({width,height,position}))
       await shot('receive-'+width+'x'+height)
       await v.locator('#jumpQueue').click()
       await shot('queue-'+width+'x'+height)
@@ -225,4 +235,5 @@ async function main(){
     await trial(browser,'win32','darwin','en-US')
   } finally { await browser.close() }
 }
-main().catch(e=>{console.error(e.stack);process.exitCode=1})
+if(require.main===module)main().catch(e=>{console.error(e.stack);process.exitCode=1})
+module.exports={endpoint}

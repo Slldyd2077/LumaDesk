@@ -50,23 +50,30 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:native
-      - run: npm test
-      - run: npx --no-install playwright install --only-shell chromium
       - name: Export the 0.3.3 design baseline
         shell: bash
         run: |
           mkdir -p dist/checks dist/ui-before
-          git archive 78c53269b21067bb124764ed686cf3ee4b4af153 ui | tar -x -C dist/ui-before
+          git archive 78c53269b21067bb124764ed686cf3ee4b4af153 ui src native signaling package.json | tar -x -C dist/ui-before
+      - run: npm test
+      - run: npx --no-install playwright install --only-shell chromium
       - run: npm run test:ui
         env:
           LUMA_ASSERTIONS: dist/checks/controls.json
+      - run: npm run test:native-scale
+        env:
+          LUMA_SCALE_RESULTS: dist/checks/native.json
       - run: npm run test:layout
       - run: npm run test:agent-files
+      - run: npm run test:file-walkthrough
       - run: node test/compat.cjs
       - run: npm run test:ui-performance
         env:
           LUMA_BEFORE: dist/ui-before
           LUMA_MEASURE: dist/checks/renderer.json
+      - run: npm run test:ui-video
+        env:
+          LUMA_VIDEO_RESULTS: dist/checks/video.json
       - run: npm run test:devices
       - run: npm run test:multi
       - run: npm run test:paired-rtc
@@ -78,6 +85,20 @@ jobs:
       - run: npm run e2e
         env:
           LUMA_RETURN_TEST: '1'
+      - name: Locate the Inno Setup compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
+          }
+      - name: Build a disposable local package for the UI checks
+        run: npm run package
+      - name: Verify the staged UI and native windows without installing
+        run: npm run test:native-scale -- --packaged
+        env:
+          LUMA_SCALE_RESULTS: dist/checks/packaged.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
