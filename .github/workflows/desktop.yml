@@ -1,7 +1,6 @@
 name: Desktop verification
 on:
-  push:
-    tags: ['v*-preview.*']
+  workflow_call:
   pull_request:
   workflow_dispatch:
     inputs:
@@ -455,28 +454,38 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-  preview:
-    name: Stage a verified Windows preview
-    # Stage only trusted preview tags. PRs, forks and manual tests cannot publish.
-    if: github.event_name == 'push' && github.repository == 'Slldyd2077/LumaDesk' && startsWith(github.ref, 'refs/tags/v')
-    timeout-minutes: 8
-    needs: windows
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
+  mac:
+    name: Apple silicon · archive and launch
+    if: github.event_name != 'workflow_dispatch' || !contains(toJSON(inputs), 'true')
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
         with:
-          name: LumaDesk-windows-x64
-      - name: Verify bytes before staging the draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
-          sha256sum --check SHA256SUMS
-          mv SHA256SUMS SHA256SUMS-Windows.txt
-          gh release create "$GITHUB_REF_NAME" --draft --prerelease --verify-tag \
-            --title "LumaDesk $GITHUB_REF_NAME" --notes "Supervised preview · 双机验收预览" \
-            LumaDesk-Setup-x64.exe SHA256SUMS-Windows.txt
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: |
+          test "$(uname -m)" = arm64
+          npm ci
+          npm run build:native
+          npm test
+          npm run package
+          node test/package-health.cjs
+          version=$(node -p 'require("./package.json").version')
+          cd dist
+          zip="LumaDesk-macOS-arm64-$version.zip"
+          ditto -c -k --sequesterRsrc --keepParent LumaDesk-darwin-arm64 "$zip"
+          unzip -tq "$zip"
+          shasum -a 256 "$zip" > SHA256SUMS-macOS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LumaDesk-macos-arm64
+          path: |
+            dist/LumaDesk-macOS-arm64-*.zip
+            dist/SHA256SUMS-macOS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
