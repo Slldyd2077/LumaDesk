@@ -8,7 +8,7 @@
 
 Use this procedure when the user asks to install the app. Installation ends when the app is present and verified. It does not authorize a remote session. No Node.js, compiler, administrator access or account on LumaDesk is needed.
 
-1. Check the target machine, OS and architecture. Use the target user's ordinary shell. For a private preview, use an authorized checkout of [Slldyd2077/LumaDesk](https://github.com/Slldyd2077/LumaDesk) and an existing GitHub CLI sign-in. Never request a token in chat.
+1. Check the target machine, OS and architecture. Use the target user's ordinary shell. Use the public [Slldyd2077/LumaDesk](https://github.com/Slldyd2077/LumaDesk) repository. No GitHub account is required for direct downloads. If the GitHub CLI is installed but signed out, use the public release asset with the offline package option below. Never request a token in chat.
 2. Read [install.json](install.json) and the matching helper. Run **one** command from the repository root. It checks for an existing installation, downloads the pinned binary if needed, verifies byte count and SHA-256, then installs and checks the version.
 3. Report the status, version, platform and any signing limitation. Stop before launching, granting OS permissions, creating an invitation or approving access unless the user separately requests the appropriate next step. The host owner always approves access personally.
 
@@ -31,13 +31,21 @@ The final stdout line is JSON. Exit 0 with `installed` or `already_installed` co
 
 **只要求审查时**，使用 `-VerifyOnly` 或 `--verify-only`，核对后停止。如果环境将程序识别为未知来源，安装或运行前应逐次获得机主明确同意。不要绕过系统提示。[更新与回退](docs/retest.zh-CN.md)
 
-用户要求安装时，在**要安装的那台电脑**上使用当前用户身份。安装完成即停，不需要 Node.js、编译器、管理员权限或 LumaDesk 账号。私有预览版需要已有仓库访问权。请勿在聊天里索要令牌。
+用户要求安装时，在**要安装的那台电脑**上使用当前用户身份。安装完成即停，不需要 Node.js、编译器、管理员权限或 LumaDesk 账号。可从公开仓库直接下载安装包，无需 GitHub 账号。若已安装 GitHub CLI 但未登录，请从发布页下载，再按下方的离线方式校验安装。请勿在聊天里索要令牌。
 
 1. 核对目标系统与架构，读取 [install.json](install.json) 和对应脚本。在仓库根目录只运行上表中匹配的一条命令。
 2. 脚本会先检查现有安装，再按清单下载、核对字节数和 SHA-256、安装并读回版本。用 UU 等工具传过来的文件也能安装，Windows 追加 `-Package "安装包完整路径"`，Mac 追加 `--package "压缩包完整路径"`。
 3. 只有图形界面时，从[发布页](https://github.com/Slldyd2077/LumaDesk/releases)选择清单指定的版本和文件。无法核对哈希时请机主核对。Windows 包尚未签名，Mac 仅有本地临时签名，未经 Apple 公证。系统拦截时交给机主处理，保留所有安全设置。
 4. 读取最后一行 JSON。退出码为 0 且状态为 `installed` 或 `already_installed` 才算安装成功。`verified` 只代表文件通过校验。下载受限时检查仓库权限或改用离线文件。大小或哈希不符时停止。只有用户要求升级且程序已退出，才使用上表中的升级选项。
 5. 告知用户平台、版本、安装结果和签名限制。不要自行结束会话、启动共享、传递邀请或授予系统权限。连接请求始终由被控电脑的主人亲自批准。
+
+## Sending and receiving · 文件收发
+
+[Agent transfer guide](docs/agent-files.md) · [智能体收发指南](docs/agent-files.zh-CN.md)
+
+0.3.2 candidate · Open **Transfer** or **F6**, then **F**. Verify the active device, direction, exact source path and destination folder. Wait for **Saved and verified** and the SHA-256 receipt. A transfer never authorizes opening, running or installing the file. If permission is missing, stop and ask the host.
+
+0.3.2 候选版 · 点「收发」或先按 F6 再按 F。核对设备、方向、源文件相对路径和目标文件夹。等待「已保存并校验」并核对 SHA-256 回执。传输完成不代表获准打开、运行或安装文件。权限不足时请停下，由被控人决定。
 
 ## Development · 开发
 

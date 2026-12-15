@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="260" height="140" viewBox="0 0 260 140" role="img">
+  <title>Agent focus</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.00" stop-color="#111f42"/><stop offset="1.00" stop-color="#14396d"/></linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2=".85" y2="1"><stop offset="0.00" stop-color="#4d91ff"/><stop offset="1.00" stop-color="#53f6d4"/></linearGradient>
+    <path id="spark" d="M0-24C2-6 6-3 22 0C6 2 2 7 0 24C-2 7-6 2-22 0C-6-3-2-6 0-24Z"/>
+    <pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="6.5" cy="6.5" r=".75" fill="white" opacity=".16"/></pattern>
+  </defs>
+  <rect width="260" height="140" rx="16" fill="url(#sky)"/>
+  <rect width="260" height="96" rx="16" fill="url(#grid)"/>
+  <g transform="translate(130 53)" fill="none" stroke="#67ebdf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-49-14V-24Q-49-32-41-32H-30 M30-32H41Q49-32 49-24V-14 M49 14V24Q49 32 41 32H30 M-30 32H-41Q-49 32-49 24V14"/>
+    <g transform="rotate(-12)">
+      <path d="M-26-22Q-26-29-19-24L31 18Q37 24 28 24H-17Q-26 24-26 15Z" fill="url(#ink)" stroke="#b9ffff"/>
+      <path d="M-14 3v8M-1 3v8" stroke="#112c66" stroke-width="6"/>
+    </g>
+    <use xlink:href="#spark" transform="translate(17 -18) scale(.54)" fill="white" stroke="none"/>
+  </g>
+  <path d="M225 112h12m-6-6 6 6-6 6" stroke="#c4d7ff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="19" y="119" font-family="Inter, 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="600" fill="#fff">Agent focus</text>
+</svg>

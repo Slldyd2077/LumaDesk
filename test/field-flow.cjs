@@ -8,6 +8,15 @@ async function fieldFlow(host,viewer) {
   const waitFeed = feed => v.waitForFunction(state => document.getElementById('viewer').dataset.feed === state,feed)
   // Synthetic keystrokes exercise the unchanged raw path. A native trial
   // on the Windows runner separately checks the receiving OS.
+  assert.equal(await v.getAttribute('#filesButton','data-access'),'off')
+  await v.click('#filesButton')
+  await v.waitForSelector('#fileDialog')
+  assert.equal(await v.isVisible('#fileActions'),false)
+  assert.equal(await v.locator('.filePane').count(),0)
+  assert.ok((await v.textContent('#fileInfo')).length>18)
+  await v.keyboard.press('Escape')
+  await v.click('#resume')
+  await waitFeed('live')
   await v.focus('#video')
   await v.evaluate(() => { eventsSent.length = 0; window.sentCharacters = [] })
   await v.keyboard.type('LumaDesk test')

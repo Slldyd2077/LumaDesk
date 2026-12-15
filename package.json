@@ -1,7 +1,7 @@
 {
   "name": "lumadesk",
   "productName": "LumaDesk",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Remote desktop for people and computer use agents",
   "license": "Apache-2.0",
   "author": "LumaDesk contributors",
@@ -20,6 +20,7 @@
     "e2e": "node test/session.cjs",
     "test:latency": "node test/latency.cjs",
     "test:layout": "node test/layout.cjs",
+    "test:agent-files": "node test/agent-files.cjs",
     "test:multi": "node test/multi.cjs"
   },
   "dependencies": {

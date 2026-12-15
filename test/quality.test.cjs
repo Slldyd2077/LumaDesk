@@ -244,3 +244,18 @@ test('high delivered frame rate tolerates occasional slow encodes, continuous CP
   assert.equal(state.level,1)
   assert.equal(state.adjustment,'encode')
 })
+
+test('severe measured encode pressure can skip rungs, static or cold sources cannot', () => {
+  const metrics={encodedFrames:13,sourceFps:40,encodedFps:8,encodeMs:65}
+  for(const skip of [{starting:true},{sourceFps:1},{encodedFrames:0}]) {
+    assert.equal(adapt({}, {...metrics,...skip},60),0)
+  }
+  assert.equal(adapt({},metrics,24),0)
+  const state={}
+  assert.equal(adapt(state,metrics,60),3)
+  const cap=limits('interactive',3,2560)
+  assert.equal(cap.maxFramerate,40)
+  assert.equal(cap.scaleResolutionDownBy,2)
+  for(let i=0;i<6;i++) assert.equal(adapt(state,{encodedFps:38,sourceFps:40,encodeMs:15,loss:0},40),3)
+  assert.equal(adapt(state,{encodedFps:39,sourceFps:40,encodeMs:8,loss:0},40),2)
+})

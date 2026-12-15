@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 26" width="90" height="26">
+  <title>WebRTC</title>
+  <rect x=".5" y=".5" width="89" height="25" rx="7" fill="#152039" stroke="#445578"/>
+  <g fill="none" stroke="#6de8f5" stroke-width="1.5"><circle cx="10" cy="15" r="2.5"/><circle cx="23" cy="15" r="2.5"/><circle cx="16.5" cy="8" r="2.5"/><path d="m12 13 3-3m3 0 3 3m-8 2h7"/></g>
+  <text x="30" y="17.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f0f6ff">WebRTC</text>
+</svg>

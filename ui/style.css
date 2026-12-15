@@ -550,3 +550,81 @@ button:enabled:active { transform:scale(.985); transition-duration:0s; }
   #displayChoices label { display:grid; grid-template-columns:18px minmax(0,1fr); }
   #displayChoices small { grid-column:2; margin:0; }
 }
+
+/* A text label stays visible when the agent toolbar collapses. */
+#viewer .bar #filesButton { gap:5px; font-weight:600; }
+#filesButton[data-access="transfer"] { color:var(--focus); background:var(--tint); }
+#filesButton[data-access="transfer"]:hover { box-shadow:inset 0 0 0 1.5px var(--focus); }
+#fileActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:8px; padding:12px 0 4px; }
+#fileDialog #fileActions button { min-height:40px; font-weight:600; white-space:normal; line-height:1.35; }
+#fileActions button[aria-pressed="true"] { background:var(--primary); color:white; }
+#fileActions button[aria-pressed="true"]:hover { background:var(--primary-hover); }
+#fileDialog .filePane[data-source] { box-shadow:inset 0 0 0 1.5px var(--focus); }
+#fileDialog .queueItem:hover { box-shadow:inset 0 0 0 1px var(--focus); }
+#fileDialog .queueItem:disabled { opacity:.55; cursor:default; box-shadow:none; }
+#fileDialog .jobTarget { color:var(--muted); }
+#fileMessage { min-height:20px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-variant-numeric:tabular-nums; }
+#fileDialog .jobReceipt { margin:3px 0 0; border:0; padding:0; }
+#fileDialog .jobReceipt summary { color:var(--focus); font-size:12px; padding:3px 0; margin:0; }
+.jobReceipt code { display:block; font-size:12px; user-select:text; overflow-wrap:anywhere; }
+#fileDialog .jobState { font-variant-numeric:tabular-nums; }
+#fileDialog .filePane .fileSearch input { flex:1; }
+#fileDialog:has(.dual) #fileMessage { flex:none; }
+#fileTitle { text-wrap:balance; }
+#fileQueue:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+@media(max-width:870px) {
+  #viewer .bar #filesButton svg { display:none; }
+}
+@media(max-width:510px) {
+  #fileActions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+  #fileDialog #fileActions button { min-height:34px; padding:4px 6px; font-size:12px; }
+  #fileDialog #jumpQueue { grid-column:1/-1; }
+  #fileDialog .filePane { padding:10px; }
+  #fileDialog .filePane .fileSearch input { width:5em; }
+}
+@media(max-width:389px) {
+  #viewer .bar .tools #filesButton { font-size:11px; }
+  #fileDialog .choices { gap:6px; }
+  #fileDialog .choices button { padding:0 7px; }
+}
+@media(max-height:490px) {
+  #fileDialog #fileInfo { max-height:42px; overflow-y:auto; }
+  #fileDialog #fileActions { padding-top:5px; }
+  #fileDialog #fileTitle { font-size:16px; }
+}
+
+/* Keep the source list anchored while a transfer appears, pauses or ends.
+   The queue is an independent scroll region on desktop-sized windows. */
+@media(min-width:761px) and (min-height:588px) {
+  #fileDialog:has(.dual) { padding-block:18px; }
+  #fileDialog:has(.dual) .fileBody {
+    display:grid;
+    min-height:0;
+    overflow:hidden;
+    grid-template-rows:minmax(0,1fr) clamp(92px,16dvh,126px);
+    row-gap:8px;
+    scrollbar-gutter:auto;
+  }
+  #fileDialog .dual { grid-row:1; min-height:0; grid-template-rows:minmax(0,1fr); }
+  .dual .filePane {
+    display:grid; grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto auto auto auto minmax(56px,1fr) auto;
+    column-gap:6px; overflow:auto; padding:10px 12px;
+    align-items:center;
+  }
+  #fileDialog .dual .filePane > h3 { grid-column:1; grid-row:1; margin:0; }
+  .dual .fileTools { grid-column:2; grid-row:1; }
+  .dual .filePane > :is(p,.fileSearch,small,.fileList,.filePages,.chooseLocal) { grid-column:1/-1; }
+  #fileDialog .dual .filePane .fileList {
+    min-height:0; margin:3px 0 0; align-self:stretch; max-height:none;
+    scrollbar-gutter:stable;
+  }
+  #fileDialog .dual .pathLabel { margin:1px 0; overflow:auto; white-space:nowrap; }
+  .dual .fileSearch, .dual .filePages { margin:4px 0; }
+  .dual .filePane > small { display:block; max-height:36px; overflow-y:auto; }
+  #fileDialog .fileBody #queueTitle { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+  #fileDialog .fileBody #fileQueue { grid-row:2; min-height:0; margin:0; border-top:1px solid var(--line); }
+  #fileDialog .fileBody #fileQueue:empty { border-top:0; }
+  #fileDialog .jobReceipt summary { padding-block:1px; }
+  #fileDialog .transferRow { padding-block:6px; }
+}

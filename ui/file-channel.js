@@ -94,9 +94,14 @@ const Files = (() => {
       this.jobs=[]
       this.counter=0
     }
-    enqueue(push,item,directory=null) {
+    pending(push,item,directory=null) {
+      return this.jobs.some(j=>!phases.has(j.state) && j.push===push &&
+        j.item.relative===item.relative && j.directory===directory)
+    }
+    enqueue(push,item,directory=null,destination='') {
       if (this.closed || item.directory || this.jobs.length>=100) return false
-      const job = {job:++this.counter,push,item,directory,size:item.size,received:0,state:'queued'}
+      if (this.pending(push,item,directory)) return false
+      const job = {job:++this.counter,push,item,directory,destination,size:item.size,received:0,state:'queued'}
       this.jobs.push(job)
       this.redraw()
       this.pump()
@@ -182,6 +187,7 @@ const Files = (() => {
         if (!/^[0-9a-f]{64}$/.test(source.digest) || source.size!==meta.size) throw fault('integrity')
         const receipt=await call(write,'finish',{digest:source.digest})
         if (!receipt.saved || receipt.digest!==source.digest || receipt.size!==meta.size) throw fault('integrity')
+        job.digest=receipt.digest
         this.change(job,'complete')
       } catch (err) {
         await Promise.allSettled([call(read,'abort'),call(write,'abort')])
