@@ -4,7 +4,7 @@
   const { video } = ui
   const api = window.desk
   const translate = (en, zh) => ui.lang === 'zh' ? zh : en
-  let session, switchId = 0, switching = false
+  let session, switchId = 0, switching = false, pauseEpoch=0
   const calls = new Set()
   let devices
   const onDevices=()=>!!devices
@@ -203,11 +203,16 @@
     s.selected = null
     await Surfaces.request(s, null)
   }
-  function local(enabled) {
+  function local(enabled,navigation=false) {
+    if(enabled && !navigation)pauseEpoch++
     if (!session || session.host || session.recovering) return
     if(!enabled && (session.exclusive||session.toolsSuspended) && session.trusted?.origin==='agent')
       return operator.handoff('human')
     if(enabled)operator.suspend(session)
+    // Opening the device picker is a temporary local navigation step.
+    // Never let that step overwrite an earlier explicit owner pause.
+    if(!enabled || !navigation)session.navigationPause=false
+    else if(!session.localOnly)session.navigationPause=!session.exclusive
     if(enabled && session.exchange)exchange.suspend(session)
     session.localOnly = enabled
     session.controls?.local(enabled)
@@ -223,7 +228,7 @@
       return
     }
     session?.controls?.release()
-    const turn = ++switchId
+    const turn = ++switchId, pauseAtStart=pauseEpoch
     switching = true
     render()
     try {
@@ -231,16 +236,20 @@
       if (turn !== switchId || prev.closed) return
       session = null
       switching = false
-      await start(false, invite, task, null, trusted)
+      const hold=pauseAtStart!==pauseEpoch || !!document.querySelector('dialog[open]') ||
+        trusted?.origin==='agent' && (prev.localOnly||prev.toolsSuspended)
+      await start(false,invite,task,null,trusted,!!hold)
     } catch {
       if (turn === switchId) endAll('interrupted')
     }
   }
-  async function select(item, paused = false, notice) {
+  async function select(item,paused=false,notice,fromAgent=false) {
     const next = item.owner
+    const pausedByOwner=()=>next.localOnly || next.toolsSuspended
+    if(fromAgent && (pausedByOwner() || session?.localOnly || session?.toolsSuspended))return
     if (switching || next.closed || next.recovering || session?.recovering || !next.online || !item.stream) return
     session?.controls?.release()
-    const turn = ++switchId
+    const turn = ++switchId, pauseAtStart=pauseEpoch
     switching = true
     const prev = session
     try {
@@ -255,7 +264,11 @@
       session = next
       const s = session
       s.selected = item
-      s.localOnly = paused
+      // F6 or a new invitation may arrive while the previous route drains.
+      // A tool command is never an explicit local resume gesture.
+      s.localOnly=!!(paused || pauseAtStart!==pauseEpoch || (fromAgent && (pausedByOwner() || prev?.localOnly || prev?.toolsSuspended)) ||
+        (prev && prev!==next && next.trusted?.origin==='agent' && !next.navigationPause && pausedByOwner()))
+      s.navigationPause=false
       s.mode = item.mode || 'detail'
       s.agent = item.agent || false
       s.map = item.map ?? s.cross
@@ -282,7 +295,7 @@
           if (!s.stopWatching) s.stopWatching = VideoStats.watch(video,s.metrics,active)
           switching = false
           viewport.layout()
-          s.pendingSelection?.(true)
+          s.pendingSelection?.(!s.localOnly)
           if(s.exchange && !s.exchange.visible){
             s.exchange.visible=true
             exchange.show(s)
@@ -323,10 +336,10 @@
     }).catch(() => { if(!s.committing || message.step!=='saved')end(s,'network') })
     return s.out
   }
-  async function start(host, data, task = '', returning, trusted) {
+  async function start(host, data, task = '', returning, trusted,hold=false) {
     if (session) return
     const s = session = {
-      host, task, trusted, returning:!!returning, surfaces:[], generation:0, gate: Luma.gate(), out: Promise.resolve(), inbox: Promise.resolve(),
+      host, task, trusted, localOnly:hold, returning:!!returning, surfaces:[], generation:0, gate: Luma.gate(), out: Promise.resolve(), inbox: Promise.resolve(),
       seq: 0, fence: 0, pendingIce: [], mode: 'detail'
     }
     calls.add(s)
@@ -582,7 +595,9 @@
         }else if(session===s){
           s.controls?.local(true)
           s.controls?.sourceState(false)
+          pauseEpoch++
           s.localOnly=true
+          s.navigationPause=false
           ui.feed('waiting')
           ui.notice(translate('Connection interrupted. Input paused while verifying the session.','连接中断。输入已暂停，正在重新核对会话。'))
           viewport.hide()
@@ -942,13 +957,18 @@
       s.ordered.send(JSON.stringify({...event,hostMs:performance.now()-at}))
     } else s.ordered.send(JSON.stringify(event))
   })
-  api.on('toolbar', () => ui.releaseFocus())
+  api.on('toolbar',()=>{
+    if(document.body.dataset.state==='viewing')ui.releaseFocus()
+    else local(true)
+  })
   api.on('key', event => session?.controls?.key(event))
   api.on('end', () => { recent.clear(); endAll() })
   api.on('link', invite => {
     if (session && !session.host) {
+      pauseEpoch++
       operator.suspend(session)
       session.localOnly = true
+      session.navigationPause=false
       session.controls?.local(true)
       ui.pendingLink(invite)
     } else if(!session && devices)devices.prefill(invite)
@@ -986,6 +1006,8 @@
     send:sendSignal,
     connected:()=>calls.size,
     launch:ticket=>{
+      if(ticket.origin==='agent'&&!ticket.host&&(session?.localOnly||session?.recovering||session?.toolsSuspended))
+        return devices.release(ticket.id,'paused')
       if(!ticket.host && session)return add(null,'',ticket)
       if(session || switching || calls.size>=4 || (ticket.host && calls.size))return devices.release(ticket.id,'busy')
       const conf=ui.network()

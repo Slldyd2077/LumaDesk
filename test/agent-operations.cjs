@@ -22,11 +22,15 @@ async function run(){
     await fs.mkdir(join(remote,'Older'))
     await fs.writeFile(join(remote,'Older',note),'different')
     const h=await env.boot('Office',{lang:'zh'})
-    const v=await env.boot('Studio',{lang:'zh',dark:true,take:'operations'})
+    const v=await env.boot('Studio',{lang:'zh',dark:true,focus:true,take:'operations'})
     const p=v.page
     const invoke=(name,args={})=>p.evaluate(({name,args})=>LumaDeskAgent.invoke(name,args),{name,args})
     const call=async(name,args={})=>{
       const result=await invoke(name,args)
+      if(!result.ok && name!=='get_frame_status')console.error(name,result.error,
+        (await invoke('get_frame_status',{deviceId:args.deviceId,sessionId:args.sessionId})).value,
+        await p.evaluate(()=>({visible:document.visibilityState,focused:document.hasFocus(),active:document.activeElement?.id,
+          feed:document.getElementById('viewer').dataset.feed,dialogs:document.querySelectorAll('dialog[open]').length})))
       assert.ok(result.ok,name+' · '+result.error)
       assert.equal(result.version,1)
       return result.value
@@ -87,6 +91,12 @@ async function run(){
     await p.click('#resume');await v.live()
     await switchMode('#useTools','tools')
     await v.shot('11-tools')
+    const preBlur=await bind()
+    await p.evaluate(()=>window.dispatchEvent(new Event('blur')))
+    assert.equal((await status()).owner,'paused')
+    await blocked('find_file',{...preBlur,query:note,side:'remote'},'PAUSED')
+    await p.click('#resume');await v.live()
+    await switchMode('#useTools','tools')
     const target=await bind()
     await p.click('#video')
     await p.keyboard.press('Enter')

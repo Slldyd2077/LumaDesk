@@ -98,6 +98,8 @@ function api(devices,{available=()=>true}={}){
       if(args.deviceId)check(caller.deviceId===args.deviceId,'agent')
     }
     const rows=await devices.agent('list')
+    check(!caller || (caller.active && caller.scopes.has(policy)),'agent')
+    check(available()&&!devices.closed,'locked')
     const visible=rows.filter(r=>!caller||r.id===caller.deviceId)
     if(name==='list_devices')return {devices:visible.map(status)}
     const row=visible.find(r=>r.id===args.deviceId)
@@ -114,7 +116,10 @@ function api(devices,{available=()=>true}={}){
       check(row.canConnect||!!row.session,row.online?'busy':'offline')
       if(caller)check(!row.session,'busy')
       const result=await devices.agent('connect',row.id)
-      if(caller)caller.dialed=true
+      if(caller){
+        check(caller.active,'agent')
+        caller.dialed=true
+      }
       return {pending:!!result.connecting,sessionId:result.focus||null,verifyWith:'get_device_status'}
     }
     const d=devices.directory
@@ -152,7 +157,9 @@ function api(devices,{available=()=>true}={}){
     async run(name,args={},caller){
       const requestId=randomUUID()
       try{
-        return {version,requestId,ok:true,value:await execute(name,args,caller)}
+        const value=await execute(name,args,caller)
+        check(!caller || caller.active || name==='disconnect_device','agent')
+        return {version,requestId,ok:true,value}
       }catch(e){return failure(e?.message,requestId)}
     }
   }

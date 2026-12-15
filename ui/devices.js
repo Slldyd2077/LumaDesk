@@ -614,6 +614,11 @@ function createDeviceUI(ui,api,actions) {
       (msg.folder && (msg.folder.name!==ticket.scope.folder||msg.folder.transfer!==ticket.scope.transfer)))
       throw Error('scope')
   }
+  function pausedTarget(s){
+    const active=actions.current()
+    return !!(s.localOnly || s.recovering || s.toolsSuspended ||
+      active?.localOnly || active?.recovering || active?.toolsSuspended)
+  }
   async function agent(data){
     const s=actions.call(data.id)
     if(!s || s.trusted.origin!=='agent' || s.host || !s.online)return {error:'expired'}
@@ -628,10 +633,12 @@ function createDeviceUI(ui,api,actions) {
     if(data.op==='diagnostics')return s.history?.samples?.at(-1)||{pending:true}
     if(data.op!=='select' || document.querySelector('dialog[open]'))return {error:'busy'}
     if(s.toolsSuspended && actions.current()===s)return {error:'paused'}
+    if(pausedTarget(s))return {error:'paused'}
     const item=s.surfaces.find(x=>x.slot===data.slot)
     if(!item)return {error:'display'}
     if(s.pendingSelection)return {error:'busy'}
-    if(actions.current()!==s || s.selected!==item)await actions.select(item)
+    if(actions.current()!==s || s.selected!==item)await actions.select(item,false,undefined,true)
+    if(pausedTarget(s))return {error:'paused'}
     if(s.closed||s.selected!==item||actions.current()!==s)return {error:'busy'}
     const presented=()=>s.selected===item && actions.current()===s && $('viewer').dataset.feed==='live'
     const ready=()=>data.structured?{presented:true,display:item.slot,generation:s.generation,sessionId:s.trusted.id}:
@@ -642,6 +649,7 @@ function createDeviceUI(ui,api,actions) {
       const done=ok=>{
         clearTimeout(timer)
         if(s.pendingSelection===done)s.pendingSelection=null
+        if(pausedTarget(s))return resolve({error:'paused'})
         resolve(ok && s.selected===item && actions.current()===s?ready():{error:'picture'})
       }
       const timer=setTimeout(()=>done(false),18500)
@@ -662,7 +670,8 @@ function createDeviceUI(ui,api,actions) {
     }
     if(type==='focus'){
       const s=actions.call(id)
-      if(s && actions.current()!==s)actions.select(s.lastTarget||s.surfaces[0])
+      if(s && actions.current()!==s && !pausedTarget(s) && !document.querySelector('dialog[open]'))
+        actions.select(s.lastTarget||s.surfaces[0],false,undefined,true)
     }
     if(type==='agent')agent(data).catch(()=>({error:'unconfirmed'}))
       .then(result=>call('result',{key:data.key,result})).catch(()=>{})

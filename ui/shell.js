@@ -302,10 +302,10 @@
     $('mode').title+=lang==='zh'?' · 右键打开画面设置':' · Right-click for display settings'
   }
 
-  function releaseFocus() {
+  function releaseFocus(navigation=false) {
     if (state !== 'viewing') return
     focusAgent(false)
-    actions.local?.(true)
+    actions.local?.(true,navigation)
     $('mode').focus()
   }
 

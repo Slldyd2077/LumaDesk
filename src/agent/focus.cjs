@@ -75,7 +75,13 @@ async function inspect(session,data,current){
   const command=packet(options,data.request)
   if(!command)return issue('denied')
   const now=performance.now()
-  if(now-(session.focusLast||-Infinity)<80)return issue('busy')
+  const ref=session.focusNext
+  const using=['send_text','send_shortcut'].includes(command.op)
+  const continuation=using && ref && ref.id===command.target && ref.generation===data.generation &&
+    ref.slot===data.slot && now<ref.until
+  if(using&&!continuation)return issue('focus')
+  if(!continuation && now-(session.focusLast||-Infinity)<80)return issue('busy')
+  session.focusNext=null
   session.focusLast=now
   const same=()=>current() && session.route.matches(data.slot,data.generation)
   if(!same())return issue('expired')
@@ -84,6 +90,8 @@ async function inspect(session,data,current){
     const value=await session.route.assist(command,data.generation)
     if(!same())return issue('expired')
     const reply=result(options,value)
+    if(command.op==='inspect'&&reply.focusId)session.focusNext={id:reply.focusId,slot:data.slot,
+      generation:data.generation,until:performance.now()+7500}
     if(reply.posted||reply.activated)session.limit.touch()
     return reply
   }catch{return issue('unconfirmed')}

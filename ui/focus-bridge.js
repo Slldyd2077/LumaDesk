@@ -12,11 +12,12 @@ function focusBridge(s,{api,current,operator}){
     if(!eligible())throw Error('expired')
     s.ordered.send(JSON.stringify({...message,slot:s.selected.slot,generation:s.generation}))
   }
-  let request,pending=false,blockedUntil=0
+  let request,pending=false,blockedUntil=0,nextFocus
   function reset(){
     request?.finish({error:'expired'})
     s.focusRecord=null
     held.clear()
+    nextFocus=null
   }
   function issue(command,valid=()=>true){
     if(s.host||!eligible()||!valid()||s!==current())return Promise.resolve({error:'expired'})
@@ -51,7 +52,10 @@ function focusBridge(s,{api,current,operator}){
       if(eligible()&&Surfaces.describesSelection(s,event))send({type:'focus-result',id,result})
     }
     const now=performance.now()
-    if(pending||now<blockedUntil||held.has(id))return reply({error:'busy'})
+    const continuation=nextFocus && event.command?.focusId===nextFocus &&
+      ['send_text','send_shortcut'].includes(event.command.op)
+    if(pending||now<blockedUntil&&!continuation||held.has(id))return reply({error:'busy'})
+    nextFocus=null
     held.set(id,now)
     if(held.size>64)held.delete(held.keys().next().value)
     pending=true
@@ -59,6 +63,7 @@ function focusBridge(s,{api,current,operator}){
     try{
       send({type:'focus-received',id})
       const result=await api.request('inspect-focus',{id:s.grant,slot:event.slot,generation:event.generation,request:event.command})
+      if(event.command?.op==='inspect'&&result?.focusId&&Surfaces.describesSelection(s,event))nextFocus=result.focusId
       reply(result)
     }catch{reply({error:'unconfirmed'})}
     finally{pending=false}

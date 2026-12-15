@@ -8,7 +8,7 @@ async function run(){
   const env=lab()
   const app=process.platform==='darwin'?'textedit':'notepad'
   try{
-    const h=await env.boot('Spruce',{lang:'zh'}),v=await env.boot('Notebook',{lang:'en',dark:true,take:'windows'})
+    const h=await env.boot('Spruce',{lang:'zh'}),v=await env.boot('Notebook',{lang:'en',dark:true,focus:true,take:'windows'})
     const deviceId=await pair(h,v,{inspection:{apps:[app],activate:true,verify:true}})
     const p=v.page
     const command=async(name,args)=>{
@@ -38,7 +38,6 @@ async function run(){
     assert.equal(args.display,2)
     const check=async()=>{await delay(140);return command('get_focused_control',args)}
     const submit=async focusId=>{
-      await delay(140)
       return command('send_text',{...args,focusId,text:'LumaDesk test  中文 🌞'})
     }
     assert.equal((await command('get_foreground_application',args)).app,app)
@@ -66,7 +65,6 @@ async function run(){
     assert.equal(mismatch.verified,false)
     assert.equal(mismatch.outcome,'different')
     const target=await check()
-    await delay(140)
     const posted=await command('send_shortcut',{...args,focusId:target.focusId,shortcut:'selectAll'})
     assert.ok(posted.posted&&!posted.verified)
     const stats=await h.meta()

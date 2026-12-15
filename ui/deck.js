@@ -98,13 +98,13 @@ function createDeck(ui, actions) {
       ui.target(description,versions)
     }
   }
-  function pause() {
+  function pause(navigation=false) {
     if (!selected || pending) return false
-    ui.releaseFocus()
+    ui.releaseFocus(navigation)
     return true
   }
   $('addDevice').onclick = () => {
-    if (!pause()) return
+    if (!pause(true)) return
     $('joinExtra').reset()
     validateInvite()
     $('addDialog').showModal()

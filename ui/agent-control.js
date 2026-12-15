@@ -40,7 +40,7 @@ function agentControl({ui,current,select,refresh,switching,files,focus}){
     return {sessionId:s.trusted.id,display:s.selected?.slot??null,generation:s.generation,frame:display?1+display.count:0,
       ageMs:age,state:picture,confirmed,owner:owner(s),width:confirmed?video.videoWidth:null,
       height:confirmed?video.videoHeight:null,canSend:confirmed && owner(s)==='tools' && !!s.controls?.ready() &&
-        !document.querySelector('dialog[open]') && document.visibilityState==='visible'}
+        !document.querySelector('dialog[open]') && document.hasFocus() && document.visibilityState==='visible'}
   }
   function draw(){
     const s=current()
@@ -95,6 +95,16 @@ function agentControl({ui,current,select,refresh,switching,files,focus}){
     s.inTransfer=null
     draw()
   }
+  function loseFocus(){
+    const s=current()
+    if(!independent(s) || !s.exclusive)return
+    s.localOnly=true
+    suspend(s)
+    s.controls?.local(true)
+    draw()
+  }
+  window.addEventListener('blur',loseFocus)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()})
   $('useTools').onclick=e=>{if(e.isTrusted)handoff('tools')}
   $('onlyObserve').onclick=e=>{if(e.isTrusted)handoff('observe')}
   const target=(s,a)=>active(s)&&s.trusted?.id===a.sessionId && s.selected?.slot===a.display && s.generation===a.generation

@@ -71,6 +71,12 @@ function lab(){
       await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].showInactive())
     await p.waitForFunction(()=>window.LumaDeskAgent && window.shell && window.desk)
     await p.waitForFunction(()=>!document.getElementById('newDevice').hidden)
+    if(options.focus){
+      // Enable focus inside a hidden, isolated test renderer only. Do not
+      // activate an application window on the developer's desktop.
+      const cdp=await p.context().newCDPSession(p)
+      await cdp.send('Emulation.setFocusEmulationEnabled',{enabled:true})
+    }
     if(options.lang && await p.evaluate(()=>shell.lang)!==options.lang)await p.click('#language')
     await p.emulateMedia({colorScheme:options.dark?'dark':'light'})
     await p.evaluate(id=>{

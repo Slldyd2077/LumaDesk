@@ -68,3 +68,13 @@ test('the active grant, origin, direction and client identity are all checked ag
   assert.equal((await tools.run('get_session_status',s)).error,'SESSION_CHANGED')
   assert.equal((await tools.run('list_devices',{}, {...remote,active:false})).error,'NOT_ALLOWED')
 })
+
+test('revoking a caller while its device list is pending prevents disclosure',async()=>{
+  const {tools,devices}=fixture()
+  const caller={deviceId,active:true,scopes:new Set(['read'])}
+  const list=devices.agent
+  devices.agent=async(...args)=>{const rows=await list(...args);caller.active=false;return rows}
+  const reply=await tools.run('list_devices',{},caller)
+  assert.equal(reply.error,'NOT_ALLOWED')
+  assert.equal(reply.value,undefined)
+})
