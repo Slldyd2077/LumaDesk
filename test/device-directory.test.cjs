@@ -253,3 +253,17 @@ test('a peer can restart mid-lease without a goodbye, and a check requires a new
   assert.equal(h.started.length,0)
   assert.equal(a.record(guest).paused,false)
 })
+
+test('two isolated profiles under the same OS login have distinct credential names for the same relationship',async t=>{
+  const h=harness();t.after(h.close)
+  const a=await h.boot('a'),b=await h.boot('b')
+  h.stores.get('b').grants=h.stores.get('a').grants
+  const [guest,host]=await pair(a,b,{allow:rights({agent:true})})
+  h.shut('a');h.shut('b')
+  const x=await h.boot('a'),y=await h.boot('b')
+  await until(()=>y.list()[0].canConnect)
+  assert.ok(x.store.keys(x.record(guest)).call)
+  assert.ok(y.store.keys(y.record(host)).agent)
+  x.pause(guest,true)
+  assert.equal(y.record(host).paused,false)
+})

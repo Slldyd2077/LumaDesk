@@ -27,6 +27,9 @@ function regular(path) {
     throw e
   }
 }
+// Both endpoints share the grant ID. Bind OS storage to the local public
+// identity too so two profiles in the same login never overwrite each other.
+const anchor=row=>C.hash('grant-item',[row.local,row.grantId])
 const defaults=()=>({background:false,list:false,sort:'custom'})
 function preferences(value){
   C.exact(value,['background','list','sort'])
@@ -97,10 +100,10 @@ class DeviceStore {
       this.#identity=id
       const active=rows.filter(r=>!r.tomb && !r.revoked)
       if(active.length){
-        const anchors=this.#vault.grants.read(active.map(r=>r.grantId))
+        const anchors=this.#vault.grants.read(active.map(anchor))
         const revoked=this.#db.prepare('SELECT 1 FROM revoked WHERE grantId=?')
         for(const r of active){
-          const value=anchors.get(r.grantId)
+          const value=anchors.get(anchor(r))
           if(!value || revoked.get(r.grantId)){
             // Restoring an older SQLite file cannot restore a deleted grant.
             r.revoked=true;r.paused=true;r.folder=null
@@ -151,7 +154,7 @@ class DeviceStore {
     C.check(!this.#db.prepare('SELECT 1 FROM revoked WHERE grantId=?').get(id),'revoked')
     const fields={call:C.encode(call),agent:agent?C.encode(agent):null,
       paused:row.paused,folder:C.hash('local-folder',row.folder)}
-    this.#vault.grants.set(id,C.seal(this.#recordKey,'grant/2/'+id,fields))
+    this.#vault.grants.set(anchor(row),C.seal(this.#recordKey,'grant/2/'+id,fields))
     this.#remember(row,fields)
   }
   suspended(row,value) {
@@ -167,7 +170,7 @@ class DeviceStore {
     this.#keys.delete(row.grantId)
     // Deny locally even when an interrupted keychain operation must be retried.
     this.#db.prepare('INSERT OR IGNORE INTO revoked(grantId) VALUES(?)').run(row.grantId)
-    this.#vault.grants.remove(row.grantId)
+    this.#vault.grants.remove(anchor(row))
   }
   savePrefs(prefs){
     this.#database().prepare('INSERT OR REPLACE INTO preferences(id,value) VALUES(1,?)').run(JSON.stringify(preferences(prefs)))

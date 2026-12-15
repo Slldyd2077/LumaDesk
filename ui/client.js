@@ -44,6 +44,7 @@
   }
   function detach(s) {
     if (!s || s.host) return
+    s.pendingSelection?.(false)
     s.pendingText?.finish('unconfirmed')
     s.stopWatching?.()
     s.stopWatching = null
@@ -111,7 +112,7 @@
       return
     }
     if (!calls.size) return endAll(returning ? null : reason,returning)
-    const message = reason && (s.label || translate('Connection','连接')) + ' · ' + translate(...(messages[reason]||messages.verify))
+    const message = reason && (s.label || translate('Connection','连接')) + ' · ' + (s.trusted ? devices.describe(reason) : translate(...(messages[reason]||messages.verify)))
     if (foreground) {
       ++switchId
       switching = false
@@ -204,6 +205,7 @@
           if (!active()) return
           if (!s.stopWatching) s.stopWatching = VideoStats.watch(video,s.metrics,active)
           switching = false
+          s.pendingSelection?.(true)
           if(s.trusted){
             if(!s.registered){
               s.registered=true

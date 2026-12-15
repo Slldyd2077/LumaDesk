@@ -114,6 +114,7 @@ function lab(){
 
 async function pair(a,b,opts={}){
   const h=a.page,v=b.page
+  const initial=(await b.snap()).rows.length
   if(shared) {
     await h.click('#network');await h.check('#public')
     await h.click('#settings button.primary')
@@ -160,11 +161,11 @@ async function pair(a,b,opts={}){
   await b.shot('02-review')
   await v.check('#pairCompare');await v.click('#pairApprove')
   await v.waitForSelector('#pairCompare:disabled')
-  assert.equal((await b.snap()).rows.length,0)
+  assert.equal((await b.snap()).rows.length,initial)
   assert.equal((await a.snap()).rows.some(r=>r.name===b.id && !r.revoked),false)
   await h.check('#pairCompare');await h.click('#pairApprove')
   await a.home();await b.home()
-  await b.waitOnline()
+  await b.row(a.id).locator('.deviceConnect:enabled').waitFor({timeout:22000})
   assert.equal(await h.evaluate(()=>captureCount),0)
   assert.equal(await v.evaluate(()=>captureCount),0)
   assert.deepEqual(await a.trace(),[])

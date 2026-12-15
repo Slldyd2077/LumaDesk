@@ -227,7 +227,7 @@ class DesktopDevices {
       }
       case 'activate':return this.activate(data)
       case 'active':d.active(data.id);return true
-      case 'preference':d.preference(data.id,data.slot,data.quality);return true
+      case 'preference':d.preference(data.id,data.slot,data.quality);this.selected=data.id;return true
       case 'check':{
         const r=d.record(data.id)
         check(!r.revoked,'revoked')
@@ -323,7 +323,7 @@ class DesktopDevices {
   emergency(id) {
     const d=this.directory
     for(const s of [...d.sessions.values()]){
-      if(!id||s.id===id){
+      if(s.id===(id||(s.host?s.id:this.selected))){
         try{d.pause(s.row.id,true)}catch{d.stop(s.row,'paused')}
       }
     }

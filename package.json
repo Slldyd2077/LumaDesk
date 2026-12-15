@@ -28,6 +28,10 @@
     "test:layout": "node test/layout.cjs",
     "review:devices": "electron review/devices/run.cjs",
     "test:paired-rtc": "node test/paired-rtc.cjs",
+    "test:paired-app": "node test/device-desktop.cjs && node test/device-actions.cjs",
+    "test:device-network": "node test/device-network.cjs",
+    "test:device-scale": "node test/device-scale.cjs",
+    "test:device-soak": "node test/device-soak.cjs",
     "test:devices": "node test/device-ui.cjs",
     "test:agent-files": "node test/agent-files.cjs",
     "test:multi": "node test/multi.cjs"

@@ -137,6 +137,7 @@ jobs:
         env:
           LUMA_SCALE_RESULTS: dist/checks/native.json
       - run: node test/device-desktop.cjs
+      - run: node test/device-actions.cjs
       - name: Check the OS encrypted envelope on disposable accounts
         run: node test/device-desktop.cjs
         env:

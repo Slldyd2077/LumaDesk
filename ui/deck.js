@@ -49,7 +49,9 @@ function createDeck(ui, actions) {
     $('screens').hidden = !multiple
     $('viewer').classList.toggle('multiple', multiple)
     $('addDevice').hidden = !active?.owner?.multi
-    $('addDevice').disabled = loading || new Set(items.map(i => i.owner)).size >= 4
+    const full=new Set(items.map(i=>i.owner)).size>=4
+    $('addDevice').disabled = loading || (full && $('deviceSwitcher').hidden)
+    $('extraInvite').disabled = full
     $('editTask').hidden = !active
     $('editTask').disabled = loading
     $('endAll').hidden = new Set(items.map(i => i.owner)).size < 2
@@ -106,13 +108,14 @@ function createDeck(ui, actions) {
     $('joinExtra').reset()
     validateInvite()
     $('addDialog').showModal()
-    $('extraInvite').focus()
+    if($('extraInvite').disabled)$('activeDevices').querySelector('button:enabled')?.focus()
+    else $('extraInvite').focus()
   }
   function validateInvite() {
     const value = $('extraInvite').value.trim()
     let parsed
     try { parsed = Luma.parse(value) } catch {}
-    $('extraConnect').disabled = !parsed
+    $('extraConnect').disabled = !parsed || $('extraInvite').disabled
     $('extraInvite').setAttribute('aria-invalid', String(!!value && !parsed))
     $('extraHelp').textContent = parsed
       ? (tr('Connect via ','配对服务 ') + parsed.server +

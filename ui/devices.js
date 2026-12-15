@@ -589,8 +589,21 @@ function createDeviceUI(ui,api,actions) {
     if(data.op!=='select' || document.querySelector('dialog[open]'))return {error:'busy'}
     const item=s.surfaces.find(x=>x.slot===data.slot)
     if(!item)return {error:'display'}
+    if(s.pendingSelection)return {error:'busy'}
     if(actions.current()!==s || s.selected!==item)await actions.select(item)
-    return {requested:true}
+    if(s.closed||s.selected!==item||actions.current()!==s)return {error:'busy'}
+    const presented=()=>s.selected===item && actions.current()===s && $('viewer').dataset.feed==='live'
+    if(presented())return {presented:true,slot:item.slot}
+    if(s.localOnly)return {error:'paused'}
+    return new Promise(resolve=>{
+      const done=ok=>{
+        clearTimeout(timer)
+        if(s.pendingSelection===done)s.pendingSelection=null
+        resolve(ok && s.selected===item && actions.current()===s?{presented:true,slot:item.slot}:{error:'picture'})
+      }
+      const timer=setTimeout(()=>done(false),18500)
+      s.pendingSelection=done
+    })
   }
   function onDevice(data){
     const {type,id,row}=data
@@ -629,5 +642,5 @@ function createDeviceUI(ui,api,actions) {
       const code=r && ['paused','revoked'].includes(r.status)?r.status:why
       ui.notice(!code||code==='closed'?t('stopped'):error(code))
     },
-    failure:fail}
+    describe:error,failure:fail}
 }

@@ -82,6 +82,7 @@ const DeviceView=(()=>{
     agent:['Independent agent access has not been authorized.','尚未授权独立智能体访问。'],
     consent:['Both owners must confirm the same code and permissions.','双方机主需要核对同一组数字和授权。'],
     vault:['Cannot unlock device credentials. Check the system credential store and your login account.','设备凭据无法解锁，请检查系统凭据保管和当前登录账号。'],
+    limit:['Four active computers are already connected.','当前已连接四台电脑，请先断开一台。'],
     storage:['The device library could not be saved or verified. Access is blocked.','无法保存或核验设备库。已阻止设备连接。'],
     schema:['This library needs a newer client.','设备库需要更高版本的客户端。'],
     tray:['Unable to show the system tray. The window will remain visible.','无法显示托盘图标，将保留应用窗口。'],
