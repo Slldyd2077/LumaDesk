@@ -40,6 +40,9 @@ async function check(browser, [width, height, locale, colorScheme]) {
     const overflow = await page.evaluate(() => {
       const { scrollWidth, clientWidth } = document.documentElement
       const missed = Array.from(document.querySelectorAll('button,input,textarea,video,dialog,h2')).filter(el => {
+        // The preview strip is deliberately scrollable. Its scrollport, not
+        // all offscreen cards, must fit inside the desktop.
+        if (el.closest('#screens')) return false
         const r = el.getBoundingClientRect()
         return r.width > 0 && (r.left < -0.5 || r.right > clientWidth + .5)
       })
@@ -146,6 +149,18 @@ async function check(browser, [width, height, locale, colorScheme]) {
   assert.equal(await page.textContent('#code'), '012345')
   assert.equal(await focused(), 'heading')
   await inspect('approving')
+  await page.evaluate(() => shell.set('approving', {
+    code:'012345',canControl:true,defaultName:'Notepad',
+    screens:[1,2,3].map(slot=>({slot,primary:slot === 2,width:2560,height:1440}))
+  }))
+  const selected = '#displayChoices input[value="2"]'
+  assert.ok(await page.isChecked(selected))
+  await page.uncheck(selected)
+  assert.ok(await page.isDisabled('#approve'))
+  await page.check('#displayChoices input[value="1"]')
+  await page.check('#displayChoices input[value="3"]')
+  await inspect('scope')
+  await page.evaluate(() => shell.set('approving',{code:'012345',canControl:true}))
   await page.click('#approve')
   assert.deepEqual(await call(), ['approve', true])
   await page.evaluate(() => shell.set('connecting'))
@@ -199,6 +214,38 @@ async function check(browser, [width, height, locale, colorScheme]) {
   assert.deepEqual(await call(), ['text', 'Hello 你好'])
   await page.waitForFunction(() => document.activeElement === shell.video)
   assert.deepEqual(await page.locator('#video').boundingBox(), bounds)
+  await page.evaluate(() => {
+    const one = { label: 'Atlas', multi:true, control:true }
+    const two = { label: 'Birch', multi:true, control:true }
+    window.items = [1,3,1].map((slot,i) => ({owner:i===2 ? two : one, width:1920,height:1080,
+      task: ['Notes','Mail','Review'][i], slot }))
+    window.deckTest = createDeck(shell, {
+      select:item => deckTest.render(items,item), endAll(){}, add(){}, resume(){}
+    })
+    deckTest.render(items,items[2])
+  })
+  const live = await page.locator('#video').boundingBox()
+  await inspect('multi')
+  assert.equal(await page.locator('.tile').count(),3)
+  for (const index of [0,1,2]) {
+    await page.locator('.tile').nth(index).click()
+    assert.equal(await page.locator('.tile').nth(index).getAttribute('aria-pressed'),'true')
+    assert.deepEqual(await page.locator('#video').boundingBox(),live)
+  }
+  await page.click('#addDevice')
+  await page.fill('#extraInvite','invalid')
+  assert.ok(await page.isDisabled('#extraConnect'))
+  await page.fill('#extraInvite',await page.evaluate(()=>example))
+  assert.ok(await page.isEnabled('#extraConnect'))
+  await inspect('add-computer')
+  await page.keyboard.press('Escape')
+  await page.click('#editTask')
+  await page.fill('#taskName','Task example')
+  await page.click('#editTaskForm button[type=submit]')
+  assert.ok((await page.title()).includes('Task example'))
+  await page.evaluate(() => shell.feed('local'))
+  await inspect('multi-local')
+  await page.evaluate(() => shell.feed('live'))
   await page.click('#stop')
   assert.equal((await call())[0], 'cancel')
   await page.evaluate(() => shell.set('error', { message: 'Network failure '.repeat(20) }))

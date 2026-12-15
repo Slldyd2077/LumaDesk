@@ -113,7 +113,7 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2zM6 15l3-3 2 2 4-5 3 4"/></svg>
           <span class="wide"></span>
         </button>
-        <button id="map" class="quiet" aria-pressed="false">⌘ ⇄ Ctrl</button>
+        <button id="map" class="quiet" aria-pressed="false">⌘ → Ctrl</button>
         <button id="shortcuts" popovertarget="keys" class="quiet">
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8"/></svg>
           <span class="wide" data-t="shortcuts"></span>
@@ -140,6 +140,12 @@
     </div>
     <nav id="screens" hidden></nav>
     <div id="keys" popover="manual">
+      <section id="windowsKeys" hidden>
+        <button data-key="explorer"><span data-t="explorer"></span><kbd>Win E</kbd></button>
+        <button data-key="address"><span data-t="address"></span><kbd>Alt D</kbd></button>
+        <button data-key="find"><span data-t="find"></span><kbd>Ctrl F</kbd></button>
+        <button id="sendPath" data-t="sendPath"></button>
+      </section>
       <button data-key="copy" data-t="remoteCopy"></button>
       <button data-key="paste" data-t="remotePaste"></button>
       <button data-key="undo" data-t="undo"></button>
@@ -232,7 +238,8 @@
     <form>
       <h2 id="typeHeading" data-t="type"></h2>
       <label for="text" data-t="text"></label>
-      <textarea id="text" rows="4" spellcheck="false" required autofocus aria-describedby="textCount textError"></textarea>
+      <textarea id="text" rows="4" spellcheck="false" required autofocus aria-describedby="textCount textError pathHelp"></textarea>
+      <p id="pathHelp" hidden data-t="pathHelp"></p>
       <p id="textCount" dir="auto"></p>
       <p id="textError" role="alert"></p>
       <div class="choices">

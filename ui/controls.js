@@ -26,6 +26,25 @@ function pointerQueue(deliver, clock = performance, timer = globalThis) {
   }
 }
 
+// Translate the local platform's shortcut modifier in one direction.
+// A physical Mac Control remains Control on Windows, including Ctrl+L.
+function remoteCode(code, local, remote, enabled) {
+  if (!enabled || local === remote) return code
+  if (local === 'darwin' && remote === 'win32') return code.replace(/^Meta(Left|Right)$/, 'Control$1')
+  if (local === 'win32' && remote === 'darwin') return code.replace(/^Control(Left|Right)$/, 'Meta$1')
+  return code
+}
+function shortcutKeys(name, remote) {
+  const mac = remote === 'darwin'
+  const mod = mac ? 'MetaLeft' : 'ControlLeft'
+  const common = { escape:['Escape'], copy:[mod,'KeyC'], paste:[mod,'KeyV'], undo:[mod,'KeyZ'],
+    switch:[mac ? mod : 'AltLeft','Tab'] }
+  if (Object.hasOwn(common,name)) return common[name]
+  if (remote !== 'win32') return
+  const explorer = { explorer:['MetaLeft','KeyE'], address:['AltLeft','KeyD'], find:['ControlLeft','KeyF'] }
+  return Object.hasOwn(explorer,name) ? explorer[name] : undefined
+}
+
 function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
   const { video } = ui
   const events = new AbortController()
@@ -70,9 +89,12 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
         (keys.has('MetaLeft') || keys.has('MetaRight')) &&
         ![...keys.keys()].some(k => /^(Alt|Shift|Control)/.test(k))) return
     if (!down && !keys.has(code)) return
-    const mapped = peer.map ? code.replace(/^(Meta|Control)/, m => m === 'Meta' ? 'Control' : 'Meta') : code
-    if (down) keys.set(code, mapped)
-    else {
+    const mapped = keys.get(code) || remoteCode(code, api.platform, peer.remote, peer.map)
+    if (down) {
+      const duplicate = modifier.test(code) && Array.from(keys.values()).includes(mapped)
+      keys.set(code, mapped)
+      if (duplicate) return
+    } else {
       // macOS may consume keyup for ordinary keys pressed under Command.
       if (api.platform === 'darwin' && code.startsWith('Meta')) {
         for (const [local, remote] of keys) {
@@ -83,6 +105,7 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
         }
       }
       keys.delete(code)
+      if (modifier.test(code) && Array.from(keys.values()).includes(mapped)) return
     }
     send({ type: 'key', code: mapped, down })
   }
@@ -206,10 +229,7 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
   function shortcut(name) {
     if (!controlling()) return
     release()
-    const mac = peer.remote === 'darwin'
-    const mod = mac ? 'MetaLeft' : 'ControlLeft'
-    const combo = { escape: ['Escape'], copy: [mod, 'KeyC'], paste: [mod, 'KeyV'], undo: [mod, 'KeyZ'],
-      switch: [mac ? mod : 'AltLeft', 'Tab'] }[name]
+    const combo = shortcutKeys(name, peer.remote)
     if (!combo) return
     for (const code of combo) send({ type: 'key', code, down: true })
     for (const code of combo.reverse()) send({ type: 'key', code, down: false })
@@ -232,4 +252,4 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { pointerQueue }
+if (typeof module !== 'undefined') module.exports = { pointerQueue, remoteCode, shortcutKeys }

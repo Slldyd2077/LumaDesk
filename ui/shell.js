@@ -114,7 +114,15 @@
     mode: ['Switch video quality', '切换画质'],
     detail: ['Detail', '清晰'],
     motion: ['Motion', '流畅'],
-    map: ['Swap Command and Ctrl', '交换 Command 与 Ctrl 键'],
+    map: ['Shortcut mapping', '快捷键映射'],
+    literal: ['Original keys', '原键'],
+    explorer: ['Open File Explorer', '打开资源管理器'],
+    address: ['Focus address bar', '定位地址栏'],
+    find: ['Search this folder', '搜索此文件夹'],
+    sendPath: ['Send a path…', '发送路径…'],
+    pathLabel: ['Path to type into the focused field', '输入到当前焦点位置的路径'],
+    pathHelp: ['First check that the address bar is focused. This types the path without pressing Enter.', '请先目视确认地址栏已聚焦。这里只输入路径，不按回车。'],
+    invalidPath: ['Use a single line without tabs or control characters.', '路径须为单行，不能包含制表符或控制字符。'],
     shortcuts: ['Shortcuts', '快捷键'],
     remoteCopy: ['Copy on remote', '在远端复制'],
     remotePaste: ['Paste on remote', '在远端粘贴'],
@@ -408,7 +416,9 @@
       mode = data.mode || 'detail'
       updateMode()
       for (const id of ['map', 'shortcuts', 'type']) $(id).hidden = !data.control
-      $('map').setAttribute('aria-pressed', String(Boolean(data.cross)))
+      $('windowsKeys').hidden = data.platform !== 'win32'
+      if (data.platform && data.platform === data.local) $('map').hidden = true
+      displayMapping(!!data.cross)
       if (data.agent) focusAgent(true)
       feed(data.pending ? 'waiting' : 'live')
       if (!data.pending) video.focus()
@@ -526,9 +536,15 @@
     updateMode()
     video.focus()
   }
+  function displayMapping(enabled) {
+    $('map').setAttribute('aria-pressed', String(enabled))
+    const value = !enabled ? t('literal') : info.platform === 'darwin' ? 'Ctrl → ⌘' : '⌘ → Ctrl'
+    $('map').textContent = value
+    label('map',t('map')+' · '+value)
+  }
   $('map').onclick = () => {
     const enabled = $('map').getAttribute('aria-pressed') !== 'true'
-    $('map').setAttribute('aria-pressed', String(enabled))
+    displayMapping(enabled)
     actions.map(enabled)
     video.focus()
   }
@@ -563,18 +579,29 @@
   function validateText() {
     const value = $('text').value
     const error = value.length > 4096 ? 'badText' :
+      pathMode && /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(value) ? 'invalidPath' :
       !value.isWellFormed() || value.includes('\0') ? 'invalidText' :
         $('viewer').dataset.feed === 'local' ? 'textLocal' :
           $('viewer').dataset.feed !== 'live' ? 'textPaused' : ''
     $('textCount').textContent = value.length + ' / 4096'
     $('textError').textContent = error ? t(error) : ''
-    $('text').setAttribute('aria-invalid', String(['badText','invalidText'].includes(error)))
+    $('text').setAttribute('aria-invalid', String(['badText','invalidText','invalidPath'].includes(error)))
     $('sendText').disabled = sending || !value || !!error
     return !$('sendText').disabled
   }
   $('text').oninput = validateText
-  $('type').onclick = () => {
-    $('text').value = draft || ''
+  let pathMode = false
+  $('sendPath').onclick = () => {
+    $('keys').hidePopover()
+    compose(true)
+  }
+  $('type').onclick = () => compose(false)
+  function compose(path) {
+    pathMode = path
+    $('typeHeading').textContent = t(path ? 'sendPath' : 'type')
+    document.querySelector('label[for=text]').textContent = t(path ? 'pathLabel' : 'text')
+    $('pathHelp').hidden = !path
+    $('text').value = draft?.path === path ? draft.value : ''
     validateText()
     $('typing').showModal()
   }
@@ -589,7 +616,7 @@
     sending = $('text').readOnly = false
     validateText()
     if (status === false || status === 'focus-blocked' || status === 'unconfirmed') {
-      draft = value
+      draft = {path:pathMode,value}
       $('textError').textContent = t(status === false ? 'textPaused' : status === 'focus-blocked' ? 'textBlocked' : 'unconfirmed')
       return
     }

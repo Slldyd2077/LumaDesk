@@ -145,7 +145,7 @@
       s.agent = item.agent || false
       s.map = item.map ?? s.cross
       s.selectedAt = performance.now()
-      ui.set('viewing', { control:s.control, cross:s.map, target:s.label,
+      ui.set('viewing', { control:s.control, cross:s.map, platform:s.remote, local:api.platform, target:s.label,
         pending:true, mode:s.mode, agent:s.agent })
       render()
       await Surfaces.request(s, item)

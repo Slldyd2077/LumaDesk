@@ -270,7 +270,7 @@ textarea { resize: vertical; max-height: 50dvh; }
 #invite[aria-invalid="true"] ~ #inviteTip { color: var(--danger); }
 
 /* The focus view keeps the video rectangle fixed across tool changes. */
-.focused .bar :is(#map, #mode, #shortcuts) { display: none; }
+.focused .bar #mode { display: none; }
 .focused #focusAgent { color: var(--focus); background: var(--tint); }
 #desk {
   background: radial-gradient(ellipse at 52% 53%, #657ee00c, transparent 69%);
@@ -425,4 +425,15 @@ button:enabled:active { transform:scale(.985); transition-duration:0s; }
   #viewer .bar { column-gap:4px; padding-inline:6px; }
   #map { font-size:11px; }
   #viewer #access { font-size:12px; }
+}
+
+#keys { width:min(246px,calc(100vw - 20px)); max-height:calc(100dvh - 94px); overflow-y:auto; }
+#windowsKeys { border-bottom:1px solid var(--line); padding-bottom:5px; margin-bottom:5px; }
+#windowsKeys kbd { margin-left:auto; color:var(--muted); font:12px ui-monospace,monospace; }
+#pathHelp { font-size:13px; margin-top:6px; }
+@media (max-width:1199px) { .bar #map { white-space:nowrap; min-width:0; } }
+@media (max-width:388px) {
+  #viewer .bar .tools #map { font-size:10px; }
+  #viewer .bar .tools #remoteEsc { font-size:10px; }
+  #viewer .bar .tools button { min-width:28px; padding:0 2px; }
 }

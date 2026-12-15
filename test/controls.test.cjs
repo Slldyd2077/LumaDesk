@@ -68,3 +68,21 @@ test('reject unusable TURN settings before capture and without gathering ICE', (
   assert.equal(closed, 1)
   assert.equal(validTurn(base, class { constructor() { throw Error('Bad config') } }), false)
 })
+
+test('Mac Control stays Ctrl on Windows, Command maps only in the intended direction', () => {
+  const { remoteCode, shortcutKeys } = require('../ui/controls.js')
+  for (const side of ['Left','Right']) {
+    for (const enabled of [true,false]) {
+      assert.equal(remoteCode('Control'+side,'darwin','win32',enabled),'Control'+side)
+      assert.equal(remoteCode('Meta'+side,'win32','darwin',enabled),'Meta'+side)
+    }
+    assert.equal(remoteCode('Meta'+side,'darwin','win32',true),'Control'+side)
+    assert.equal(remoteCode('Control'+side,'win32','darwin',true),'Meta'+side)
+    assert.equal(remoteCode('Meta'+side,'darwin','darwin',true),'Meta'+side)
+  }
+  assert.deepEqual(shortcutKeys('explorer','win32'), ['MetaLeft','KeyE'])
+  assert.deepEqual(shortcutKeys('address','win32'), ['AltLeft','KeyD'])
+  assert.deepEqual(shortcutKeys('find','win32'), ['ControlLeft','KeyF'])
+  assert.equal(shortcutKeys('address','darwin'),undefined)
+  assert.equal(shortcutKeys('toString','win32'),undefined)
+})
