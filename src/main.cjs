@@ -433,15 +433,17 @@ function boot() {
       emergency()
       return
     }
+    // F6 belongs to the viewer for the full lifetime of a call, including
+    // the interval when no display owns keyboard input.
+    if(viewing && input.code==='F6' && !input.isComposing){
+      event.preventDefault()
+      if(input.type==='keyDown')wc.send('toolbar')
+      return
+    }
     if (!keyboard || input.isComposing || input.code === 'Escape' ||
         (input.type !== 'keyDown' && input.type !== 'keyUp')) return
     if (agentFocus && mac && input.meta && !input.alt && !input.shift && !input.control &&
         input.code === 'KeyD') return
-    if (input.code === 'F6') {
-      event.preventDefault()
-      if (input.type === 'keyDown') wc.send('toolbar')
-      return
-    }
     event.preventDefault()
     wc.send('key', { type:'key', code:input.code, down:input.type === 'keyDown',
       key:input.key, control:input.control, alt:input.alt, meta:input.meta })

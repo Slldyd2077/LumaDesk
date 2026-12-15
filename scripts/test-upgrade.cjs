@@ -74,7 +74,7 @@ if(process.env.LUMA_REQUIRE_LONG_TRANSFER==='true'){
   assert.equal(process.env.GITHUB_ACTIONS,'true')
   assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted')
   const archive=path.join(root,win?'resources/app.asar':'Contents/Resources/app.asar')
-  execFileSync(process.execPath,['test/paused-agent.cjs'],{
+  for(const script of ['test/paused-agent.cjs','test/pause-race.cjs'])execFileSync(process.execPath,[script],{
     stdio:'inherit',timeout:150000,env:{...process.env,LUMA_TEST_SOURCE:archive}})
   const receipt=path.resolve('dist','transfer-'+process.platform+'.json')
   assert(!fs.existsSync(receipt))
