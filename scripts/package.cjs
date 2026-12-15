@@ -126,7 +126,11 @@ async function main() {
     const runtime=archive+'.unpacked'
     for (const file of files) {
       const candidate=extractFile(archive,file)
-      if (!candidate.equals(fs.readFileSync(join(root,file)))) throw new Error('Mismatched runtime file: ' + file)
+      if(file==='package.json'){
+        // Packager omits development-only fields from the archive manifest.
+        const {scripts,devDependencies,private:privatePackage,...runtimeManifest}=pkg
+        require('node:assert/strict').deepEqual(JSON.parse(candidate),runtimeManifest)
+      }else if (!candidate.equals(fs.readFileSync(join(root,file)))) throw new Error('Mismatched runtime file: ' + file)
     }
     for(const binary of [helper,vaultHelper]){
       if(!fs.statSync(join(runtime,binary)).isFile())throw Error('Missing helper '+binary)
