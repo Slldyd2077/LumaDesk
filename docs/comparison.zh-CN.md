@@ -2,7 +2,7 @@
 
 [English](comparison.md) · [离线测试页](probe.html) · [空白记录表](trial.csv) · [统计脚本](../scripts/benchmark.cjs)
 
-**当前状态 · 尚无双机配对实测结果。** 这套方法比较 LumaDesk、网易 UU 远程和直接操作本机的表现，分别测量按下鼠标到看见远端响应的时间，以及人和智能体能否正确完成任务。
+**当前状态 · 已记录[首轮真机观察](field-note.zh-CN.md)，同条件对测仍待完成。** 这套方法比较 LumaDesk、网易 UU 远程和直接操作本机的表现，分别测量按下鼠标到看见远端响应的时间，以及人和智能体能否正确完成任务。
 
 ## 双机快速检查
 
@@ -65,7 +65,7 @@ node scripts/benchmark.cjs /path/to/private-trials.csv
 
 ## 设计依据
 
-- [LumaDesk 的 WebRTC 客户端](../ui/client.js)请求最高每秒 60 帧的采集，Mac 清晰模式在 1080p 以内优先流畅的 VP8，其他情况参考浏览器报告的编码能效，清晰模式请求每秒 30 帧、12 Mbps 上限，流畅模式请求每秒 60 帧、16 Mbps 上限。结果受协商和编码器支持情况影响。记录运动时的实际编解码器、分辨率和帧率。界面显示的 RTT 是网络往返时间。
+- [LumaDesk 的 WebRTC 客户端](../ui/client.js)请求最高每秒 60 帧的采集，Mac 清晰模式在 2560 × 1600 以内优先流畅的 VP8。清晰模式上限为每秒 30 帧、12 Mbps，连续滚动或拖动时可临时提高到每秒 48 帧、16 Mbps，流畅模式上限为每秒 60 帧、18 Mbps。可按网络反馈和用户设置调整。结果受协商和编码器支持情况影响。记录运动时的实际编解码器、分辨率和帧率。界面显示的 RTT 是网络往返时间。
 - [网易 UU 官网](https://uuyc.163.com/)标称最高 4K、144 帧，[真彩说明](https://uuyc.163.com/help/20241216/40221_1200122.html)给出了 4:4:4 的显卡和系统限制。对测前核对[会员档位](https://uuyc.163.com/blog/20261130-wqsdw.html)、[Mac 权限](https://uuyc.163.com/help/macos.html)和[网络路径](https://uuyc.163.com/help/global-latency.html)。这些上限不能说明实测点击延迟，也无法据此推断私有传输协议。
 - [Moonlight 输入代码](https://github.com/moonlight-stream/moonlight-common-c/blob/bf0fe07b3df9b1250c9627bbebe18c30c7b5118b/src/InputStream.c#L713-L807)合并尚未发送的移动事件，遇到鼠标按键时结束这一批。[视频调度代码](https://github.com/moonlight-stream/moonlight-qt/blob/127e1d24eafaa192054fe326f1a5211cb0e5c19d/app/streaming/video/ffmpeg-renderers/pacer/pacer.cpp#L236-L277)在队列积压时丢弃旧帧。因此测试同时关注拖动终点和高负载下的可见响应。
 - [noVNC 键盘处理](https://github.com/novnc/noVNC/blob/6f686ebc7c14b6009119d492778a7193d5f19c3d/core/input/keyboard.js#L256-L291)在失焦时释放按键。[工具栏代码](https://github.com/novnc/noVNC/blob/6f686ebc7c14b6009119d492778a7193d5f19c3d/app/ui.js#L1817-L1861)在使用虚拟按键后归还画面焦点，并在仅观看时隐藏输入操作。主控界面变更后要复查这些状态切换。

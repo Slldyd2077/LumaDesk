@@ -2,7 +2,7 @@
 
 [简体中文](comparison.zh-CN.md) · [Offline test page](probe.html) · [Empty CSV](trial.csv) · [Analyzer](../scripts/benchmark.cjs)
 
-**Status · No paired device results yet.** This protocol compares LumaDesk, NetEase UU Remote and direct local operation. It measures the time to see a remote click take effect and whether a person or a computer-use agent can finish a task correctly.
+**Status · [Initial field observations](field-note.md) are available. Matched trials are pending.** This protocol compares LumaDesk, NetEase UU Remote and direct local operation. It measures the time to see a remote click take effect and whether a person or a computer-use agent can finish a task correctly.
 
 ## First check on two computers
 
@@ -65,7 +65,7 @@ Report P50, P95, success counts, failures and the local baseline together. Inspe
 
 ## What informed the tests
 
-- [LumaDesk's WebRTC client](../ui/client.js) requests up to 60 fps capture, prioritizes smooth VP8 for Mac detail at up to 1080p and otherwise considers reported efficiency, and asks for sender limits of 30 fps at 12 Mbps in detail mode or 60 fps at 16 Mbps in motion mode. Negotiation and encoder support affect the result. Record the actual codec, delivered resolution and frame rate during motion. The displayed RTT measures the network path.
+- [LumaDesk's WebRTC client](../ui/client.js) requests up to 60 fps capture, prefers smooth VP8 for Mac detail up to 2560 × 1600, and requests up to 30 fps at 12 Mbps for detail, 48 fps at 16 Mbps for active gestures or 60 fps at 18 Mbps for motion. Custom limits and feedback can change these ceilings. Negotiation and encoder support affect the result. Record the actual codec, delivered resolution and frame rate during motion. The displayed RTT measures the network path.
 - [NetEase UU](https://uuyc.163.com/) advertises up to 4K and 144 fps. Its [color FAQ](https://uuyc.163.com/help/20241216/40221_1200122.html) lists hardware and OS restrictions for 4:4:4. Check the actual [tier](https://uuyc.163.com/blog/20261130-wqsdw.html), [Mac permissions](https://uuyc.163.com/help/macos.html) and [route conditions](https://uuyc.163.com/help/global-latency.html). Marketing ceilings provide no measured click latency or evidence about proprietary transport internals.
 - [Moonlight input](https://github.com/moonlight-stream/moonlight-common-c/blob/bf0fe07b3df9b1250c9627bbebe18c30c7b5118b/src/InputStream.c#L713-L807) combines pending motion and ends the batch on a button event. Its [video pacer](https://github.com/moonlight-stream/moonlight-qt/blob/127e1d24eafaa192054fe326f1a5211cb0e5c19d/app/streaming/video/ffmpeg-renderers/pacer/pacer.cpp#L236-L277) drops older frames as queues build. This motivates checking drag endpoints and visible response under load.
 - [noVNC keyboard handling](https://github.com/novnc/noVNC/blob/6f686ebc7c14b6009119d492778a7193d5f19c3d/core/input/keyboard.js#L256-L291) releases held keys on focus loss. Its [controls](https://github.com/novnc/noVNC/blob/6f686ebc7c14b6009119d492778a7193d5f19c3d/app/ui.js#L1817-L1861) restore screen focus after virtual keys and hide input actions in view-only mode. Check these transitions whenever the viewer UI changes.

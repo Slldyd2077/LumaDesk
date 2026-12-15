@@ -2,6 +2,8 @@
 
 [简体中文](#中文安装说明) · [Pinned release and SHA-256](install.json) · [User guide](README.md)
 
+**Review-only request?** Use `-VerifyOnly` or `--verify-only` and stop. If the environment treats the binary as an unknown source, obtain the owner's explicit approval for that specific installation or launch. Never bypass an OS prompt. [Review and rollback](docs/retest.md)
+
 ## Install for the current user
 
 Use this procedure when the user asks to install the app. Installation ends when the app is present and verified. It does not authorize a remote session. No Node.js, compiler, administrator access or account on LumaDesk is needed.
@@ -26,6 +28,8 @@ Use this procedure when the user asks to install the app. Installation ends when
 The final stdout line is JSON. Exit 0 with `installed` or `already_installed` confirms an installation. `verified` only confirms package bytes. On nonzero exit, report the error. For `release_unavailable`, check access or use an offline file. For a size or digest mismatch, discard that copy and stop. Never install a mismatch or downgrade. Do not close a running session, approve remote control, or share an invitation on the user's behalf.
 
 ## 中文安装说明
+
+**只要求审查时**，使用 `-VerifyOnly` 或 `--verify-only`，核对后停止。如果环境将程序识别为未知来源，安装或运行前应逐次获得机主明确同意。不要绕过系统提示。[更新与回退](docs/retest.zh-CN.md)
 
 用户要求安装时，在**要安装的那台电脑**上使用当前用户身份。安装完成即停，不需要 Node.js、编译器、管理员权限或 LumaDesk 账号。私有预览版需要已有仓库访问权。请勿在聊天里索要令牌。
 
