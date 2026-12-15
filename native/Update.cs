@@ -93,7 +93,10 @@ internal static class ReleaseHandoff {
                 if(forward) CheckDigest(stream,args[4]);
                 Console.WriteLine("ready");
                 Console.Out.Flush();
-                Require(Console.ReadLine()=="apply" && parent.WaitForExit(60000));
+                Require(Console.ReadLine()=="apply");
+                Console.WriteLine("accepted");
+                Console.Out.Flush();
+                Require(parent.WaitForExit(60000));
                 for (int n=0;n<50 && OtherRunning(target);n++) Thread.Sleep(120);
                 Require(!OtherRunning(target) && VersionAt(target,args[2]) && InstallTransaction.Plain(work));
                 Func<bool> launch = null;

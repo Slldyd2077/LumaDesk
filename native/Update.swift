@@ -62,6 +62,7 @@ struct ReleaseHandoff {
         }
         FileHandle.standardOutput.write(Data("ready\n".utf8))
         guard readLine() == "apply" else { throw HandoffError.invalid }
+        FileHandle.standardOutput.write(Data("accepted\n".utf8))
         let until = ProcessInfo.processInfo.systemUptime + 60
         while kill(parentPID, 0) == 0 && ProcessInfo.processInfo.systemUptime < until {
             Thread.sleep(forTimeInterval: 0.12)

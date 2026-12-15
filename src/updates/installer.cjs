@@ -10,6 +10,7 @@ const {promisify}=require('node:util')
 const run=promisify(execFile)
 const {validVersion,verify}=require('./catalog.cjs')
 const {binary}=require('../../native/location.cjs')
+const {handoff}=require('./handoff.cjs')
 const mac=process.platform==='darwin'
 const folder=id=>'.lumadesk-update-'+id
 const flag=(ok,code='changed')=>{if(!ok)throw Error(code)}
@@ -65,8 +66,22 @@ async function fingerprint(root,signal){
 }
 function validArchiveEntries(names){
   const prefix='LumaDesk-darwin-arm64/'
-  return names.length>0&&names.length<5000&&names.every(name=>name.startsWith(prefix) &&
-    !/[\x00-\x1f\\:]|\/\//.test(name) && name.split('/').every(v=>v!=='.'&&v!=='..'))
+  const entries=new Set(names)
+  if(!names.length||names.length>=5000||entries.size!==names.length)return false
+  return names.every(name=>{
+    if(typeof name!=='string'||/[\x00-\x1f\\:]|\/\//.test(name)||name.split('/').some(v=>v==='.'||v==='..'))return false
+    if(name.startsWith(prefix))return true
+    // ditto --sequesterRsrc adds AppleDouble sidecars. Only accept
+    // metadata with a corresponding item inside this exact release root.
+    if(name==='__MACOSX/')return true
+    if(!name.startsWith('__MACOSX/'+prefix))return false
+    const metadata=name.slice('__MACOSX/'.length)
+    if(metadata.endsWith('/'))return entries.has(metadata)
+    const item=metadata.slice(metadata.lastIndexOf('/')+1)
+    if(!item.startsWith('._')||item.length<=2)return false
+    const path=metadata.slice(0,metadata.lastIndexOf('/')+1)+item.slice(2)
+    return entries.has(path)||entries.has(path+'/')
+  })
 }
 async function macCheck(bundle,version){
   flag(await plain(bundle) && await regular(join(bundle,'Contents','MacOS','LumaDesk')),'signature')
@@ -201,45 +216,22 @@ function installer({app,enabled,confirm,changed,idle,foreground,reveal}){
     flag(await sha(name)===await sha(helper),'integrity')
     if(mac)await fs.chmod(name,0o700)
     signal.throwIfAborted()
-    return ()=>new Promise((resolve,reject)=>{
-      // A successful spawn is not a readiness receipt. Ask the native helper
-      // to validate the parent and destination before committing to quit.
+    return async()=>{
+      flag(idle() && foreground(),'activity')
       const child=spawn(name,[request.op,id,version,next,proof,String(process.pid)],{
         cwd:dir,detached:true,stdio:['pipe','pipe','ignore'],windowsHide:true})
-      let settled=false
-      const timer=setTimeout(()=>finish(Error('timeout')),30000)
-      function finish(error){
-        if(settled)return
-        settled=true
-        clearTimeout(timer)
-        if(error){child.stdin.end();reject(error)}
-        else{
-          if(live)live.locked=true
-          child.unref()
-          child.stdout.destroy()
-          resolve()
+      await handoff(child,async()=>{
+        flag(idle() && foreground(),'activity')
+        if(note){
+          const temporary=journal+'.'+randomUUID()
+          await fs.writeFile(temporary,JSON.stringify(note),{flag:'wx',mode:0o600})
+          await fs.rename(temporary,journal)
         }
-      }
-      const failed=()=>finish(Error('install'))
-      child.once('error',failed)
-      child.once('exit',failed)
-      child.stdin.on('error',failed)
-      child.stdout.once('data',async data=>{
-        if(settled||data.toString().trim()!=='ready')return failed()
-        try{
-          flag(idle() && foreground(),'activity')
-          if(note){
-            const temporary=journal+'.'+randomUUID()
-            await fs.writeFile(temporary,JSON.stringify(note),{flag:'wx',mode:0o600})
-            await fs.rename(temporary,journal)
-          }
-          if(settled)return
-          signal.throwIfAborted()
-          flag(idle() && foreground(),'activity')
-          child.stdin.end('apply\\n',()=>finish())
-        }catch(e){finish(e)}
+        signal.throwIfAborted()
+        flag(idle() && foreground(),'activity')
       })
-    })
+      if(live)live.locked=true
+    }
   }
   return {platform,version,installed,previous,prepare,inspect,discard,authorize,confirm,changed,
     idle,foreground,reveal,quit:()=>app.quit()}

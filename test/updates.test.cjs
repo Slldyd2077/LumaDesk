@@ -55,6 +55,11 @@ test('download reports actual bytes, refuses modified or incomplete files and re
 })
 test('zip path checks and restore receipt distinguish current, unconfirmed and failed versions',()=>{
   assert.ok(validArchiveEntries(['LumaDesk-darwin-arm64/LumaDesk.app/Contents/Info.plist']))
+  const files=['LumaDesk-darwin-arm64/','LumaDesk-darwin-arm64/LICENSE']
+  assert.ok(validArchiveEntries([...files,'__MACOSX/','__MACOSX/LumaDesk-darwin-arm64/','__MACOSX/LumaDesk-darwin-arm64/._LICENSE']))
+  assert.equal(validArchiveEntries([...files,'__MACOSX/LumaDesk-darwin-arm64/._unknown']),false)
+  assert.equal(validArchiveEntries([...files,'__MACOSX/LumaDesk-darwin-arm64/other']),false)
+  assert.equal(validArchiveEntries([...files,files[1]]),false)
   for(const name of ['/tmp','LumaDesk-darwin-arm64/../outside','LumaDesk-darwin-arm64/d\\x','other/x']){
     assert.equal(validArchiveEntries([name]),false)
   }
@@ -150,4 +155,20 @@ test('a downloaded candidate can be discarded without handing off or losing a pr
   assert.equal(next.rollback,'0.5.0')
   assert.ok(state.removed)
   assert.equal(state.calls+state.started+state.quit,0)
+})
+
+test('the parent stays open until the helper reads the exact line and returns its own acknowledgement',async()=>{
+  const {spawn}=require('node:child_process')
+  const {handoff}=require('../src/updates/handoff.cjs')
+  const boot=marker=>spawn(process.execPath,['-e',[
+    "process.stdout.write('rea')",
+    "setTimeout(()=>process.stdout.write('dy\\r\\n'),12)",
+    "const lines=require('node:readline').createInterface({input:process.stdin})",
+    "lines.once('line',value=>{if(value!=='apply')process.exit(1);console.log("+JSON.stringify(marker)+")})"
+  ].join(';')],{stdio:['pipe','pipe','ignore'],windowsHide:true})
+  let count=0
+  await handoff(boot('accepted'),async()=>{count++},3500)
+  await assert.rejects(()=>handoff(boot('unexpected'),async()=>{count++},3500),/install/)
+  await assert.rejects(()=>handoff(boot('accepted'),async()=>{throw Error('activity')},3500),/activity/)
+  assert.equal(count,2)
 })
