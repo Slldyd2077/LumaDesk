@@ -56,40 +56,47 @@ internal static class ReleaseHandoff {
         Require(InstallTransaction.Plain(programs)&&InstallTransaction.Plain(work));
         Require(Exact(Path.GetDirectoryName(work),programs) &&
                 Regex.IsMatch(Path.GetFileName(work),@"\A\.lumadesk-update-[a-f0-9]{32}\z"));
-        string record=Path.Combine(work,"recovery");
-        Require((File.GetAttributes(record)&FileAttributes.ReparsePoint)==0 && new FileInfo(record).Length<256);
-        string[] lines=File.ReadAllLines(record);
-        Require(lines.Length==3 && Regex.IsMatch(lines[0],@"\A(Previous|Current-[0-9a-f]{32})\z") &&
-            Regex.IsMatch(lines[1],@"\A[0-9a-f]{64}\z") && Regex.IsMatch(lines[2],@"\A\d{1,5}\.\d{1,5}\.\d{1,5}\z"));
-        string status=Path.Combine(work,"outcome");
-        Require((File.GetAttributes(status)&FileAttributes.ReparsePoint)==0 && new FileInfo(status).Length<64);
-        string result=File.ReadAllText(status);
-        Require(result=="pending" || result=="interrupted");
+        string note=UpdateGuard.ReadRecovery(programs,work,target);
+        string[] lines=note.Split('\n');
         string source=Path.Combine(work,lines[0]);
-        Require(VersionAt(source,lines[2])&&InstallTransaction.Fingerprint(source)==lines[1]&&!OtherRunning(target));
+        string before=UpdateGuard.Snapshot(target);
+        Require(VersionAt(source,lines[2])&&!OtherRunning(target));
+        // A later completed installation must never be overwritten merely
+        // because a stale transaction directory happens to remain.
+        Require(!File.Exists(Path.Combine(target,"LumaDesk.exe"))||VersionAt(target,lines[2]));
         bool zh=System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
         string question=zh?"\u66f4\u65b0\u4e2d\u65ad\uff0c\u786e\u8ba4\u6062\u590d\u672c\u673a\u7a0b\u5e8f\uff1f":
             "Update interrupted. Restore the previous local application?";
         if(MessageBox(IntPtr.Zero,question+"\nLumaDesk "+lines[2]+"\n"+target+"\nSHA-256 "+lines[1],
             "LumaDesk",0x134)!=6)return 2; // Warning, Yes/No, default No.
-        Require(!OtherRunning(target));
+        Require(!OtherRunning(target) && UpdateGuard.ReadRecovery(programs,work,target)==note &&
+            UpdateGuard.Snapshot(target)==before && VersionAt(source,lines[2]));
         InstallTransaction.Recover(target,source,lines[1],work);
         Require(VersionAt(target,lines[2]) && InstallTransaction.Fingerprint(target)==lines[1]);
-        Record(work,"outcome","recovered");
+        Record(work,lines[3]=="install"?"outcome":"rollback-status","recovered");
         return 0;
     }
     static int Main(string[] args) {
-        string pendingWork=null;
+        string pendingWork=null,resultFile=null;
+        FileStream exclusive=null;
+        Mutex installerBlock=null;
         try {
             Require(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator));
             string programs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs");
             string target=Path.Combine(programs,"LumaDesk");
-            if(args.Length==1 && args[0]=="--recover")return Recovery(programs,target);
+            exclusive=UpdateGuard.Acquire(programs);
+            if(args.Length==1 && args[0]=="--recover"){
+                installerBlock=UpdateGuard.ExcludeWizard();
+                return Recovery(programs,target);
+            }
             Require(args.Length==7 && (args[0]=="install" || args[0]=="rollback"));
             Require(Regex.IsMatch(args[1],@"\A[0-9a-f]{32}\z") && Regex.IsMatch(args[4],@"\A[0-9a-f]{64}\z") &&
                 Regex.IsMatch(args[6],@"\A[0-9a-f]{64}\z"));
             for(int i=2;i<=3;i++) Require(Regex.IsMatch(args[i],@"\A\d{1,5}\.\d{1,5}\.\d{1,5}\z"));
             bool forward=args[0]=="install";
+            if(forward){using(UpdateGuard.ExcludeWizard()){}}
+            else installerBlock=UpdateGuard.ExcludeWizard();
+            resultFile=forward?"outcome":"rollback-status";
             Require((new Version(args[3]).CompareTo(new Version(args[2]))>0)==forward && args[2]!=args[3]);
             string work=Path.Combine(programs,".lumadesk-update-"+args[1]);
             string previous=Path.Combine(work,"Previous");
@@ -129,16 +136,21 @@ internal static class ReleaseHandoff {
                 bool ok=InstallTransaction.Switch(target,previous,work,args[6],launch,
                     delegate {return VersionAt(target,args[3]);},
                     delegate(string saved,string hash) {
-                        Record(work,"recovery",saved+"\n"+hash+"\n"+args[2]);
-                        Record(work,"outcome","pending");
+                        string note=String.Join("\n",new[]{saved,hash,args[2],args[0],args[3],Guid.NewGuid().ToString("N")});
+                        Record(work,"recovery",note);
+                        Record(programs,".lumadesk-transaction",UpdateGuard.Token(work,note));
+                        Record(work,resultFile,"pending");
                         pendingWork=work;
                     });
-                Record(work,"outcome",ok?(forward?"installed":"restored"):"recovered");
+                Record(work,resultFile,ok?(forward?"installed":"restored"):"recovered");
                 return ok?0:2;
             }
         }catch{
-            if(pendingWork!=null)try{Record(pendingWork,"outcome","interrupted");}catch{}
+            if(pendingWork!=null)try{Record(pendingWork,resultFile,"interrupted");}catch{}
             return 1;
+        }finally{
+            if(installerBlock!=null)installerBlock.Dispose();
+            if(exclusive!=null)exclusive.Dispose();
         }
     }
 }

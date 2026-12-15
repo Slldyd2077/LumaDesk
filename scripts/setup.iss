@@ -21,6 +21,7 @@ Compression=lzma2/fast
 SolidCompression=yes
 ChangesAssociations=yes
 RestartApplications=no
+SetupMutex=Global\io.github.slldyd2077.lumadesk.install.v1
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

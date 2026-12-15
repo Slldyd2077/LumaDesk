@@ -11,7 +11,7 @@ try{
   const file=join(dir,mac?'check':'check.exe')
   if(mac)run('/usr/bin/xcrun',['swiftc','-module-cache-path',join(dir,'modules'),'native/UpdateKit.swift','test/update-swap.swift','-o',file])
   else run(join(process.env.SystemRoot,'Microsoft.NET','Framework64','v4.0.30319','csc.exe'),
-    ['/nologo','/main:UpdateCheck','/out:'+file,'/r:System.Core.dll',join(__dirname,'..','native','Update.cs'),join(__dirname,'..','native','UpdateTransaction.cs'),join(__dirname,'update-windows.cs')])
+    ['/nologo','/main:UpdateCheck','/out:'+file,'/r:System.Core.dll',join(__dirname,'..','native','Update.cs'),join(__dirname,'..','native','UpdateTransaction.cs'),join(__dirname,'..','native','UpdateGuard.cs'),join(__dirname,'update-windows.cs')])
   run(file,[])
   if(!mac){
     const tree=join(dir,'tree')

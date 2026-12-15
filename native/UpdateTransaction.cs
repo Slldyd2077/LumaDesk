@@ -71,8 +71,8 @@ internal static class InstallTransaction {
         // Preserve unexpected and changed files in the transaction directory.
         // The running entry point itself is replaced last, never unlinked.
         foreach(var entry in old){
-            if(!next.Any(n=>String.Equals(n.Name,entry.Name,StringComparison.OrdinalIgnoreCase))){
-                var to=Path.Combine(preserved,entry.Name);
+            if(!next.Any(n=>String.Equals(n.Name,entry.Name,StringComparison.OrdinalIgnoreCase) && (n is DirectoryInfo)==(entry is DirectoryInfo))){
+                var to=Path.Combine(preserved,"extra-"+Guid.NewGuid().ToString("N"));
                 if(entry is DirectoryInfo)Directory.Move(entry.FullName,to);
                 else File.Move(entry.FullName,to);
             }
@@ -122,7 +122,10 @@ internal static class InstallTransaction {
             ok=verify() && (!rollback || Fingerprint(target)==previousHash);
             return ok;
         }finally{
-            if(!ok)Recover(target,restoreFrom,original,work);
+            if(!ok){
+                if(rollback)Recover(target,restoreFrom,original,work);
+                else using(UpdateGuard.ExcludeWizard())Recover(target,restoreFrom,original,work);
+            }
         }
     }
 }

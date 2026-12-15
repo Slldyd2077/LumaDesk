@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Diagnostics;
 internal static class UpdateCheck {
     static string Read(string dir){return File.ReadAllText(Path.Combine(dir,"version"));}
     static void Make(string dir,string version){
@@ -14,6 +15,11 @@ internal static class UpdateCheck {
         throw new InvalidOperationException("Expected rejected transaction");
     }
     public static void Main(string[] args){
+        if(args.Length==2 && args[0]=="probe-lock"){
+            try{using(UpdateGuard.Acquire(args[1])){}}
+            catch(IOException){return;}
+            throw new InvalidOperationException("Competing recoveries acquired the same target");
+        }
         if(args.Length==2){
             Require(InstallTransaction.Fingerprint(args[0])==args[1]);
             Console.WriteLine("Installer and native backup digests agree");
@@ -59,6 +65,45 @@ internal static class UpdateCheck {
             File.Delete(Path.Combine(app,"version"));
             InstallTransaction.Recover(app,b2,original,root);
             Require(InstallTransaction.Fingerprint(app)==original);
+            using(UpdateGuard.Acquire(root)){
+                var probe=new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName,"probe-lock \""+root+"\"");
+                probe.UseShellExecute=false;
+                using(var child=Process.Start(probe)){Require(child.WaitForExit(10000)&&child.ExitCode==0);}
+            }
+            using(UpdateGuard.Acquire(root)){}
+            bool refused=false;
+            using(UpdateGuard.ExcludeWizard()){
+                try{using(UpdateGuard.ExcludeWizard()){}}
+                catch(IOException){refused=true;}
+            }
+            Require(refused);
+            string record="Previous\n"+original+"\n0.7.1\ninstall\n0.8.0\n"+Guid.NewGuid().ToString("N");
+            var work=Path.Combine(root,"Transaction");
+            Directory.CreateDirectory(work);
+            InstallTransaction.Snapshot(app,Path.Combine(work,"Previous"),original);
+            File.WriteAllText(Path.Combine(work,"recovery"),record);
+            File.WriteAllText(Path.Combine(work,"outcome"),"pending");
+            File.WriteAllText(Path.Combine(root,".lumadesk-transaction"),UpdateGuard.Token(work,record));
+            Require(UpdateGuard.ReadRecovery(root,work,app)==record);
+            File.WriteAllText(Path.Combine(work,"outcome"),"installed");
+            Reject(delegate{UpdateGuard.ReadRecovery(root,work,app);});
+            File.WriteAllText(Path.Combine(work,"outcome"),"pending");
+            File.WriteAllText(Path.Combine(root,".lumadesk-transaction"),new String('d',64));
+            Reject(delegate{UpdateGuard.ReadRecovery(root,work,app);});
+            var change=Path.Combine(app,"shape");
+            File.WriteAllText(change,"before");
+            string source=Path.Combine(root,"Changed");
+            InstallTransaction.Snapshot(app,source,InstallTransaction.Fingerprint(app));
+            File.Delete(change);
+            Directory.CreateDirectory(change);
+            File.WriteAllText(Path.Combine(change,"child"),"after");
+            var changed=Path.Combine(root,"Changed2");
+            InstallTransaction.Snapshot(app,changed,InstallTransaction.Fingerprint(app));
+            InstallTransaction.Recover(app,source,InstallTransaction.Fingerprint(source),root);
+            Require(File.Exists(change));
+            InstallTransaction.Recover(app,changed,InstallTransaction.Fingerprint(changed),root);
+            Require(Directory.Exists(change));
+            Console.WriteLine("Check passed: wizard exclusion, concurrent recovery, changed status, obsolete records and file/directory swaps");
             Console.WriteLine("Cancel, failed verification, interrupted repair, backup tampering and rollback passed");
         }finally{Directory.Delete(root,true);}
     }

@@ -153,7 +153,10 @@ function installer({app,enabled,confirm,changed,idle,foreground,reveal}){
     flag(await plain(dir))
     const result=join(dir,'outcome')
     const last=await regular(result).catch(()=>false)?(await fs.readFile(result,'utf8')).trim():''
-    const info=outcome(note,running,last)
+    const rollback=join(dir,'rollback-status')
+    const retry=!mac && await regular(rollback).catch(()=>false)?(await fs.readFile(rollback,'utf8')).trim():''
+    const info=outcome(note,running,retry==='restored'?'restored':last)
+    if(info?.canRestore && retry && retry!=='restored')info.outcome=retry==='recovered'?'recovered':'unconfirmed'
     if(info?.canRestore){
       info.canRestore=await plain(backup(dir)).catch(()=>false) && await targetOK() &&
         await fingerprint(backup(dir))===note.priorHash
