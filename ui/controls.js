@@ -75,9 +75,9 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
   function controlling() {
     return online() && peer.control && !local && presented && playable()
   }
-  function send(input, lossy = false) {
+  function send(input, lossy = false, created) {
     if (!controlling()) return false
-    return transmit(input, lossy)
+    return transmit(input, lossy, created)
   }
   const moves = pointerQueue(point => send({ type: 'move', ...point }, held.size === 0))
   function release() {
@@ -122,7 +122,7 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
       keys.delete(code)
       if (modifier.test(code) && Array.from(keys.values()).includes(mapped)) return
     }
-    send({ type: 'key', code: mapped, down })
+    send({ type: 'key', code: mapped, down },false,event.at)
   }
 
   function invalidate() {
@@ -182,7 +182,7 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
     if (peer.agent && (e.code === 'Escape' || (api.platform === 'darwin' && e.metaKey && !e.altKey && !e.shiftKey && !e.ctrlKey && e.code === 'KeyD'))) return
     if (e.code !== 'Escape') e.preventDefault()
     if (e.code === 'F6') return ui.releaseFocus()
-    key({ code:e.code, down:e.type === 'keydown',key:e.key,
+    key({ code:e.code, down:e.type === 'keydown',key:e.key,at:e.timeStamp,
       control:e.ctrlKey,meta:e.metaKey,alt:e.altKey })
   })
 
@@ -202,7 +202,7 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
       lastClick = { index, x: e.clientX, y: e.clientY, time: e.timeStamp, count: clicks }
       held.set(index, clicks)
     } else held.delete(index)
-    send({ type: 'button', ...p, button: index, down, clicks })
+    send({ type: 'button', ...p, button: index, down, clicks },false,e.timeStamp)
   }
   function pointer(e) {
     if (local && e.type === 'pointerdown') { e.preventDefault(); return }
@@ -243,7 +243,7 @@ function viewerControls({ ui, api, peer, transmit, current, onFrame }) {
     const factor = [1, 16, 600][e.deltaMode] || 1
     if (held.size) moves.flush()
     else moves.discard()
-    send({ type: 'wheel', ...p, dx: e.deltaX * factor, dy: e.deltaY * factor })
+    send({ type: 'wheel', ...p, dx: e.deltaX * factor, dy: e.deltaY * factor },false,e.timeStamp)
   })
   function shortcut(name) {
     if (!controlling()) return

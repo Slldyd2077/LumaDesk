@@ -33,7 +33,7 @@ function summarize(data,from=0,to=Infinity) {
     fps:pick(['sourceFps','encodedFps','sentFps','receiveFps','decodedFps','presentedFps']),
     intervalsAtLeast30:displayed.length?displayed.filter(s=>s.presentedFps>=30).length:null,
     timingsMs:pick(['encodeMs','sendQueueMs','networkRttMs','jitterMs','bufferMs','decodeMs',
-      'processingMs','compositorMs','maxFrameGapMs','inputAckMs','inputQueueMs','nextFrameMs','captureToDisplayMs']),
+      'processingMs','compositorMs','localInputMs','dataSendMs','inputReceiveAckMs','nativeMs','freezeCurrentMs','gapP50Ms','gapP95Ms','gapP99Ms','maxFrameGapMs','inputAckMs','inputQueueMs','nextFrameMs','captureToDisplayMs']),
     transport:pick(['targetMbps','availableMbps','rateCapMbps','sendMbps','receiveMbps','packetLossPct','decoderDrops','playbackDrops','freezes']),
     sizes, interpretation:'Per-interval statistics. Idle frames included. The next frame may precede the result of the action.'
   }

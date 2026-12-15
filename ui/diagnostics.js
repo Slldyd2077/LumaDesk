@@ -8,8 +8,8 @@ function createDiagnostics(ui, api, actions) {
   const groups=[
     {head:['Source & encoding','采集与编码'],icon:'monitor',rows:[0,1,2,5,6,7]},
     {head:['Network & buffering','网络与缓冲'],icon:'pulse',rows:[3,4,8,9,10,11,23,25]},
-    {head:['Decode & display','解码与显示'],icon:'quality',rows:[12,13,14,15,16,17]},
-    {head:['Timing & input','反馈与输入'],icon:'pointer',rows:[18,19,20,21,22,24]}
+    {head:['Decode & display','解码与显示'],icon:'quality',rows:[12,13,14,15,16,17,32,33]},
+    {head:['Timing & input','反馈与输入'],icon:'pointer',rows:[18,19,20,21,22,24,26,27,28,29,30,31]}
   ]
   const sections=[]
   let saving=false
@@ -74,6 +74,16 @@ function createDiagnostics(ui, api, actions) {
     }
     update($('foregroundInfo'),current?.remote === 'win32' ?
       t('Foreground · ','前台窗口 · ') + (Object.hasOwn(windowStates,current.focusState) ? windowStates[current.focusState] : '—') : '')
+    const stateName={
+      first:['First frame pending','等待首帧'],live:['Live','实时画面'],still:['Still','静止画面'],
+      encoding:['Encoding stalled','编码停滞'],receiving:['Reception stalled','接收停滞'],
+      decoding:['Decoding stalled','解码停滞'],rendering:['Presentation stalled','呈现停滞'],
+      paused:['Playback paused','画面暂停'],offline:['Interrupted','网络中断'],switching:['Switching','切换中'],
+      checking:['Checking frame','正在核验画面'],initiated:['Initiated','已发起'],sent:['Sent','已发送'],
+      received:['Peer received','对端已接收'],posted:['Posted to OS','系统已投递'],
+      'focus-blocked':['Focus blocked','焦点不符，未投递'],failed:['Failed','失败'],unconfirmed:['Unconfirmed','无法确认']
+    }
+    const label=k=>Object.hasOwn(stateName,k)?t(...stateName[k]):'—'
     const entries = [
       ['Capture size · FPS','采集尺寸 · 帧率',tw(a.sourceWidth,a.sourceHeight)+' · '+fps(a.sourceFps)],
       ['Encode size · FPS','编码尺寸 · 帧率',tw(a.encodedWidth,a.encodedHeight)+' · '+fps(a.encodedFps)],
@@ -101,7 +111,15 @@ function createDiagnostics(ui, api, actions) {
       ['Playout request','播放请求',a.fastPlayout === true ? t('Low latency','低延迟') :
         a.fastPlayout === false ? t('Standard','标准') : '—'],
       ['Elapsed · samples','已用时间 · 样本数',fmt(a.ageMs/1000,' s')+' · '+recent.samples.length],
-      ['Encoder target · estimate','编码目标 · 带宽估计',pair(fmt(a.targetMbps,' Mbps'),fmt(a.availableMbps,' Mbps'))]
+      ['Encoder target · estimate','编码目标 · 带宽估计',pair(fmt(a.targetMbps,' Mbps'),fmt(a.availableMbps,' Mbps'))],
+      ['Local dispatch · send','本地处理 · 发送',pair(ms(a.localInputMs),ms(a.dataSendMs))],
+      ['Peer receipt RTT','接收回执往返',ms(a.inputReceiveAckMs)],
+      ['Native processing','原生助手处理',ms(a.nativeMs)],
+      ['Last sampled action','最近采样操作',label(a.inputState)],
+      ['New frame after input','输入后已见新帧',a.frameAfterInput==null?'—':a.frameAfterInput?t('Yes','是'):t('Not observed','未观察到')],
+      ['Application result','应用结果',a.inputState?t('Check in app','需在目标应用核验'):'—'],
+      ['Picture · current freeze','画面 · 当前停滞',pair(label(a.frameState),ms(a.freezeCurrentMs))],
+      ['Frame gap p50 / p95 / p99','帧间隔 P50 / P95 / P99',[a.gapP50Ms,a.gapP95Ms,a.gapP99Ms].map(ms).join(' / ')]
     ]
     entries.forEach(([en,zh,value],i) => row(t(en,zh),value,i))
     const changes = []

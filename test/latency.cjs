@@ -166,6 +166,15 @@ async function launch(role) {
 async function run() {
   const h = await launch('host')
   const v = await launch('viewer')
+  if (codec!=='auto') {
+    const present=await Promise.all([[h,'RTCRtpSender'],[v,'RTCRtpReceiver']].map(([page,side])=>
+      page.evaluate(({side,codec})=>!!window[side].getCapabilities('video')?.codecs
+        .some(c=>c.mimeType.toUpperCase()==='VIDEO/'+codec),{side,codec})))
+    if (!present.every(Boolean)) {
+      console.log(JSON.stringify({unsupported:true,codec,canSend:present[0],canReceive:present[1],platform:process.platform}))
+      return
+    }
+  }
   if (buffered) {
     await h.click('#network')
     await h.check('#buffered')
@@ -245,16 +254,27 @@ async function run() {
     const entry = Array.from(report.values()).find(c => c.type === 'outbound-rtp' && c.kind === 'video')
     return { time: entry.timestamp, frames: entry.framesEncoded, bytes: entry.bytesSent,
       encode: entry.totalEncodeTime, w: entry.frameWidth, h: entry.frameHeight,
-      codec: report.get(entry.codecId)?.mimeType, encoder: entry.encoderImplementation }
+      source:report.get(entry.mediaSourceId)?.frames,
+      packets:entry.packetsSent,queue:entry.totalPacketSendDelay,hardware:entry.powerEfficientEncoder,
+      limitation:entry.qualityLimitationReason,codec: report.get(entry.codecId)?.mimeType, encoder: entry.encoderImplementation }
   })
   const viewerStats = () => v.evaluate(async () => {
     const report = await connection.getStats()
     const receiver = Array.from(report.values()).find(c => c.type === 'inbound-rtp' && c.kind === 'video')
-    return { count: receiver.jitterBufferEmittedCount, jitter: receiver.jitterBufferDelay,
+    const route=report.get(report.get(receiver.transportId)?.selectedCandidatePairId)
+    return { rtt:route?.currentRoundTripTime,received:receiver.framesReceived,loss:receiver.packetsLost,
+      decoder:receiver.decoderImplementation,hardware:receiver.powerEfficientDecoder,
+      packets:receiver.packetsReceived, count: receiver.jitterBufferEmittedCount, jitter: receiver.jitterBufferDelay,
       ideal: receiver.jitterBufferTargetDelay, decoded: receiver.framesDecoded,
       dropped: receiver.framesDropped, decode: receiver.totalDecodeTime,
       process: receiver.totalProcessingDelay }
   })
+  const metrics=async()=>Promise.all(apps.map(app=>app.evaluate(({app})=>{
+    const info=app.getAppMetrics()
+    return {cpu:info.reduce((s,p)=>s+p.cpu.cumulativeCPUUsage,0),
+      workingSet:info.reduce((s,p)=>s+p.memory.workingSetSize,0)/1024}
+  })))
+  const initialCost=await metrics()
   const from = await readStats()
   const before = await viewerStats()
   const vData = await v.evaluate(async n => {
@@ -289,6 +309,7 @@ async function run() {
   }, count)
   const to = await readStats()
   const after = await viewerStats()
+  const finalCost=await metrics()
   const meanDelay = (name, divisor) => {
     const n = after[divisor] - before[divisor]
     const ms = 1000 * (after[name] - before[name]) / n
@@ -316,6 +337,18 @@ async function run() {
   const observedFps = frames => +(frames / duration).toFixed(1)
   const output = {
     seconds:+duration.toFixed(3),
+    sampleCosts:finalCost.map((row,i)=>({cpuPercent:Math.max(0,+(100*(row.cpu-initialCost[i].cpu)/duration).toFixed(2)),
+      workingSetMiB:+row.workingSet.toFixed(1)})),
+    sourceFps:+((to.source-from.source)/seconds).toFixed(1),receiveFps:+((after.received-before.received)/seconds).toFixed(1),
+    packetSendMs:to.packets>from.packets?+(1000*(to.queue-from.queue)/(to.packets-from.packets)).toFixed(2):null,
+    lostPackets:Math.max(0,after.loss-before.loss),receivedPackets:after.packets-before.packets,
+    networkRTTms:+(after.rtt*1000).toFixed(2),powerEfficientEncoder:to.hardware,powerEfficientDecoder:after.hardware,
+    decoder:after.decoder,limitation:to.limitation,
+    presentationSizes:shown.reduce((sizes,[at,_,w,h])=>{
+      const last=sizes.at(-1)
+      if(!last || last.width!==w || last.height!==h)sizes.push({afterMs:Math.round(at-vData.started),width:w,height:h})
+      return sizes
+    },[]),
     presentedFps:observedFps(shown.at(-1)[1] - shown[0][1]+1),
     callbacksFps:observedFps(shown.length),
     decodedFps:+((after.decoded-before.decoded)/seconds).toFixed(1),
@@ -356,6 +389,8 @@ run().catch(async err => {
     console.error('Local display events', await app.evaluate(() => globalThis.rehearsalSignals).catch(() => []))
     const page = app.windows()[0]
     if (page) console.error(await page.evaluate(() => ({
+      samples:{issued:window.trial?.painted?.length,receivedMoves:window.trial?.received?.length,postedMoves:window.trial?.sent?.length,
+        decoded:window.trial?.frames?.length,presented:window.trial?.presented?.length,visible:document.visibilityState},
       states:window.trial?.states, phase: document.body.dataset.state, message: document.querySelector('#guide')?.textContent,
       state: window.connection?.connectionState, ice: window.connection?.iceConnectionState,
       candidates: window.trial?.routes, video: window.shell?.video.readyState,

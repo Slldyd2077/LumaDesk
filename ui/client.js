@@ -199,7 +199,7 @@
       const active = () => session === s && s.selected === item && turn === switchId && !s.closed
       s.controls = viewerControls({
         ui, api, peer:s, current:active,
-        transmit:(event, lossy) => transmit(s, event, lossy),
+        transmit:(event, lossy, at) => transmit(s, event, lossy,at),
         onFrame: () => {
           clearTimeout(s.pictureTimer)
           if (!active()) return
@@ -291,7 +291,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             if(!trusted && !s.pairOnly)ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1,
+            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1,
               ...(api.device?{devices:2,pair:s.pairOnly,trusted:trusted?.id}:{}) })
           }
           const msg = await s.cipher.unpack(event.data)
@@ -309,6 +309,7 @@
     }
     if(s.enrolling)throw Error('Unexpected pairing operation')
     if (s.host && !s.nonce && msg.kind === 'hello') {
+      s.measures=msg.measures===2
       s.nonce = msg.nonce
       s.sourceStatus = msg.sourceStatus === true
       const code = await Luma.verifyCode(s.secret, s.nonce)
@@ -341,6 +342,7 @@
     if (!s.host && !s.pc && msg.kind === 'offer' && msg.nonce === s.nonce && msg.sdp.type === 'offer') {
       if(s.pairOnly)throw Error('Pairing cannot start a session')
       if(s.trusted)devices.validate(s.trusted,msg)
+      s.measures=msg.measures===2
       s.control = msg.control === true
       s.sourceStatus = msg.sourceStatus === true
       s.remote = msg.platform
@@ -380,7 +382,7 @@
     s.offered = true
     sendSignal(s, { kind, trusted:s.trusted?.id, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
       platform: api.platform, control: s.control, sourceStatus: s.sourceStatus,
-      multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
+      measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
       screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver,label,device,scale}) =>
         ({ slot,primary,width,height,label,device,scale,mid:transceiver.mid })) : undefined,
       turn: s.host ? s.turn : undefined })
@@ -570,8 +572,13 @@
           return
         }
         if (!lossy && s.multi && event.type === 'selected') return Surfaces.ack(s, event)
+        if(!lossy && s.measures && event.type==='received'){
+          if(Surfaces.describesSelection(s,event) && s.metrics) Feedback.ack(s.metrics,event,performance.now())
+          return
+        }
         if (!lossy && s.multi && ['focus-blocked','posted'].includes(event.type)) {
           if (event.generation !== s.generation || event.slot !== s.selected?.slot) return
+          if(s.metrics)Feedback.ack(s.metrics,event,performance.now())
           const when = s.metrics?.samples.get(event.receipt)
           if (when !== undefined) {
             s.metrics.samples.delete(event.receipt)
@@ -618,6 +625,9 @@
             s.probes ||= new Map()
             if (s.probes.size >= 24) s.probes.delete(s.probes.keys().next().value)
             s.probes.set(event.seq,performance.now())
+            if(s.measures && s.ordered.bufferedAmount<4096)s.ordered.send(JSON.stringify({
+              type:'received',generation:s.generation,slot:s.selected.slot,receipt:event.seq
+            }))
           }
           Surfaces.activity(s,event)
           api.post('input', { id:s.grant, event:{ ...event, slot:s.selected.slot, generation:s.generation } })
@@ -646,8 +656,16 @@
     const host = s.hostStats && now-s.hostStatsAt < 4500 ? s.hostStats : {}
     const playback = VideoStats.presentation(video,record)
     const timings = record.ack && now-record.ack.time < 3500 ? record.ack : {}
-    const values = { ...host,...receiver,...playback,...timings,ageMs:now-record.readyAt,
+    const values = { ...host,...receiver,...playback,...timings,...Feedback.read(record,now),ageMs:now-record.readyAt,
       control:s.control,inputQueueBytes:s.ordered.bufferedAmount }
+    const health=Feedback.inspect(record.health||={}, {...values,hasFirst:!!record.display,sourceLive:s.senderLive,
+      interrupted:s.pc.connectionState==='disconnected',switching,paused:video.paused,active:values.inputAgeMs<4000},now)
+    values.frameState=health.frameState
+    values.freezeCurrentMs=health.freezeCurrentMs
+    if(health.refresh && s.observe && now-(record.refreshed||0)>1200){
+      record.refreshed=now
+      refresh(false)
+    }
     const parts = []
     if (values.route) parts.push(values.route)
     if (Number.isFinite(values.networkRttMs)) parts.push(Math.round(values.networkRttMs) + ' ms RTT')
@@ -657,18 +675,19 @@
     if (values.codec) parts.push(values.codec)
     ui.stats(parts.join(' · '))
     diagnostics.sample(s,values)
-    // Lack of new desktop content alone is not a stall. Only compare a
-    // progressing sender with a receiver that has stopped decoding.
-    if (record.sent != null && host.encodedTotal > record.sent && receiver.decodedTotal === record.decoded) {
-      if (++record.stalled >= 2) s.controls?.sourceState(false)
-    } else record.stalled = 0
-    if (receiver.decodedTotal > record.decoded && record.stalled === 0 && s.senderLive !== false) {
-      s.controls?.sourceState(true)
+    // Only contradictory progress or a definite media failure suspends
+    // input. Static content by itself never trips the guard.
+    if(health.blocked && !['first','switching'].includes(health.frameState)){
+      record.stalled=2
+      s.controls?.sourceState(false)
+    }else if(health.frameState==='live' || ((record.stalled||0)>0 &&
+      receiver.decodedTotal>record.decoded && s.senderLive!==false && !video.paused)){
+      record.stalled=0
+      s.controls?.sourceState(s.senderLive!==false)
     }
-    record.sent = host.encodedTotal
-    record.decoded = receiver.decodedTotal
+    record.decoded=receiver.decodedTotal
   }
-  function transmit(s, input, lossy = false) {
+  function transmit(s, input, lossy = false, created) {
     if (s !== session || !s.online || s.host || !s.control) return false
     const channel = lossy ? s.moves : s.ordered
     if (lossy && (channel.readyState !== 'open' || channel.bufferedAmount > 1024)) return false
@@ -677,6 +696,7 @@
       return false
     }
     if (!lossy) s.fence++
+    let mark
     if (s.metrics && (input.type === 'text' || input.type === 'wheel' || input.down === true)) {
       const now = performance.now()
       const stamp = s.metrics
@@ -690,6 +710,7 @@
     }
     try {
       channel.send(JSON.stringify({ ...input, generation:s.generation, slot:s.selected.slot, fence: s.fence, seq: ++s.seq }))
+      if(mark)Feedback.sent(mark,performance.now())
       return true
     } catch {
       end(s, 'interrupted')
@@ -740,7 +761,7 @@
       await item.sender.setParameters(settings,{encodingOptions:settings.encodings.map(()=>({keyFrame:true}))})
     } catch { /* Older WebRTC implementations may not support key-frame hints. */ }
   }
-  function refresh() {
+  function refresh(announce=true) {
     const s = session
     if (!s?.controls || !s.selected || s.closed || s.ordered?.readyState !== 'open') return
     if (!s.observe) {
@@ -748,7 +769,7 @@
       return
     }
     s.ordered.send(JSON.stringify({type:'refresh',slot:s.selected.slot,generation:s.generation}))
-    ui.notice(translate('Refresh requested. Check the selected display.', '已请求刷新，请同时核对所选显示器。'))
+    if(announce!==false)ui.notice(translate('Refresh requested. Check the selected display.', '已请求刷新，请同时核对所选显示器。'))
   }
   window.addEventListener('focus',refresh)
   async function recordingStatus() {

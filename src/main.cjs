@@ -263,8 +263,8 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   try {
     s.route = routeInputs({ grants, control, open: (display, slot, epoch) => createInput({
       display, dryRun: rehearsal, onError: () => { if (active === s) stop() },
-      onStatus: ({type, receipt,state}) => {
-        if (active === s) win.webContents.send('input-status', { type, receipt, slot, generation:epoch, state })
+      onStatus: ({type,receipt,state,nativeMs}) => {
+        if (active === s) win.webContents.send('input-status', { type, receipt, slot, generation:epoch, state,nativeMs })
       },
       onTrace: event => {
         if (rehearsal && globalThis.lumaTraces.length < 4096) globalThis.lumaTraces.push({ ...event, display: display.id })

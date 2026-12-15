@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      media_only:
+        description: Compare video, GPU, encoding and display paths in a disposable runner
+        type: boolean
+        default: false
       cross_only:
         description: Check paired calls across two isolated runners using public PeerJS
         type: boolean
@@ -34,10 +38,67 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}-${{ inputs.cross_only && 'cross' || inputs.devices_only && 'devices' || 'build' }}
+  group: desktop-${{ github.ref }}-${{ inputs.media_only && 'media' || inputs.cross_only && 'cross' || inputs.devices_only && 'devices' || 'build' }}
   cancel-in-progress: true
 
 jobs:
+  media:
+    name: Media engineering · ${{ matrix.os }}
+    if: inputs.media_only == true
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 48
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-26]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:native
+      - name: Export the device release baseline
+        shell: bash
+        run: |
+          mkdir -p dist/media dist/ui-before
+          git archive 796c6baf426c337697aaa1226c668c1ce9b75bf4 ui src native signaling package.json | tar -x -C dist/ui-before
+      - run: npm test
+      - name: Measure DXGI and Windows Graphics Capture with a generated test window
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./test/media/compile-windows.ps1
+      - name: Measure the synthetic Metal pipeline and check for pre-authorized window capture
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -eu
+          xcrun swiftc -parse-as-library -O test/media/mac-capture.swift -o dist/media/sck
+          dist/media/sck >dist/media/sck.jsonl
+          xcrun swiftc -O test/media/mac-pipeline.swift -o dist/media/pipeline
+          dist/media/pipeline >dist/media/vt.jsonl
+      - run: node test/media-matrix.cjs codec
+        if: success() || failure()
+        env:
+          LUMA_MEDIA_DIR: dist/media
+      - run: node test/media-matrix.cjs resolution
+        if: success() || failure()
+        env:
+          LUMA_MEDIA_DIR: dist/media
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measured-${{ matrix.os }}-${{ github.run_attempt }}
+          path: |
+            dist/media/*.json
+            dist/media/*.jsonl
+          if-no-files-found: error
+          retention-days: 14
+
   cross:
     name: Two isolated networks · ${{ matrix.os }}
     if: inputs.cross_only == true
@@ -309,7 +370,7 @@ jobs:
           retention-days: 14
 
   windows:
-    if: inputs.review_only != true && inputs.performance_only != true && inputs.design_only != true && inputs.devices_only != true && inputs.cross_only != true
+    if: inputs.review_only != true && inputs.performance_only != true && inputs.design_only != true && inputs.devices_only != true && inputs.cross_only != true && inputs.media_only != true
     name: Windows x64 · install and exercise
     runs-on: windows-2025
     timeout-minutes: 36

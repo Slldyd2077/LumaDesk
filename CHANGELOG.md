@@ -1,5 +1,10 @@
 # Release history · 更新记录
 
+## 0.6.0 · Interactive feedback · 操作反馈
+
+- Separate input dispatch, peer receipt, native handling and frame presentation in diagnostics. A delivered event does not establish an application result.
+- 区分本地发送、对端接收、原生助手处理和画面呈现。系统投递回执不能证明应用操作完成。
+
 ## 0.5.0 · Paired devices · 我的设备
 
 - Save approved computers in an encrypted, per-user device library. Pairing requires independent confirmation on both computers. It never starts a session.

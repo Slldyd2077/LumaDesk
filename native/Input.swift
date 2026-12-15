@@ -64,9 +64,10 @@ func focusedWindow() -> (AXUIElement, CGRect)? {
     return (item, CGRect(origin: point, size: size))
 }
 
-func report(_ type: String, _ id: Int?) {
+func report(_ type: String, _ id: Int?, since: UInt64? = nil) {
     var status: [String:Any] = ["type": type]
     if let id { status["receipt"] = id }
+    if let since { status["nativeMs"] = Double(DispatchTime.now().uptimeNanoseconds - since) / 1_000_000 }
     if let data = try? JSONSerialization.data(withJSONObject: status) {
         print(String(decoding: data, as: UTF8.self))
         fflush(stdout)
@@ -219,7 +220,6 @@ final class Input {
         case "text":
             guard let text = p.text, (1...4096).contains(text.utf16.count) else { throw InputFailure.invalidPacket }
             try self.text(text)
-            if let id = p.receipt { report("posted", id) }
         case "move", "button", "wheel":
             guard let x = p.x, let y = p.y else { throw InputFailure.invalidPacket }
             cursor = CGPoint(x: x, y: y)
@@ -248,9 +248,10 @@ func run() throws {
         try autoreleasepool {
             guard line.utf8.count <= 32768 else { throw InputFailure.invalidPacket }
             let packet = try decoder.decode(Packet.self, from: Data(line.utf8))
+            let start = packet.receipt == nil ? nil : DispatchTime.now().uptimeNanoseconds
             do {
                 try input.accept(packet)
-                if packet.type != "text", let id = packet.receipt { report("posted", id) }
+                if let id = packet.receipt { report("posted", id, since: start) }
             }
             catch InputFailure.focus {
                 input.anchor = nil

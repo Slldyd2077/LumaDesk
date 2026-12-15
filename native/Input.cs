@@ -144,9 +144,11 @@ static class Input {
         }
         return anchor == hwnd && hwnd == GetForegroundWindow();
     }
-    static void Report(string kind, long? receipt) {
+    static void Report(string kind, long? receipt, long started=0) {
         Console.WriteLine("{\"type\":\"" + kind + "\"" +
-            (receipt.HasValue ? ",\"receipt\":" + receipt.Value : "") + "}");
+            (receipt.HasValue ? ",\"receipt\":" + receipt.Value : "") +
+            (started>0 ? ",\"nativeMs\":" + ((System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000.0/
+              System.Diagnostics.Stopwatch.Frequency).ToString("0.000",System.Globalization.CultureInfo.InvariantCulture) : "") + "}");
     }
 
     const uint Move = 0x0001, Wheel = 0x0800, Horizontal = 0x1000, VirtualDesktop = 0x4000, Absolute = 0x8000;
@@ -279,6 +281,7 @@ static class Input {
     }
 
     static void Accept(Packet p) {
+        long started=p.receipt.HasValue?System.Diagnostics.Stopwatch.GetTimestamp():0;
         if ((p.type == "text" || (p.type == "key" && p.down == true)) && !HasFocus()) {
             clicked = false;
             anchor = IntPtr.Zero;
@@ -287,7 +290,7 @@ static class Input {
             return;
         }
         ProcessPacket(p);
-        if (p.receipt.HasValue) Report("posted", p.receipt);
+        if (p.receipt.HasValue) Report("posted", p.receipt,started);
     }
     static void ProcessPacket(Packet p) {
         switch (p.type) {

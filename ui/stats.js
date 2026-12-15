@@ -3,6 +3,7 @@
 // Interval statistics, scoped to one MID. Never serialize an RTCStatsReport:
 // it contains network addresses, certificates and per-session identifiers.
 const VideoStats = (() => {
+  const feedback=typeof module!=='undefined'?require('./feedback.js'):window.Feedback
   const number = value => Number.isFinite(value) ? Math.round(value*100)/100 : undefined
   const rate = (delta, seconds) => seconds > 0 && Number.isFinite(delta) ? number(delta/seconds) : undefined
   const ms = (delta, count) => count > 0 && Number.isFinite(delta) ? number(1000*delta/count) : undefined
@@ -19,7 +20,8 @@ const VideoStats = (() => {
     return names.find(name => value.toLowerCase().includes(name.toLowerCase())) || 'other'
   }
   const reasonNames = ['none','cpu','bandwidth','other','loss','queue','encode','recover','startup','user','activity','preview','steady','still','motion-budget']
-  const fields = ['sourceWidth','sourceHeight','sourceFps','sourceTargetFps','encodedFps','sentFps','encodedWidth','encodedHeight',
+  const fields = ['sourceTotal','sentTotal','freezeCurrentMs','localInputMs','dataSendMs','inputReceiveAckMs','nativeMs',
+    'inputToNextMs','inputAgeMs','inputHostRoundMs','gapP50Ms','gapP95Ms','gapP99Ms','encodeQueueFrames','decodeQueueFrames','pixelsPerSecond','sourceWidth','sourceHeight','sourceFps','sourceTargetFps','encodedFps','sentFps','encodedWidth','encodedHeight',
     'encodeMs','sendQueueMs','sendMbps','targetMbps','availableMbps','captureGap','retransmits','level','fpsCap','rateCapMbps',
     'scale','encodedTotal','changes','receiveFps','decodedFps','receivedWidth','receivedHeight','receiveMbps','networkRttMs',
     'packetLossPct','lostPackets','jitterMs','bufferMs','bufferTargetMs','bufferMinMs','decodeMs','processingMs','freezes',
@@ -33,7 +35,9 @@ const VideoStats = (() => {
       const n = raw[k]
       if (Number.isFinite(n) && n >= 0 && n < 1e13) output[k] = number(n)
     }
-    for (const k of ['hardwareEncode','hardwareDecode','active','sourceLive','control','fastPlayout']) {
+    if(feedback?.stages.includes(raw.frameState))output.frameState=raw.frameState
+    if(feedback?.statuses.includes(raw.inputState))output.inputState=raw.inputState
+    for (const k of ['frameAfterInput','hardwareEncode','hardwareDecode','active','sourceLive','control','fastPlayout']) {
       if (typeof raw[k] === 'boolean') output[k] = raw[k]
     }
     for (const k of ['reason','adjustment']) {
@@ -82,6 +86,7 @@ const VideoStats = (() => {
     const sent = delta(out,p,'framesSent')
     return clean({
       sourceWidth:src?.width ?? settings.width, sourceHeight:src?.height ?? settings.height,
+      sourceTotal:src?.frames,sentTotal:out.framesSent,
       sourceFps:rate(captured,before.seconds) ?? src?.framesPerSecond, sourceTargetFps:settings.frameRate,
       encodedFps:rate(encoded,t) ?? out.framesPerSecond, sentFps:rate(sent,t),
       encodedWidth:out.frameWidth, encodedHeight:out.frameHeight, encodedTotal:out.framesEncoded,
@@ -140,7 +145,13 @@ const VideoStats = (() => {
     function presented(now, metadata) {
       if (!active()) return
       const when = metadata.expectedDisplayTime
-      if (state.last !== undefined) state.gap = Math.max(state.gap,now-state.last)
+      if (state.last !== undefined) {
+        state.gap = Math.max(state.gap,now-state.last)
+        state.gaps||=[]
+        state.gaps.push(now-state.last)
+        if(state.gaps.length>240)state.gaps.shift()
+      }
+      feedback?.observe(record,metadata)
       state.last = now
       // The same video element is reused across selections. Count only
       // frames observed since this watch began, even if its counter persists.
@@ -167,13 +178,15 @@ const VideoStats = (() => {
     const playback = video.getVideoPlaybackQuality?.()
     const width = video.clientWidth, height = video.clientHeight
     const ratios = Object.fromEntries(Object.entries(s.totals).map(([key,sum]) => [key,sum/s.samples[key]]))
-    const result = clean({ ...ratios, viewWidth:width,viewHeight:height,
+    const gaps=feedback?.quantiles(s.gaps)||{}
+    const result = clean({ ...ratios,gapP50Ms:gaps.p50,gapP95Ms:gaps.p95,gapP99Ms:gaps.p99, viewWidth:width,viewHeight:height,
       presentedFps:rate(s.count-s.prev,(now-s.previousAt)/1000),presentationTotal:s.count,
       maxFrameGapMs:s.gap,playbackDrops:delta(playback,s.playback,'droppedVideoFrames') })
     s.playback = playback
     s.previousAt = now
     s.prev = s.count
     s.gap = 0
+    s.gaps=[]
     s.totals = {}
     s.samples = {}
     return result
