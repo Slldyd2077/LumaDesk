@@ -7,6 +7,7 @@ const { keyNumber } = require('./keys.cjs')
 
 function inputBounds(display) {
   const { bounds, scaleFactor } = display
+  if (process.platform === 'win32' && display.nativeBounds) return display.nativeBounds
   if (process.platform !== 'win32') return bounds // Quartz uses global points, even on Retina.
   if (process.versions.electron) {
     // An adjacent monitor's origin is not necessarily bounds.x * scaleFactor.
@@ -97,7 +98,9 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
     try {
       const record = JSON.parse(line)
       if (['focus-blocked','posted'].includes(record.type)) onStatus(record)
-      else if (dryRun) onTrace(record)
+      else if (['desktop','minimized','elsewhere','explorer','window','unknown'].includes(record.type)) {
+        onStatus({type:'window-state', state:record.type})
+      } else if (dryRun) onTrace(record)
     } catch (error) { fail(error) }
   })
   child.on('close', code => {
@@ -116,7 +119,12 @@ function createInput({ display, dryRun = false, onError = () => {}, onTrace = ()
     child.stdin.write(JSON.stringify(packet) + '\n')
     return true
   }
-  return { send, close }
+  function checkWindow() {
+    if (process.platform === 'win32' && !closed && !child.stdin.writableLength) {
+      child.stdin.write('{"type":"window-state"}\n')
+    }
+  }
+  return { send, close, checkWindow }
 }
 
 module.exports = { createInput, translate, sameSource }

@@ -26,6 +26,12 @@ function createDeck(ui, actions) {
     })
     return { tile, preview, device, detail, index }
   }
+  function labelsFor(tile) {
+    const labels = tile.querySelector('span')
+    if (!labels.querySelector('em')) labels.append(makeSummary())
+    return labels.querySelector('em')
+  }
+  function makeSummary() { return document.createElement('em') }
   function render(items, active, loading = false) {
     pending = loading
     order = items
@@ -57,12 +63,16 @@ function createDeck(ui, actions) {
       tile.dataset.slot = String(item.slot)
       const name = item.owner.label
       device.textContent = name
-      const screen = tr('Display ', '屏幕 ') + item.slot
+      const screen = tr('Display ', '屏幕 ') + item.slot + (item.label ? ' · '+item.label : '')
+      const primary = item.primary ? tr(' · Main',' · 主屏') : ''
       const text = item.task || (item.owner.control ? tr('Control','控制') : tr('View only','仅查看'))
-      detail.textContent = screen + ' · ' + text
+      detail.textContent = screen + primary
+      const sub = labelsFor(tile)
+      sub.textContent = item.width+'×'+item.height+(item.scale ? ' · '+item.scale+'%' : '')+(item.task?' · '+text:'')
       index.hidden = i >= 9
       index.textContent = String(i+1)
-      tile.title = name + ' · ' + detail.textContent + ' · ' + item.width + ' × ' + item.height
+      tile.title = [name,detail.textContent,sub.textContent,item.device ? 'Windows DISPLAY'+item.device : '',
+        i<9 ? 'F6 → '+(i+1) : ''].filter(Boolean).join(' · ')
       tile.setAttribute('aria-label', tile.title)
       const stream = multiple && item !== active ? item.stream : null
       if (preview.srcObject !== stream) {
@@ -73,7 +83,7 @@ function createDeck(ui, actions) {
     })
     if (active && multiple) nodes.get(active)?.tile.scrollIntoView({ block:'nearest', inline:'nearest' })
     if (active) {
-      const description = [active.owner.label, tr('Display ','屏幕 ') + active.slot, active.task].filter(Boolean).join(' · ')
+      const description = [active.owner.label, tr('Display ','屏幕 ') + active.slot, active.label, active.task].filter(Boolean).join(' · ')
       ui.target(description)
     }
   }

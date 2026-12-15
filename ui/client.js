@@ -256,7 +256,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, multi:1, diagnostics:1,returnRequest:1,folderScope:1 })
+            return sendSignal(s, { kind: 'hello', nonce: s.nonce, sourceStatus:true, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1 })
           }
           const msg = await s.cipher.unpack(event.data)
           if (s === session && !s.online) await signal(s, msg)
@@ -270,6 +270,7 @@
       s.sourceStatus = msg.sourceStatus === true
       const code = await Luma.verifyCode(s.secret, s.nonce)
       s.multi = msg.multi === 1
+      s.observe = msg.observe === 1
       s.supportsReturn = msg.returnRequest === 1 && s.multi
       s.diagnostics = s.multi && msg.diagnostics === 1
       const options = await api.request('displays')
@@ -291,6 +292,7 @@
       if (s.multi && s.control && msg.folder && typeof msg.folder.name === 'string') {
         s.folder = { name:Surfaces.label(msg.folder.name,255),transfer:msg.folder.transfer === true }
       }
+      s.observe = msg.observe === 1
       s.hostVersion = VideoStats.version(msg.build)
       s.diagnostics = s.multi && msg.diagnostics === 1
       if (!s.multi && calls.size > 1) return end(s, 'version')
@@ -317,9 +319,9 @@
     s.offered = true
     sendSignal(s, { kind, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
       platform: api.platform, control: s.control, sourceStatus: s.sourceStatus,
-      multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
-      screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver}) =>
-        ({ slot,primary,width,height,mid:transceiver.mid })) : undefined,
+      multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
+      screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver,label,device,scale}) =>
+        ({ slot,primary,width,height,label,device,scale,mid:transceiver.mid })) : undefined,
       turn: s.host ? s.turn : undefined })
     for (const candidate of s.pendingIce) sendSignal(s, { kind: 'ice', candidate })
     s.pendingIce = null
@@ -441,7 +443,7 @@
         }
       } else {
         if (s.surfaces.some(item => !item.track)) return end(s,'picture')
-        select(s.surfaces[0], !!s.localOnly)
+        select(s.surfaces.find(i=>i.primary) || s.surfaces[0], !!s.localOnly)
       }
       s.clock = setInterval(() => {
         if (performance.now() - s.last > 10000) return end(s, 'timeout')
@@ -453,7 +455,7 @@
         } else ordered.send('ping')
         if (s.host) {
           if (performance.now() - s.last > 3200) api.post('release', s.grant)
-          api.post('heartbeat')
+          api.post('heartbeat', {inspect:s.observe && s.multi && !!s.selected})
           Surfaces.tune(s).then(() => sourceStats(s)).catch(() => end(s,'negotiation'))
         }
         else if (session === s && s.selected) stats(s).catch(() => {})
@@ -490,6 +492,16 @@
           }
           return
         }
+        if (!lossy && s.observe && event.type === 'window-state') {
+          if (s.generation === event.generation && s.selected?.slot === event.slot) {
+            if (event.state === 'elsewhere' && s.focusState !== 'elsewhere' && s === session) {
+              ui.notice(translate('The active window is on another display. Check the approved previews.',
+                '当前窗口在另一块屏幕上，请查看下方已授权的屏幕。'))
+            }
+            s.focusState = event.state
+          }
+          return
+        }
         if (!lossy && s.multi && event.type === 'selected') return Surfaces.ack(s, event)
         if (!lossy && s.multi && ['focus-blocked','posted'].includes(event.type)) {
           if (event.generation !== s.generation || event.slot !== s.selected?.slot) return
@@ -506,6 +518,10 @@
           return
         }
         throw Error('Unknown host event')
+      }
+      if (!lossy && s.observe && event.type === 'refresh' && Surfaces.describesSelection(s,event)) {
+        requestKeyFrame(s)
+        return
       }
       if (!lossy && s.multi && event.type === 'select') {
         Surfaces.hostSelect(s, event, api).catch(() => end(s, 'verify'))
@@ -646,6 +662,26 @@
       ui.pendingLink(invite)
     } else ui.prefill(invite)
   })
+  async function requestKeyFrame(s) {
+    const item = s.selected
+    if (!item || !Surfaces.live(item) || performance.now()-(item.lastRefresh ?? -Infinity)<1000) return
+    item.lastRefresh = performance.now()
+    try {
+      const settings = item.sender.getParameters()
+      await item.sender.setParameters(settings,{encodingOptions:settings.encodings.map(()=>({keyFrame:true}))})
+    } catch { /* Older WebRTC implementations may not support key-frame hints. */ }
+  }
+  function refresh() {
+    const s = session
+    if (!s?.controls || !s.selected || s.closed || s.ordered?.readyState !== 'open') return
+    if (!s.observe) {
+      ui.notice(translate('Update the host to request a fresh frame.', '请更新被控端后再请求刷新画面。'))
+      return
+    }
+    s.ordered.send(JSON.stringify({type:'refresh',slot:s.selected.slot,generation:s.generation}))
+    ui.notice(translate('Refresh requested. Check the selected display.', '已请求刷新，请同时核对所选显示器。'))
+  }
+  window.addEventListener('focus',refresh)
   async function recordingStatus() {
     if (api.platform !== 'darwin') return 'granted'
     return api.request('screen-status').catch(() => 'unknown')
@@ -657,6 +693,8 @@
       if (['denied','restricted'].includes(status)) return ui.permission(status)
       return start(true, data)
     },
+    identify: () => session?.host && api.request('identify',session.requestId),
+    refresh,
     recheck: async () => ui.permission(await recordingStatus()),
     settings: () => api.request('screen-settings').catch(() => ui.permission('unknown')),
     restart: () => api.request('restart').catch(() => ui.permission('unknown')),

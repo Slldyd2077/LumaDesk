@@ -26,7 +26,7 @@ async function launch(name, colors) {
     if (!count) return
     const screens = globalThis.demoDisplays = Array.from({length:count}, (_,i) => {
       const bounds = { x:i*960, y:0, width:960, height:540 }
-      return { id:100+i, scaleFactor:1, rotation:0, bounds, workArea:bounds }
+      return { id:100+i, label:['Panel A','Excluded','Panel C'][i], scaleFactor:1, rotation:0, bounds, workArea:bounds }
     })
     Object.defineProperties(globalThis.lumaDisplays, {
       getAllDisplays:{ configurable:true, value:() => screens },
@@ -150,6 +150,9 @@ async function run() {
   await expectDisplay(v,'Atlas',1,0)
   assert.equal(await v.locator('.tile').count(),2)
   assert.equal(await v.locator('.tile[data-slot="2"]').count(),0)
+  assert.ok((await v.title()).includes('Panel A'))
+  assert.ok(!(await v.textContent('#screens')).includes('Excluded'))
+  assert.ok((await v.textContent('#screens')).includes('Panel C'))
   await v.click('#editTask')
   await v.fill('#taskName','Inbox')
   await v.click('#editTaskForm button[type=submit]')

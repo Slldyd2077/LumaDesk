@@ -90,7 +90,7 @@ async function run() {
       await page.waitForFunction(()=>document.querySelector('#note').value.endsWith('test'),null,{timeout:6000})
       const actual=await note.inputValue()
       console.log('Multiline',name, JSON.stringify({lines:actual.split('\n').length,exact:actual===rows.join('\n')}))
-      if (name==='ShiftReturn') assert.equal(actual,rows.join('\n'))
+      assert.equal(actual,rows.join('\n'))
     }
     const pad=await page.locator('#pad').boundingBox()
     const win=await app.evaluate(({BrowserWindow})=>BrowserWindow.getFocusedWindow().getContentBounds())

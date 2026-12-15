@@ -66,6 +66,55 @@ static class Input {
     [DllImport("user32.dll")]
     static extern bool GetWindowRect(IntPtr handle, out Rect rect);
 
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+    struct Monitor {
+        public int size;
+        public Rect bounds, workArea;
+        public uint flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string device;
+    }
+    delegate bool VisitMonitor(IntPtr monitor, IntPtr dc, IntPtr bounds, IntPtr user);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern bool GetMonitorInfo(IntPtr monitor, ref Monitor info);
+    [DllImport("user32.dll")]
+    static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, VisitMonitor callback, IntPtr data);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    static extern int GetClassName(IntPtr hwnd, StringBuilder name, int length);
+    [DllImport("user32.dll")]
+    static extern bool IsIconic(IntPtr hwnd);
+
+    // Only physical bounds and the numeric suffix of the GDI display name
+    // leave this process. No device path, title, serial or window handle.
+    static int EnumerateDisplays() {
+        if (!SetProcessDpiAwarenessContext(new IntPtr(-4))) return 1;
+        return EnumDisplayMonitors(IntPtr.Zero,IntPtr.Zero,delegate(IntPtr monitor,IntPtr dc,IntPtr rect,IntPtr data) {
+            var m = new Monitor { size = Marshal.SizeOf(typeof(Monitor)) };
+            if (!GetMonitorInfo(monitor, ref m)) return true;
+            int n;
+            const string prefix = @"\\.\DISPLAY";
+            if (m.device.StartsWith(prefix,StringComparison.OrdinalIgnoreCase) &&
+                int.TryParse(m.device.Substring(prefix.Length),out n) && n>0) {
+                Console.WriteLine(String.Join(",", new int[] {n,m.bounds.left,m.bounds.top,
+                    m.bounds.right-m.bounds.left,m.bounds.bottom-m.bounds.top}));
+            }
+            return true;
+        },IntPtr.Zero) ? 0 : 1;
+    }
+    static string ForegroundState() {
+        if (dryRun) return "unknown";
+        IntPtr handle = GetForegroundWindow();
+        if (handle == IntPtr.Zero) return "unknown";
+        var name = new StringBuilder(128);
+        if (GetClassName(handle,name,name.Capacity)==0) return "unknown";
+        string kind = name.ToString();
+        if (kind=="WorkerW" || kind=="Progman" || kind=="Shell_TrayWnd") return "desktop";
+        if (IsIconic(handle)) return "minimized";
+        Rect position;
+        if (!GetWindowRect(handle,out position)) return "unknown";
+        if (!Inside(position)) return "elsewhere";
+        return kind=="CabinetWClass" || kind=="ExploreWClass" ? "explorer" : "window";
+    }
+
     static int selectedX, selectedY, selectedWidth, selectedHeight, clickX, clickY;
     static IntPtr anchor;
     static bool clicked;
@@ -146,14 +195,22 @@ static class Input {
 
     static void Text(string text) {
         if (String.IsNullOrEmpty(text) || text.Length > 4096) throw new InvalidDataException();
-        // One SendInput batch keeps surrogate pairs together and avoids
-        // interleaving a different application event between down and up.
-        var events = new Record[text.Length * 2];
+        // VK_PACKET text loses CR and LF in Chromium. The viewer explicitly
+        // previews a multiline send as Shift+Enter. Treat CRLF as one break.
+        var events = new List<Record>(text.Length * 2);
         for (int i = 0; i < text.Length; i++) {
-            events[i * 2] = Stroke(text[i], Unicode);
-            events[i * 2 + 1] = Stroke(text[i], Unicode | KeyUp);
+            if (text[i] == '\n' || text[i] == '\r') {
+                if (text[i] == '\r' && i+1 < text.Length && text[i+1] == '\n') i++;
+                events.Add(Stroke(0x2A,ScanCode));
+                events.Add(Stroke(0x1C,ScanCode));
+                events.Add(Stroke(0x1C,ScanCode | KeyUp));
+                events.Add(Stroke(0x2A,ScanCode | KeyUp));
+            } else {
+                events.Add(Stroke(text[i], Unicode));
+                events.Add(Stroke(text[i], Unicode | KeyUp));
+            }
         }
-        Emit(events);
+        Emit(events.ToArray());
         if (dryRun) {
             Trace(new Packet { type = "text", units = text.Length, down = true });
             Trace(new Packet { type = "text", units = text.Length, down = false });
@@ -180,7 +237,11 @@ static class Input {
 
     static void Button(int button, bool down, int clicks, bool position) {
         if (Buttons.Contains(button) == down) return;
-        Emit(Point(down ? ButtonDown[button] : ButtonUp[button], 0, position));
+        // Send the exact position and button edge as ordered records in
+        // one batch. A separate previous move may be from a lossy channel.
+        Record edge = Point(down ? ButtonDown[button] : ButtonUp[button], 0, false);
+        if (position) Emit(Point(0x2000, 0, true), edge); // MOUSEEVENTF_MOVE_NOCOALESCE
+        else Emit(edge);
         if (down) {
             Buttons.Add(button);
             Clicks[button] = clicks;
@@ -230,6 +291,9 @@ static class Input {
     }
     static void ProcessPacket(Packet p) {
         switch (p.type) {
+            case "window-state":
+                Report(ForegroundState(),null);
+                return;
             case "release":
                 if (!Release()) throw new InvalidOperationException();
                 return;
@@ -267,6 +331,7 @@ static class Input {
     }
 
     static int Main(string[] args) {
+        if (args.Length == 1 && args[0] == "--displays") return EnumerateDisplays();
         if (args.Length != 1 && args.Length != 5) return 64;
         if (args[0] != "--dry-run" && (args[0] != "--session" || args.Length != 5)) return 64;
         if (args.Length == 5 && (!int.TryParse(args[1], out selectedX) ||

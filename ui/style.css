@@ -535,3 +535,12 @@ button:enabled:active { transform:scale(.985); transition-duration:0s; }
 @media (max-width:380px) {
   #viewer .bar .tools:has(#filesButton:not([hidden])) #map { display:none; }
 }
+
+#identifyDisplays { min-height:32px; font-size:13px; margin-top:6px; padding:0 12px; }
+#displayChoices label span { overflow-wrap:anywhere; text-align:start; }
+.tile em { font:11px system-ui; color:var(--muted); }
+#foregroundInfo:not(:empty),#lineHelp { margin:5px 0; }
+@media(max-width:480px){
+  #displayChoices label { display:grid; grid-template-columns:18px minmax(0,1fr); }
+  #displayChoices small { grid-column:2; margin:0; }
+}

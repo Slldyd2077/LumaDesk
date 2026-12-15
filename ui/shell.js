@@ -4,6 +4,11 @@
   const publicServer = 'wss://0.peerjs.com'
   const copy = {
     language: ['中文', 'English'],
+    identifyDisplays: ['Identify displays', '识别显示器'],
+    watch: ['Pause input and watch','暂停输入，仅观看'],
+    refreshVideo: ['Request a fresh frame','请求刷新画面'],
+    lineHelp: ['Windows uses Shift+Enter for line breaks. Use a multiline editor. Some apps submit on this shortcut.', 'Windows 将用 Shift+Enter 换行。请确认目标为多行编辑器，部分应用会把此组合键视为提交。'],
+    sendLines: ['Send multiple lines','发送多行文字'],
     files: ['Files','文件'],
     filesButton: ['Search and transfer files','查找与传输文件'],
     chooseFiles: ['Optional file access','可选文件权限'],
@@ -335,6 +340,7 @@
   }
   function describeChoices(displays) {
     $('displayChoices').replaceChildren()
+    $('identifyDisplays').hidden = displays.length < 2
     for (const display of displays) {
       const row = document.createElement('label')
       const input = document.createElement('input')
@@ -343,14 +349,17 @@
       input.checked = display.primary
       input.onchange = validateSelection
       const text = document.createElement('span')
-      text.textContent = t('screen') + display.slot + (display.primary ? ' · ' + t('primary') : '')
+      text.textContent = [t('screen') + display.slot, display.label,
+        display.primary ? t('primary') : ''].filter(Boolean).join(' · ')
+      if (display.device) text.title = 'Windows DISPLAY' + display.device
       const resolution = document.createElement('small')
-      resolution.textContent = display.width + ' × ' + display.height
+      resolution.textContent = display.width + ' × ' + display.height + (display.scale ? ' · '+display.scale+'%' : '')
       row.append(input, text, resolution)
       $('displayChoices').appendChild(row)
     }
     validateSelection()
   }
+  $('identifyDisplays').onclick = () => actions.identify()
   $('shareName').oninput = validateSelection
   function permission(status) {
     $('permissionState').textContent = t(['denied','restricted','granted'].includes(status) ? status : 'unknown')
@@ -604,6 +613,8 @@
     $('map').textContent = value
     label('map',t('map')+' · '+value)
   }
+  $('watch').onclick = () => { $('keys').hidePopover(); releaseFocus() }
+  $('refreshVideo').onclick = () => { $('keys').hidePopover(); actions.refresh(); video.focus() }
   $('literal').onclick = () => {
     const enabled = $('literal').getAttribute('aria-pressed') !== 'true'
     $('literal').setAttribute('aria-pressed',String(enabled))
@@ -653,6 +664,9 @@
       !value.isWellFormed() || value.includes('\0') ? 'invalidText' :
         $('viewer').dataset.feed === 'local' ? 'textLocal' :
           $('viewer').dataset.feed !== 'live' ? 'textPaused' : ''
+    const multiple = !pathMode && info.platform === 'win32' && /[\r\n]/.test(value)
+    $('lineHelp').hidden = !multiple
+    $('sendText').textContent = t(multiple ? 'sendLines' : 'send')
     $('textCount').textContent = value.length + ' / 4096'
     $('textError').textContent = error ? t(error) : ''
     $('text').setAttribute('aria-invalid', String(['badText','invalidText','invalidPath'].includes(error)))

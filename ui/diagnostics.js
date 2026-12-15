@@ -37,6 +37,13 @@ function createDiagnostics(ui, api, actions) {
     const version = (os,v) => (os === 'darwin' ? 'Mac' : os === 'win32' ? 'Windows' : '—') + ' ' + (v || '—')
     $('linkVersions').textContent = version(recent.viewerOS,recent.viewer) + ' → ' + version(recent.hostOS,recent.host)
     $('linkSummary').textContent = [a.route,a.codec,fps(a.presentedFps),tw(a.receivedWidth,a.receivedHeight)].filter(Boolean).join(' · ')
+    const windowStates = {
+      desktop:t('Desktop or taskbar','桌面或任务栏'),explorer:t('File Explorer on this display','当前屏幕的资源管理器'),
+      window:t('App window on this display','当前屏幕的应用窗口'),elsewhere:t('Window on another display','前台窗口位于其他屏幕'),
+      minimized:t('Minimized','已最小化')
+    }
+    $('foregroundInfo').textContent = current?.remote === 'win32' ?
+      t('Foreground · ','前台窗口 · ') + (Object.hasOwn(windowStates,current.focusState) ? windowStates[current.focusState] : '—') : ''
     const entries = [
       ['Capture size · FPS','采集尺寸 · 帧率',tw(a.sourceWidth,a.sourceHeight)+' · '+fps(a.sourceFps)],
       ['Encode size · FPS','编码尺寸 · 帧率',tw(a.encodedWidth,a.encodedHeight)+' · '+fps(a.encodedFps)],

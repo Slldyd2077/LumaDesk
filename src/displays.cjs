@@ -4,18 +4,36 @@ const { sameSource } = require('../native/index.cjs')
 
 // Only the host sees physical display identifiers and desktop topology.
 // Slot numbers are scoped to one approval and are never remapped in place.
-function inventory(screen) {
-  const primary = screen.getPrimaryDisplay()
-  return screen.getAllDisplays().map((display, i) => ({
-    slot: i + 1,
-    primary: display.id === primary.id,
-    display: { id: display.id, rotation: display.rotation, scaleFactor: display.scaleFactor,
-      bounds: { ...display.bounds }, workArea: { ...display.workArea } }
-  }))
+function monitorRecords(text) {
+  return text.split(/\r?\n/).map(line => line.split(',').map(Number)).filter(row =>
+    row.length===5 && row.every(Number.isSafeInteger) && row[0]>=1 && row[0]<=128 && row[3]>0 && row[4]>0
+  ).map(([number,x,y,width,height])=>({number,bounds:{x,y,width,height}}))
 }
-function describe({ slot, primary, display }) {
-  return { slot, primary, width: Math.round(display.bounds.width * display.scaleFactor),
-    height: Math.round(display.bounds.height * display.scaleFactor) }
+function inventory(screen, monitors=[]) {
+  const primary = screen.getPrimaryDisplay()
+  const list = screen.getAllDisplays().map((display, i) => {
+    const physical = screen.pixels?.(display) || { x:display.bounds.x, y:display.bounds.y,
+      width:Math.round(display.bounds.width*display.scaleFactor),height:Math.round(display.bounds.height*display.scaleFactor) }
+    const matches = monitors.filter(m => ['x','y','width','height'].every(k=>Math.abs(m.bounds[k]-physical[k])<=2))
+    const monitor = matches.length===1 ? matches[0] : null
+    const name = Array.from(String(display.label || '').replace(/[\p{Cc}\p{Cf}]/gu,' ').trim()).slice(0,64).join('')
+    return {
+      slot:i+1, primary:display.id===primary.id, label:name, device:monitor?.number,
+      display: { id:display.id, rotation:display.rotation, scaleFactor:display.scaleFactor,
+        bounds:{...display.bounds},workArea:{...display.workArea},nativeBounds:monitor?.bounds }
+    }
+  })
+  const numbers = list.map(o=>o.device)
+  if (numbers.every(Number.isInteger) && new Set(numbers).size===numbers.length) {
+    for (const item of list) item.slot=item.device
+    list.sort((a,b)=>a.slot-b.slot)
+  }
+  return list
+}
+function describe({slot,primary,display,label,device}) {
+  return { slot,primary,label:label||'',device:device||null,scale:Math.round(display.scaleFactor*100),
+    width:display.nativeBounds?.width ?? Math.round(display.bounds.width*display.scaleFactor),
+    height:display.nativeBounds?.height ?? Math.round(display.bounds.height*display.scaleFactor) }
 }
 function unchanged(grants, screen) {
   const all = screen.getAllDisplays()
@@ -65,6 +83,7 @@ function routeInputs({ grants, control, open }) {
         return { slot, generation }
       } finally { switching = false }
     },
+    checkWindow() { current?.helper.checkWindow?.() },
     matches(slot,epoch) {
       return !closed && !switching && !!current && current.slot === slot && generation === epoch
     },
@@ -77,4 +96,4 @@ function routeInputs({ grants, control, open }) {
   }
 }
 
-module.exports = { inventory, describe, unchanged, authorize, matchSource, routeInputs }
+module.exports = { monitorRecords, inventory, describe, unchanged, authorize, matchSource, routeInputs }

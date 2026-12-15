@@ -11,13 +11,17 @@ const Surfaces = (() => {
   function parse(items) {
     if (!Array.isArray(items) || !items.length || items.length > MAX_DISPLAYS) throw Error('Display list')
     const slots = new Set(), mids = new Set()
-    return items.map(({ slot, mid, width, height, primary }) => {
+    return items.map(({ slot, mid, width, height, primary, label:monitorName, device, scale }) => {
       if (!Number.isSafeInteger(slot) || slot < 1 || slot > 128 || slots.has(slot) ||
           typeof mid !== 'string' || !/^[a-zA-Z0-9_-]{1,32}$/.test(mid) || mids.has(mid) ||
           ![width, height].every(n => Number.isSafeInteger(n) && n > 0 && n <= 65536)) throw Error('Display identity')
       slots.add(slot)
       mids.add(mid)
-      return { slot, mid, width, height, primary: primary === true }
+      const item = { slot, mid, width, height, primary: primary === true }
+      if (monitorName) item.label = label(monitorName,64)
+      if (Number.isInteger(device) && device >= 1 && device <= 128) item.device = device
+      if (Number.isInteger(scale) && scale>=25 && scale<=800) item.scale = scale
+      return item
     })
   }
   function live(surface) {

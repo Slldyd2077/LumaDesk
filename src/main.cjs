@@ -11,7 +11,7 @@ const { listen } = require('../signaling/server.cjs')
 const { openFolder } = require('./folder.cjs')
 const localRoots = new Map()
 const { createInput } = require('../native/index.cjs')
-const { inventory, describe, unchanged, authorize, matchSource, routeInputs } = require('./displays.cjs')
+const { monitorRecords, inventory, describe, unchanged, authorize, matchSource, routeInputs } = require('./displays.cjs')
 const { randomUUID } = require('node:crypto')
 const protocol = require('../ui/protocol.js')
 const html = join(__dirname, '../ui/index.html')
@@ -26,6 +26,8 @@ const preferences = {
 let win, localServer, active, keyboard, pending, offeredDisplays
 let generation = 0, viewing = false, agentFocus = false, reservation
 const displays = {
+  pixels: display => process.platform === 'win32' && !rehearsal ?
+    screen.dipToScreenRect(null,display.bounds) : undefined,
   getPrimaryDisplay: () => screen.getPrimaryDisplay(),
   getAllDisplays: () => screen.getAllDisplays()
 }
@@ -68,6 +70,7 @@ function stop(notify = true, requestId) {
   // cannot ask the main process to bind an arbitrary address or port.
   reservation = old?.allowReturn && old.id === requestId && old.address
     ? { id:old.id, address:old.address, until:Date.now()+300000 } : undefined
+  clearIdentifiers()
   offeredDisplays?.root?.close()
   active = offeredDisplays = null
   for (const root of localRoots.values()) root.close()
@@ -84,6 +87,31 @@ function stop(notify = true, requestId) {
     if (win.isFullScreen()) win.setFullScreen(false)
     if (notify) win.webContents.send('end')
   }
+}
+const identifiers = new Set()
+function clearIdentifiers() {
+  for (const badge of identifiers) if (!badge.isDestroyed()) badge.destroy()
+  identifiers.clear()
+}
+async function identify(offer) {
+  clearIdentifiers()
+  if (rehearsal) return true
+  await Promise.all(offer.snapshot.map(async item => {
+    const {x,y,width,height} = item.display.workArea
+    const badge = new BrowserWindow({width:270,height:132,show:false,frame:false,alwaysOnTop:true,
+      focusable:false,skipTaskbar:true,resizable:false,
+      x:Math.round(x+(width-270)/2),y:Math.round(y+(height-132)/2),
+      webPreferences:{...preferences,preload:join(__dirname,'identify.cjs')}})
+    identifiers.add(badge)
+    badge.setIgnoreMouseEvents(true)
+    const details = describe(item)
+    await badge.loadFile(join(__dirname,'../ui/identify.html'),{query:{
+      n:String(item.slot), label:item.label || 'LumaDesk', dimensions:details.width+' × '+details.height+' · '+details.scale+'%'
+    }}).catch(()=>{})
+    if (!badge.isDestroyed() && offer===offeredDisplays) badge.showInactive()
+    setTimeout(()=>{if(!badge.isDestroyed()) badge.destroy(); identifiers.delete(badge)},3000)
+  }))
+  return true
 }
 function pin(s, lang) {
   const { x, y, width } = s.grants[0].display.workArea
@@ -146,9 +174,17 @@ async function fileOperation(data) {
     else shell.showItemInFolder(file)
   })
 }
-function displayOptions() {
+async function displayOptions() {
   if (active || viewing) throw Error('Busy')
-  const snapshot = inventory(displays)
+  const at = generation
+  let monitors = []
+  if (process.platform === 'win32' && !rehearsal) {
+    const {execFile} = require('node:child_process')
+    monitors = await new Promise(resolve => execFile(join(__dirname,'../native/bin/input.exe'), ['--displays'],
+      {windowsHide:true,timeout:1800,maxBuffer:16384}, (err,stdout)=>resolve(err ? [] : monitorRecords(stdout))))
+  }
+  if (at !== generation || active || viewing) throw Error('Request ended')
+  const snapshot = inventory(displays,monitors)
   offeredDisplays?.root?.close()
   offeredDisplays = { id: randomUUID(), snapshot }
   return { id: offeredDisplays.id, screens: snapshot.map(describe), canControl: canControl() }
@@ -158,6 +194,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
       typeof control !== 'boolean' || (control && !canControl())) throw Error('Permission')
   const permission = capturePermission()
   if (permission === 'denied' || permission === 'restricted') throw Error('Screen permission')
+  clearIdentifiers()
   const grants = authorize(offeredDisplays.snapshot, selection, displays)
   const offer = offeredDisplays
   let folder
@@ -183,8 +220,8 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   try {
     s.route = routeInputs({ grants, control, open: (display, slot, epoch) => createInput({
       display, dryRun: rehearsal, onError: () => { if (active === s) stop() },
-      onStatus: ({type, receipt}) => {
-        if (active === s) win.webContents.send('input-status', { type, receipt, slot, generation:epoch })
+      onStatus: ({type, receipt,state}) => {
+        if (active === s) win.webContents.send('input-status', { type, receipt, slot, generation:epoch, state })
       },
       onTrace: event => {
         if (rehearsal && globalThis.lumaTraces.length < 4096) globalThis.lumaTraces.push({ ...event, display: display.id })
@@ -343,6 +380,10 @@ function boot() {
       case 'lan': return lan(data)
       case 'return-lan': return lan(data.room, data.prior)
       case 'displays': return displayOptions()
+      case 'identify': {
+        if (!offeredDisplays || active || viewing || data !== offeredDisplays.id) return false
+        return identify(offeredDisplays)
+      }
       case 'approve': return approve(data)
       case 'select': {
         const s = active
@@ -369,7 +410,10 @@ function boot() {
     if (action === 'viewing') viewing = true
     if (action === 'agent' && viewing) agentFocus = data === true
     if (action === 'keyboard') keyboard = data === true
-    if (action === 'heartbeat' && active) active.beat = Date.now()
+    if (action === 'heartbeat' && active) {
+      active.beat = Date.now()
+      if (data?.inspect === true && active.control) active.route.checkWindow()
+    }
     if (action === 'online' && !rehearsal && active?.bar) win.minimize()
     if (action === 'release' && active?.id === data && active) active.route.release()
     if (action === 'input' && active && active.id === data.id &&

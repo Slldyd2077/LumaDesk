@@ -11,7 +11,7 @@ const makeScreen = () => {
 test('only selected display slots survive approval and only those sources can be captured', () => {
   const screen = makeScreen()
   const snapshot = inventory(screen)
-  assert.deepEqual(describe(snapshot[1]),{slot:2,primary:true,width:200,height:160})
+  assert.deepEqual(describe(snapshot[1]),{slot:2,primary:true,width:200,height:160,scale:200,label:'',device:null})
   for (const selection of [null, [], [1,1], [4], ['1'], [1,2,3,4,5]]) {
     assert.throws(() => authorize(snapshot,selection,screen))
   }
@@ -92,4 +92,20 @@ test('a late acknowledgement cannot unlock a later target', async () => {
   surfaces.ack(s,{slot:2,generation:1})
   await request
   assert.equal(s.transition,null)
+})
+
+test('display device names and physical pixels survive a reversed enumeration at 150% scaling', () => {
+  const {monitorRecords} = require('../src/displays.cjs')
+  const raw = monitorRecords('1,0,0,2560,1600\r\n2,2560,0,2560,1440\r\n')
+  const panel = {id:93,label:'NE160QDM-NYL',scaleFactor:1.5,bounds:{x:0,y:0,width:1707,height:1067}}
+  const other = {id:384,label:'G72 Max',scaleFactor:1,bounds:{x:2560,y:0,width:2560,height:1440}}
+  const screen={getAllDisplays:()=>[other,panel],getPrimaryDisplay:()=>panel}
+  const displays=inventory(screen,raw)
+  const main=describe(displays[0])
+  assert.deepEqual([main.slot,main.device,main.label,main.width,main.height,main.scale,main.primary],
+    [1,1,'NE160QDM-NYL',2560,1600,150,true])
+  assert.equal(displays[1].label,'G72 Max')
+  const selected=authorize(displays,[1],screen)
+  assert.equal(selected.length,1)
+  assert.equal(matchSource(selected[0].display,[{display_id:'384'},{display_id:'93'}],screen).display_id,'93')
 })

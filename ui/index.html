@@ -86,6 +86,7 @@
         <p id="shareNameHelp" data-t="shareNameHelp"></p>
         <fieldset id="displayScope" aria-describedby="displayHelp">
           <legend data-t="displayScope"></legend>
+          <button id="identifyDisplays" type="button" data-t="identifyDisplays"></button>
           <div id="displayChoices"></div>
           <p id="displayHelp" role="status"></p>
         </fieldset>
@@ -173,6 +174,8 @@
         <button data-key="find"><span data-t="find"></span><kbd>Ctrl F</kbd></button>
         <button id="sendPath" data-t="sendPath"></button>
       </section>
+      <button id="watch" type="button" data-t="watch"></button>
+      <button id="refreshVideo" type="button" data-t="refreshVideo"></button>
       <button id="literal" aria-pressed="false" data-t="literalText"></button>
       <button data-key="copy" data-t="remoteCopy"></button>
       <button data-key="paste" data-t="remotePaste"></button>
@@ -214,6 +217,7 @@
     <h2 id="diagnosticsTitle" data-t="performance"></h2>
     <p id="linkVersions"></p>
     <strong id="linkSummary"></strong>
+    <p id="foregroundInfo"></p>
     <div class="perfBody" tabindex="0">
       <p data-t="timingHelp"></p>
       <dl id="readings"></dl>
@@ -321,6 +325,7 @@
       <label for="text" data-t="text"></label>
       <textarea id="text" rows="4" spellcheck="false" required autofocus aria-describedby="textCount textError pathHelp"></textarea>
       <p id="pathHelp" hidden data-t="pathHelp"></p>
+      <p id="lineHelp" hidden data-t="lineHelp"></p>
       <p id="textCount" dir="auto"></p>
       <p id="textError" role="alert"></p>
       <div class="choices">
