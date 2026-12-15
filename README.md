@@ -1,105 +1,154 @@
 <p align="center">
-  <strong><a href="AGENTS.md">Agent setup</a></strong> ·
-  <a href="install.json">install.json</a> ·
+  <strong><a href="AGENTS.md">Agent setup</a></strong> &nbsp;·&nbsp;
+  <a href="#first-connection">Quick start</a> &nbsp;·&nbsp;
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 ![LumaDesk · Remote desktop for computer use](docs/brand/hero.svg)
 
 <p align="center">
-  <b>One remote window for you and your AI agent.</b><br>
-  Connect Windows and Mac in either direction. The person sharing stays in control.
+  <strong>One window. Up to four computers.</strong><br>
+  Control Windows and Mac desktops yourself or with an agent like Skydive.
 </p>
-
-## Ask your agent to install
-
-Copy this into your agent on the computer you want to set up.
-
-```text
-Install LumaDesk for me.
-Follow AGENTS.md in this repo
-github.com/Slldyd2077/LumaDesk
-Verify the version and stop.
-Do not start screen sharing.
-```
-
-### Download directly
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" width="236" alt="Windows x64 · EXE"></a>
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/LumaDesk-macOS-arm64-0.3.0.zip"><img src="docs/brand/macos.svg" width="236" alt="macOS · Apple silicon · ZIP"></a>
+  <a href="docs/pairing.md"><img alt="WebRTC" src="docs/brand/webrtc.svg" width="82"></a>
+  <a href="install.json"><img alt="SHA-256" src="docs/brand/integrity.svg" width="86"></a>
+  <a href="LICENSE"><img alt="Apache 2.0" src="docs/brand/license.svg" width="98"></a>
 </p>
 
-**[Preview 0.3.0](https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.3.0-preview.2)** · Private downloads require GitHub access. LumaDesk has no sign-in. The Windows installer is unsigned. The Mac app is ad hoc signed and has not been notarized.
+## Install with an agent
+
+Paste this into your agent on the target computer, or download the app below.
+
+```text
+Install LumaDesk for this user.
+github.com/Slldyd2077/LumaDesk
+Follow the repo’s AGENTS.md.
+Verify the version, then stop.
+Do not start sharing.
+```
+
+<p align="center">
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" alt="Download Windows x64 installer" width="236"></a>
+  &nbsp;
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/LumaDesk-macOS-arm64-0.3.0.zip"><img src="docs/brand/macos.svg" alt="Download macOS archive for Apple silicon" width="236"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.3.0-preview.2"><strong>Preview 0.3.0</strong></a> &nbsp;·&nbsp;
+  <a href="install.json">SHA-256</a> &nbsp;·&nbsp;
+  <a href="docs/retest.md">Rollback guide</a>
+</p>
+
+Download and use LumaDesk without an account. The Windows installer is unsigned. The Mac app is ad hoc signed and has not been notarized.
 
 <details>
-<summary><b>One command from a checkout, including offline installs</b></summary>
+<summary><strong>Install from a checkout or a local package</strong></summary>
 
-The [installers](AGENTS.md) recognize an existing install and verify the SHA-256 in [install.json](install.json). No build tools required.
+From the repository root, run the command for your platform. The [installer](AGENTS.md) checks for an existing installation and verifies the package against [install.json](install.json). No compiler or Node.js required.
 
-**Windows · PowerShell**
+**Windows x64 · PowerShell**
 
 ```powershell
 powershell.exe -NoProfile -File .\scripts\install.ps1
 ```
 
-**macOS · Terminal**
+**Apple silicon · macOS 13 or later**
 
-```bash
+```sh
 bash scripts/install.sh
 ```
 
-Already transferred the package? Append `-Package "path to installer"` on Windows or `--package "path to archive"` on Mac.
+If you already have the package, append `-Package "path to installer"` on Windows or `--package "path to archive"` on Mac. To verify without installing, add `-VerifyOnly` or `--verify-only`, respectively. Leave any operating system approval to the device owner.
 
 </details>
 
-## Make the first connection
+## Inside a session
 
-1. **On the computer to share**, select **Create invitation** and send the five-minute link privately. On separate networks, first choose **Network → Public PeerJS → Apply**. A restricted network may also require [TURN](docs/pairing.md).
-2. **On the other computer**, open or paste the link. Check the server and select **Connect**. Compare the six digits over a separate trusted channel.
-3. **The host owner selects the displays** and chooses whether to allow control. Start with **Allow viewing only**. To enable input, create a fresh session and choose **Allow control once**.
+<p align="center">
+  <a href="#switch-displays"><img src="docs/brand/devices.svg" width="250" alt="Switch displays"></a>
+  &nbsp;
+  <a href="#agent-focus"><img src="docs/brand/agent.svg" width="250" alt="Use Agent focus"></a>
+  &nbsp;
+  <a href="#find-and-transfer-files"><img src="docs/brand/files.svg" width="250" alt="Find and transfer files"></a>
+</p>
 
-![The two sides of a LumaDesk session, connect on the left and share on the right](docs/home.png)
+### First connection
+
+1. **Create an invitation.** On the computer you want to share, select **Create invitation**. Send the five-minute link privately.
+2. **Check the code.** On the other computer, paste the link, check the server and select **Connect**. Compare the six digits over a separate trusted channel.
+3. **Choose what to share.** The person sharing selects the displays and chooses **Allow viewing only** or **Allow control once**. Start a new session to change roles or move from viewing to control.
 
 > [!TIP]
-> The host can stop sharing from the movable strip, with **Ctrl + Alt + Shift + D** on Windows or **⌘ + ⌥ + ⇧ + D** on Mac. Reverse roles by starting a new session from the other computer.
-
-[Local latency results and reproducible test](docs/latency.md) · [Pairing and privacy](docs/pairing.md)
-
-## Keep several computers in view
-
-Connect up to four computers. Each owner selects the displays to share. Only the foreground display accepts input. The other previews target 2 fps. Use **F6**, then an arrow or a number to switch. Compare the display name and scale before typing.
-
-| Task | Start here |
-| --- | --- |
-| Reconnect without exchanging another link | Ask the host to opt in to **one new request** within five minutes of disconnect. New approval is always required. |
-| Find or transfer a file | The host chooses one folder during approval. Search and reveal work without opening files. Two-way transfer needs a separate opt-in. |
-| Investigate lag | Open **Connection diagnostics** at top left. Compare capture, send queue, receive buffer, decode and presentation. Export a redacted report. |
-
-[What's supported](docs/features.md) · [Update and retest](docs/retest.md) · [Field trial and corrections](docs/field-note.md)
-
-## Put an agent in the viewer
-
-**Agent focus** keeps the remote picture in place while it hides secondary controls and prioritizes text. **F6** pauses all remote input. Choose **Resume** to continue. In Agent focus, Escape and Mac ⌘D stay local. Use **Esc ↗** for remote Escape. Use **Send text** for composed text, emoji and agents that insert whole strings. Remote paste uses the remote clipboard. For multiline text on Windows, first check that Shift+Enter inserts a new line in the target application.
-
-Try [Skydive on Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) with a task that has an observable result. Open the [offline target](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/probe.html) on the host and keep the viewer unobstructed.
-
-> Stay inside the remote test page. Click A, E and I once each, in order. Read the six characters beside Code and enter them in Answer. Stop there.
-
-The host should see **3 AEI** and a matching answer. This is a visible-window workflow. Skydive compatibility and the comparison with UU Remote still need paired-device trials. [Run the same experiment](docs/comparison.md).
+> If the computers are on different networks, the host can select **Network → Public PeerJS → Apply** before creating an invitation. Some networks also need a [TURN relay](docs/pairing.md).
 
 <details>
-<summary><b>Permissions and preview limits</b></summary>
+<summary><strong>Home screen, permissions and reconnecting</strong></summary>
 
-- macOS 13+ on Apple silicon. A Mac host needs screen recording permission. For control it also needs Accessibility under System Settings → Privacy & Security. Reopen the app after changing permissions.
-- On Windows x64, use regular user applications. Elevated apps, the secure desktop and UAC prompts stay with the local owner.
-- One guest per host. No unattended access, audio or automatic clipboard sync. The agent and the remote guest can see sensitive content. Close it before sharing.
-- [How the invitation works](docs/pairing.md) · [Security reporting](SECURITY.md)
+![Connect on the left or create an invitation on the right](docs/home.png)
+
+- **Mac host** · Allow screen recording in **System Settings → Privacy & Security**. Control also needs Accessibility. Reopen the app after changing permissions.
+- **Windows host** · Use ordinary user applications. Elevated apps, UAC prompts and the secure desktop stay with the local owner.
+- **Reconnect** · The host can allow one more request within five minutes of disconnecting. The next connection still needs a new code and fresh approval.
 
 </details>
 
+### Switch displays
+
+Watch a build on one machine while you review the result on another. Connect up to four computers, each sharing up to four approved displays. Background previews target 2 fps. Only the selected display accepts input.
+
+| Action | Shortcut |
+| :--- | :--- |
+| Pause remote input | <kbd>F6</kbd> · Select **Resume** to continue |
+| Switch displays | <kbd>F6</kbd> then <kbd>←</kbd> or <kbd>→</kbd>, or use the number on a preview |
+| Stop sharing on Windows | <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> |
+| Stop sharing on Mac | <kbd>⌘</kbd> + <kbd>⌥</kbd> + <kbd>⇧</kbd> + <kbd>D</kbd> |
+
+The host can also disconnect from the floating strip. After switching, check the device name and display number, then click the intended field before typing.
+
+### Agent focus
+
+**Agent focus** hides secondary controls without moving the picture. Escape and Mac <kbd>⌘</kbd> + <kbd>D</kbd> stay local. Use **Esc ↗** to send Escape to the host.
+
+For [Skydive on Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), keep the viewer visible. Open the [offline test page](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.3.0-preview.2/probe.html) on the host and try this prompt.
+
+> Stay inside the remote test page. Click A, E and I once each, in order. Read the six characters beside Code and type them into Answer. Stop there.
+
+Check the host for **3 AEI** and an exact match. To measure Skydive’s success rate or compare it with UU Remote, repeat the task using the [paired trial guide](docs/comparison.md).
+
 <details>
-<summary><b>Build, test and contribute</b></summary>
+<summary><strong>Type text and Windows paths reliably</strong></summary>
+
+- Select **Send text** for composed text, emoji or a full string. Remote paste reads the remote clipboard. For multiline Windows input, first verify that Shift+Enter inserts a line break in the target app.
+- With a Windows host, open **Shortcuts → Focus address bar**. Check the caret, choose **Send a path…**, then verify the path before pressing Enter. A delivery receipt alone cannot confirm which field received it.
+
+</details>
+
+### Find and transfer files
+
+The host can share a single folder for filename searches. Compare the path, size and modification time, then reveal the match in the file manager without opening it.
+
+For transfers, the host grants separate permission and the viewer chooses a local folder. A transfer completes after the file is saved and both SHA-256 digests match. Switching displays pauses the queue. Transfers cannot resume after disconnection.
+
+> [!IMPORTANT]
+> Folder access limits the file panel. A guest with keyboard and mouse control can still operate apps with the host user's privileges. Share only with trusted people and close sensitive content first.
+
+## Project guide
+
+| I want to… | Start here |
+| :--- | :--- |
+| Check supported workflows | [Features and limits](docs/features.md) · [Pairing and privacy](docs/pairing.md) |
+| Investigate lag | Open **Connection diagnostics** at the top left, then see [latency tests](docs/latency.md) and [field notes](docs/field-note.md) |
+| Repeat a test | [Device comparison](docs/comparison.md) · [Update and retest](docs/retest.md) |
+| Review the code | [Viewer](ui/client.js) · [Signaling](signaling/server.cjs) · [Native input](native/index.cjs) |
+
+Each host accepts one guest. This preview has no unattended access, audio or automatic clipboard sync.
+
+## Build and verify
+
+<details>
+<summary><strong>Development setup, tests and packaging</strong></summary>
 
 Use Node.js 22.12+ on the target OS. Mac builds require Xcode command line tools. Windows builds require the .NET Framework 4.x compiler and Inno Setup 6.3+.
 
@@ -112,12 +161,17 @@ npm run test:multi
 npm run package
 ```
 
-Run `npm start` for development. The two-client test uses WebRTC, synthetic video and dry-run input helpers. For layout checks run `npx playwright install chromium` and `node test/layout.cjs`. With the 0.1.2 tag present, `node test/compat.cjs` runs the cross-version browser fixtures.
+Run `npm start` for development. The end-to-end tests use WebRTC, synthetic video and dry-run input helpers. For layout tests, run `npx playwright install chromium` and `node test/layout.cjs`. With the 0.1.2 tag present, run `node test/compat.cjs` for cross-version browser fixtures.
 
-[Viewer](ui/client.js) · [Signaling](signaling/server.cjs) · [Native input](native/index.cjs) · [Windows checks](https://github.com/Slldyd2077/LumaDesk/actions/workflows/desktop.yml) · [Contributing](CONTRIBUTING.md)
+[Windows checks](https://github.com/Slldyd2077/LumaDesk/actions/workflows/desktop.yml) · [Installer checks](https://github.com/Slldyd2077/LumaDesk/actions/workflows/install.yml)
 
 </details>
 
 ---
 
-<p align="center"><a href="LICENSE">Apache 2.0</a> &nbsp; · &nbsp; <a href="docs/pairing.md">Privacy</a> &nbsp; · &nbsp; <a href="https://github.com/Slldyd2077/LumaDesk/actions/workflows/install.yml">Installer checks</a> &nbsp; · &nbsp; <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center">
+  <a href="CONTRIBUTING.md">Contribute</a> &nbsp;·&nbsp;
+  <a href="SECURITY.md">Security</a> &nbsp;·&nbsp;
+  <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp;
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
