@@ -45,8 +45,11 @@ async function verify(dpr,theme,lang) {
     }
     await page.waitForFunction(v=>document.getElementById('build').textContent.includes(v),trusted.version)
     const info=await page.evaluate(()=>({dpr:devicePixelRatio,dark:matchMedia('(prefers-color-scheme: dark)').matches,viewport:[innerWidth,innerHeight],
-      locale:shell.lang,overflow:document.documentElement.scrollWidth-innerWidth,icons:document.querySelectorAll('svg.icon').length}))
-    assert.equal(info.overflow,0)
+      locale:shell.lang,scrollbar:innerWidth-document.documentElement.clientWidth,
+      overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+      icons:document.querySelectorAll('svg.icon').length}))
+    // Windows reserves space for non-overlay scrollbars inside innerWidth.
+    assert.equal(info.overflow,0,JSON.stringify(info))
     assert.ok(info.icons>=15)
     assert.ok(Math.abs(info.dpr-dpr)<0.01,'Unexpected effective scale factor '+info.dpr)
     assert.equal(info.dark,theme==='dark')
@@ -84,7 +87,7 @@ async function verify(dpr,theme,lang) {
         assert.equal(await badge.textContent('#n'),'2')
         assert.equal(await badge.textContent('#label'),'Studio')
       }
-      assert.ok(await badge.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      assert.ok(await badge.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth))
       await capture(badge,kind)
       await badge.close()
     }
