@@ -206,7 +206,7 @@ class DesktopDevices {
     if(op==='claim-command'){
       const req=this.agentRequests.get(data.key)
       if(!req?.task?.claim||req.s.id!==data.id)return false
-      return req.task.claim()
+      return req.task.claim(data.phase)
     }
     const d=this.directory
     const zh=data.lang==='zh'

@@ -233,7 +233,7 @@ function connector(io){
   }
   function local(id){
     if(!client || !id)return
-    if(client.sessionId===id)revoke(false)
+    if(client.sessionId===id)revoke(!valid(client))
     else if(!client.sessionId && d.sessions.get(client.deviceId)?.id===id)revoke()
   }
   function close(){

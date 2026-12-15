@@ -492,6 +492,7 @@ jobs:
           node test/agent-mcp.cjs
           npm run package
           node test/package-health.cjs
+          node test/packaged-mcp.cjs
           version=$(node -p 'require("./package.json").version')
           cd dist
           zip="LumaDesk-macOS-arm64-$version.zip"

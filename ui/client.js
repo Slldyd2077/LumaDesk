@@ -84,7 +84,7 @@
     version: ['Update both computers to use multiple connections.', '请先更新两端应用，再同时连接多台电脑。'],
     network: ['Cannot reach the other computer. Check the invitation, network and firewall.', '无法连接另一台电脑，请检查邀请、网络和防火墙。'],
     closed: ['The other computer ended the session.', '对方已结束本次会话。'],
-    idleExpired:['The session ended after 30 minutes without input. Check file receipts before reconnecting.','30 分钟没有键鼠操作，会话已结束。重连后请先检查文件回执。'],
+    idleExpired:['No input or file progress for 30 minutes. Check transfer receipts before reconnecting.','30 分钟内没有输入或文件传输进展。会话已结束，重连前请先检查传输回执。'],
     sessionLimit:['The four-hour session limit was reached. Connect again when ready.','已达到四小时上限。如需继续，请重新连接。'],
     direct:['No direct route was found. Retry on the same network or configure a TURN relay.','没有找到可用的直连路径。请在同一网络重试，或配置 TURN 中继。'],
     unreachable:['No route was found with the configured relay. Check TURN access and credentials.','配置中继后仍未找到可用路径。请检查 TURN 连通性和凭据。'],
@@ -206,6 +206,10 @@
   function local(enabled,navigation=false) {
     if(enabled && !navigation)pauseEpoch++
     if (!session || session.host || session.recovering) return
+    if(!enabled && session.reselect && !session.selected && !switching && session.lastTarget){
+      session.lastTarget.agent=false
+      return select(session.lastTarget)
+    }
     if(!enabled && (session.exclusive||session.toolsSuspended) && session.trusted?.origin==='agent')
       return operator.handoff('human')
     if(enabled)operator.suspend(session)
@@ -243,7 +247,7 @@
       if (turn === switchId) endAll('interrupted')
     }
   }
-  async function select(item,paused=false,notice,fromAgent=false) {
+  async function select(item,paused=false,notice,fromAgent=false,request=null) {
     const next = item.owner
     const pausedByOwner=()=>next.localOnly || next.toolsSuspended
     if(fromAgent && (pausedByOwner() || session?.localOnly || session?.toolsSuspended))return
@@ -261,7 +265,31 @@
       }
       if (turn !== switchId) return
       if (next.closed) throw Error('Target ended')
+      // Releasing a screen and attaching its replacement are two distinct
+      // sends. An approval for the first one cannot cover time spent waiting
+      // for its ACK. Leave the route empty until an explicit local choice.
+      if(request){
+        const allowed=()=>request.live() && prev===next && session===next && !next.closed &&
+          !next.recovering && !pausedByOwner() && pauseEpoch===pauseAtStart &&
+          next.authorizedClient===request.client && !document.querySelector('dialog[open]')
+        const ok=allowed() && await request.claim('attach')
+        if(turn!==switchId || next.closed)return
+        if(!ok || !allowed()){
+          switching=false
+          operator.suspend(next)
+          if(next.authorizedClient)api.post('mcp-takeover',next.trusted.id)
+          next.authorizedClient=null
+          next.localOnly=true
+          next.toolsSuspended=true
+          next.reselect=true
+          render()
+          ui.feed('local')
+          ui.notice(translate('Display change stopped. Resume the prior display or select another.','切屏已停止。可继续查看原屏或重新选屏。'))
+          return
+        }
+      }
       session = next
+      next.reselect=false
       const s = session
       s.selected = item
       // F6 or a new invitation may arrive while the previous route drains.
@@ -285,6 +313,10 @@
       renderTime(s)
       await Surfaces.request(s, item)
       if (turn !== switchId || s.closed) return
+      if(request && !request.live()){
+        operator.suspend(s)
+        s.localOnly=true
+      }
       const active = () => session === s && s.selected === item && turn === switchId && !s.closed
       s.controls = viewerControls({
         ui, api, peer:s, current:active,

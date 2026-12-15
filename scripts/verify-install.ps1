@@ -27,6 +27,8 @@ try {
   Write-Host "Verified installed client $actual and invitation handler."
   node test/package-health.cjs "$exe"
   if ($LASTEXITCODE -ne 0) { throw 'Installed application failed release startup checks' }
+  node test/packaged-mcp.cjs "$exe"
+  if ($LASTEXITCODE -ne 0) { throw 'Installed application failed unapproved MCP checks' }
   # The shipped binary has no inspector. Playwright now drives its exact
   # installed ASAR and native executables in the matching test runtime.
   $env:LUMA_ARCHIVE = Join-Path $target 'resources\app.asar'

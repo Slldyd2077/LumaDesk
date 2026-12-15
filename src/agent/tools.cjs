@@ -142,11 +142,16 @@ function api(devices,{available=()=>true}={}){
     const remaining=()=>Math.min(duration,caller?.remaining?.()??duration)
     const deadline=Date.now()+remaining()
     if(caller && policy!=='read'){
-      task.claim=()=>{
+      task.claim=(phase='dispatch')=>{
         const budget=Math.min(deadline-Date.now(),remaining())
         if(task.signal?.aborted || budget<=100 || !current() || !caller.scopes.has(policy))return false
-        if(task.claimed&&policy!=='find')return false
-        task.claimed=true
+        if(phase==='attach'){
+          if(name!=='select_display'||!task.claimed||task.attached)return false
+          task.attached=true
+        }else if(phase==='dispatch'){
+          if(task.claimed&&policy!=='find')return false
+          task.claimed=true
+        }else return false
         if(policy!=='find' && policy!=='inspect')task.committed=true
         return {deadline:Math.min(deadline,Date.now()+budget),budget}
       }

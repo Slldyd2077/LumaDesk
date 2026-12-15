@@ -629,10 +629,10 @@ function createDeviceUI(ui,api,actions) {
         (!request.deadline || Date.now()<request.deadline) &&
         (!request.cutoff || performance.now()<request.cutoff)
       request.live=live
-      request.claim=async()=>{
+      request.claim=async(phase='dispatch')=>{
         if(!live())return false
         const start=performance.now()
-        const ticket=await call('claim-command',{key:request.key,id:request.id}).catch(()=>false)
+        const ticket=await call('claim-command',{key:request.key,id:request.id,phase}).catch(()=>false)
         if(!ticket || !Number.isFinite(ticket.deadline) || !Number.isFinite(ticket.budget))return false
         request.deadline=Math.min(request.deadline??Infinity,ticket.deadline)
         request.cutoff=Math.min(request.cutoff??Infinity,start+ticket.budget)
@@ -659,9 +659,11 @@ function createDeviceUI(ui,api,actions) {
     const item=s.surfaces.find(x=>x.slot===data.slot)
     if(!item)return {error:'display'}
     if(s.pendingSelection)return {error:'busy'}
-    if(request.guarded && (!await request.claim()||!request.live()||pausedTarget(s)||
+    if(request.guarded && (actions.current()!==s || !await request.claim() || !request.live() ||
+      actions.current()!==s || pausedTarget(s)||
       document.querySelector('dialog[open]') || s.pendingSelection))return {error:'canceled'}
-    if(actions.current()!==s || s.selected!==item)await actions.select(item,false,undefined,true)
+    if(actions.current()!==s || s.selected!==item)
+      await actions.select(item,false,undefined,true,request.guarded?request:null)
     if(pausedTarget(s))return {error:'paused'}
     if(s.closed||s.selected!==item||actions.current()!==s)return {error:'busy'}
     const presented=()=>s.selected===item && actions.current()===s && $('viewer').dataset.feed==='live'

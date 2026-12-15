@@ -194,6 +194,64 @@ async function run(){
     assert.equal((await inspect()).error,'NOT_ALLOWED')
     await p.click('#stop')
     await v.home();await h.home();await v.waitOnline()
+    for(const stop of ['cancel','expire']){
+      await p.click('#devicePreferences')
+      await p.click('#mcpTab')
+      await p.selectOption('#mcpDevice',deviceId)
+      await p.click('#mcpConsent')
+      await p.waitForSelector('#mcpRevoke:visible')
+      await p.click('#exitPreferences')
+      assert.ok((await call('connect_device',device)).pending)
+      await v.live()
+      await until(async()=>(await inspect()).sessionId)
+      const current={...device,sessionId:(await inspect()).sessionId}
+      await p.click('#shortcuts');await p.click('#useTools')
+      await p.waitForSelector('#viewer[data-input-owner=tools][data-feed=live]')
+      const active=await call('get_session_status',current)
+      const other=active.display===1?2:1
+      await p.evaluate(()=>{
+        const original=Surfaces.request
+        window.routePackets=[]
+        window.finishPark=null
+        Surfaces.request=async(s,item)=>{
+          Surfaces.request=original
+          const send=s.ordered.send.bind(s.ordered)
+          s.ordered.send=raw=>{
+            if(typeof raw==='string' && raw.includes('"select"')){
+              const event=JSON.parse(raw)
+              if(event.type==='select')routePackets.push(event.slot)
+            }
+            return send(raw)
+          }
+          await original(s,item)
+          if(item===null)await new Promise(done=>{window.finishPark=done})
+        }
+      })
+      const changed={...current,display:other}
+      const cancelSwitch=stop==='cancel'?cancelable('select_display',changed):null
+      const expired=stop==='expire'?call('select_display',changed):null
+      await p.waitForFunction(()=>!!window.finishPark)
+      if(cancelSwitch){
+        cancelSwitch()
+        await until(()=>v.app.evaluate(()=>[...labDirectory.agentRequests.values()].some(r=>r.task.signal.aborted)))
+      }else{
+        await v.app.evaluate(()=>{labState.mcpAdvance=16*60*1000})
+      }
+      await p.evaluate(()=>window.finishPark())
+      if(expired)assert.equal((await expired).error,'UNCONFIRMED')
+      await until(async()=>!(await status()).authorized)
+      await wait(150)
+      assert.deepEqual(await p.evaluate(()=>window.routePackets),[null],stop)
+      assert.equal((await h.meta()).actions,1)
+      if(stop==='cancel'){
+        await p.waitForSelector('#viewer[data-feed=local] #resume')
+        await p.click('#resume')
+        await v.live()
+        assert.deepEqual(await p.evaluate(()=>window.routePackets),[null,active.display])
+        await p.click('#stop')
+      }
+      await v.home();await h.home();await v.waitOnline()
+    }
     await p.click('#language');await p.emulateMedia({colorScheme:'light'})
     await p.click('#devicePreferences')
     await p.click('#mcpTab')
