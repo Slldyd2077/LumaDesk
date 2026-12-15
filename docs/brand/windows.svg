@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 58" width="236" height="58">
+  <title>Windows · x64    ·    EXE</title>
+  <defs><linearGradient id="b" x2="1" y2=".2"><stop stop-color="#14215c"/><stop offset="1" stop-color="#1740a5"/></linearGradient></defs>
+  <rect x=".5" y=".5" width="235" height="57" rx="12" fill="url(#b)" stroke="#6782d0" stroke-opacity=".6"/>
+  <path fill="#9adcff" d="M18 15h13v13H18zm15 0h13v13H33zM18 30h13v13H18zm15 0h13v13H33z"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif">
+    <text x="62" y="26" fill="white" font-size="18" font-weight="650">Windows</text>
+    <text x="62" y="43" fill="#cadcff" font-size="12.5" font-weight="500">x64    ·    EXE</text>
+  </g>
+  <path d="M204 20v13m-6-6 6 6 6-6m-13 11h14" stroke="#fff" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
