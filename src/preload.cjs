@@ -1,5 +1,5 @@
 'use strict'
-const { contextBridge, ipcRenderer } = require('electron')
+const { contextBridge, ipcRenderer, webUtils } = require('electron')
 // Trusted DOM activation is a further local guard for the owner route.
 // This does not identify a human behind OS-level accessibility tools.
 let click
@@ -26,6 +26,12 @@ function owner(name,data){
 contextBridge.exposeInMainWorld('desk', {
   platform: process.platform,
   device: owner,
+  dropFiles:(token,session,files)=>{
+    if(!Array.isArray(files)||!files.length||files.length>100)return Promise.resolve({error:'query'})
+    try{
+      return ipcRenderer.invoke('desk','file-drop',{token,session,files:files.map(f=>webUtils.getPathForFile(f))})
+    }catch{return Promise.resolve({error:'denied'})}
+  },
   request: (action, data) => ipcRenderer.invoke('desk', action, data),
   post: (action, data) => ipcRenderer.send('session', action, data),
   on: (action, fn) => {

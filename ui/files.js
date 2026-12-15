@@ -6,6 +6,17 @@ function createFileDesk(ui, api, actions) {
   const $ = id => document.getElementById(id)
   const tr = (en,zh) => ui.lang === 'zh' ? zh : en
   const words = {
+    locateFailure:['Go to the first failed item','定位首个失败项'],retry:['Retry','重试'],skip:['Skip','跳过'],keep:['Keep both','保留两个'],rename:['Rename','重命名'],
+    replace:['Replace locally…','替换本机文件…'],review:['Review…','核对…'],apply:['Apply','应用'],conflict:['Name conflict','同名冲突'],
+    skipped:['Skipped','已跳过'],folder:['Folder ready','目录已就绪'],directories:['folders','个目录'],
+    backup:['Check the destination for a preserved original.','请在目标目录核对保留的原件。'],
+    original:['Original','原件'],fromOffset:['Resumed at','续传起点'],eta:['about','约'],
+    parent:['Complete the parent folder first.','请先完成上级目录传输。'],declined:['Replacement canceled.','已取消替换。'],
+    localOnly:['To replace a file, receive it on that computer.','请在接收端本机发起接收并确认替换。'],
+    pauseAll:['Pause all','全部暂停'],resumeAll:['Resume all','全部继续'],cancelAll:['Cancel all','全部取消'],
+    sort:['Sort by','排序方式'],modified:['Modified','修改时间'],type:['Type','类型'],select:['Select','选择'],
+    page:['Select this page','选择本页'],selection:['Transfer selected','传输所选'],drop:['Drop into the other folder. Only items in your chosen folder can be sent.','请拖到另一栏。只可发送本机所选目录内的项目。'],
+    partial:['Some items could not be added.','部分项目未加入队列。'],
     fileName:['Name','名称'],bytes:['Size','大小'],operations:['Actions','操作'],
     confirmed:['verified','已校验'],
     sender:['Send files','发送文件'],receiver:['Receive files','接收文件'],queue:['Queue','队列'],
@@ -36,7 +47,7 @@ function createFileDesk(ui, api, actions) {
     here:['This computer','本机'],there:['Remote computer','远端'],choose:['Choose local folder','选择本机文件夹'],
     noMatches:['No matches.','未找到匹配的文件。'],empty:['No visible items.','没有可显示的项目。'],
     revealRequested:['Location requested. Check the selection in the file manager.','已请求定位，请在文件管理器中确认选中项。'],
-    input:['File name','文件名'], limit:['Queue full. Clear completed items.','队列已满，请清理结束的任务。']
+    input:['File name','文件名'], limit:['Limit reached. Use smaller batches or clear finished items.','已达上限，请拆分批次或清理已结束的任务。']
   }
   const text = key => tr(...(Object.hasOwn(words,key) ? words[key] : words.io))
   const {icon,element:make,describe,update}=LumaUI
@@ -58,6 +69,7 @@ function createFileDesk(ui, api, actions) {
     return el
   }
   function size(bytes) {
+    if(bytes>=1073741824)return (bytes/1073741824).toFixed(2)+' GiB'
     const unit = bytes >= 1048576 ? 1048576 : bytes >= 1024 ? 1024 : 1
     return (bytes/unit).toFixed(unit===1?0:2)+' '+(unit===1?'B':unit===1024?'KiB':'MiB')
   }
@@ -68,7 +80,18 @@ function createFileDesk(ui, api, actions) {
     const labels=api.platform===s.remote ? [text('here'),text('there')] : [system(api.platform),system(s.remote)]
     return (send?labels:labels.reverse()).join(' → ')
   }
-  const final = j => ['complete','failed','canceled'].includes(j.state)
+  const queueView=transferView({text,flow,size,button,here:()=>session,redraw:schedule,
+    localMessage:message=>{$('fileMessage').textContent=message}})
+  let drag
+  function selected(f){
+    const source=f.send?f.here:f.there
+    const n=source?.selection.size||0
+    const el=$('transferSelected')
+    const key=f.send?'send':'receive'
+    el.disabled=!n||!f.token||!!f.ended
+    update(el,n?text(key)+' · '+n:text('selection'))
+    describe(el,text('selection')+' · '+text(key)+' · '+n)
+  }
   function identify(s) {
     const f=s.files
     const key=f ? (f.transfer?'authorized':'lookup') : 'locked'
@@ -119,28 +142,32 @@ function createFileDesk(ui, api, actions) {
   function attach(s) {
     if (!s.folder || !s.control || !s.multi) return
     const f = s.files = { root:s.folder.name, transfer:s.folder.transfer, taskRows:new Map(), ended:false }
-    const local = (id,request) => api.request('file-operation',{id,request,
+    f.session=s.trusted?.id
+    f.extended=s.fileVersion===2
+    const local = (id,request) => api.request('file-operation',{id,request,session:f.session,
       slot:s.selected?.slot,generation:s.generation}).catch(()=>({error:'io'}))
     f.pipe = Files.channel(s.pc,s.host,request => {
-      if (!s.host || s.closed || !s.online || !s.folder) return {error:'denied'}
-      if (request.op === 'reveal' && !Surfaces.describesSelection(s,request)) return {error:'expired'}
+      if (!s.host || s.closed || s.recovering || !s.online || !s.folder) return {error:'denied'}
+      if ((f.extended||['reveal','showSaved'].includes(request.op)) && request.op!=='abort' && !Surfaces.describesSelection(s,request)) return {error:'expired'}
       return local(s.grant,request)
     },() => {
+      const interrupted=f.interrupted??!s.closed
       f.ended=true
-      f.queue?.close()
-      if (s.host && !s.closed) api.request('close-folder',s.grant)
+      f.queue?.close(interrupted)
+      const token=s.host?s.grant:f.token
+      if(token)api.request('close-folder',interrupted?{token,interrupted}:token).catch(()=>{})
       if (session===s) {
         $('filesButton').disabled=true
         $('fileMessage').textContent = text('offline')
       }
     })
     if (s.host) return
-    f.remote = request => f.pipe.request({ ...request,slot:s.selected?.slot,generation:s.generation })
+    f.remote = request => f.pipe.request({ ...request,version:s.fileVersion,slot:s.selected?.slot,generation:s.generation })
     f.local = request => f.token ? local(f.token,request) : Promise.resolve({error:'denied'})
     f.queue = new Files.Queue(f.local,f.remote,()=>schedule(s),()=>{
       const sample=s.history?.samples.at(-1)
       return (s.ordered.bufferedAmount>1024 || sample?.sendQueueMs>35 || sample?.packetLossPct>1 ||
-        performance.now()-(s.metrics?.lastProbe||0)<350) ? 1 : 4
+        performance.now()-(s.metrics?.lastProbe||0)<350) ? 1 : 6
     })
   }
   function select(s) {
@@ -163,15 +190,20 @@ function createFileDesk(ui, api, actions) {
     $('fileTitle').textContent=$('fileInfo').textContent=$('fileMessage').textContent=''
     $('filesButton').hidden=true
     session=null
+    drag=null
     clearTimeout(timer)
     timer=null
   }
-  function dispose(s) {
+  function interrupt(s){
+    const f=s.files
+    if(!f||f.ended)return
+    f.interrupted=true
+    f.pipe.close()
+  }
+  function dispose(s,interrupted=false) {
     if (approval===s) { prepare({canShareFiles:false}); approval=null }
     detach(s)
-    s.files?.queue?.close()
-    s.files?.pipe?.close()
-    if (s.files?.token) api.request('close-folder',s.files.token)
+    if(s.files&&!s.files.ended){s.files.interrupted=interrupted;s.files.pipe.close()}
   }
   function schedule(s) {
     if (session!==s || timer) return
@@ -179,94 +211,7 @@ function createFileDesk(ui, api, actions) {
       timer=null
       if (session!==s || !s.files) return
       const f=s.files
-      const pending=f.queue.jobs.some(j=>!final(j))
-      $('filesButton').toggleAttribute('data-pending',pending)
-      if (!$('fileDialog').open) return
-      const jobs=f.queue.jobs
-      const counts={complete:0,failed:0,canceled:0,paused:0}
-      for(const j of jobs) if(Object.hasOwn(counts,j.state)) counts[j.state]++
-      const {complete:done,failed,canceled,paused}=counts
-      $('jumpQueue').disabled=!jobs.length
-      update($('jumpQueue'),text('queue')+' · '+jobs.length)
-      $('queueEmpty').hidden=!!jobs.length
-      const summaryState=failed?'failed':done===jobs.length?'complete':'active'
-      if ($('queueSummary').dataset.state!==summaryState) $('queueSummary').dataset.state=summaryState
-      const summary=jobs.length?[done+' / '+jobs.length+' '+text('confirmed'),
-        failed?failed+' '+text('failed'):'',paused?paused+' '+text('paused'):'',canceled?canceled+' '+text('canceled'):''
-      ].filter(Boolean).join(' · '):''
-      update($('queueSummary'),summary)
-      const queue=$('fileQueue')
-      // Reading scroll geometry forces layout. Only do it for new rows;
-      // progress updates leave existing rows and the user's position alone.
-      const atEnd=jobs.length>f.taskRows.size && queue.scrollHeight-queue.clientHeight-queue.scrollTop<4
-      let appended=false
-      if(f.taskRows.size && (f.taskRows.size!==jobs.length || !f.taskRows.has(jobs.at(-1)))) {
-        const keep=new Set(jobs)
-        for (const [job,row] of f.taskRows) {
-          if (!keep.has(job)) { row.remove(); f.taskRows.delete(job) }
-        }
-      }
-      for (const job of f.queue.jobs) {
-        let row=f.taskRows.get(job)
-        if (!row) {
-          row=make('li',undefined,'transferRow')
-          const detail=make('div',undefined,'jobDetail')
-          row.dataset.direction=job.push?'send':'receive'
-          const name=text(job.push?'sender':'receiver')+' · '+job.item.relative
-          const label=make('b',job.item.relative)
-          label.title=name
-          const flowIcon=icon(job.push?'arrow':'back',16)
-          const direction=make('span',undefined,'jobDirection')
-          direction.append(flowIcon,document.createTextNode(text(job.push?'sender':'receiver')))
-          const progress=make('progress')
-          progress.setAttribute('aria-label',name)
-          const destination=make('small',flow(s,job.push)+' · '+job.destination,'jobTarget')
-          destination.title=destination.textContent
-          const state=make('small',undefined,'jobState')
-          state.setAttribute('aria-live','off')
-          detail.append(label,progress,state,destination)
-          const receipt=make('details',undefined,'jobReceipt')
-          receipt.hidden=true
-          const receiptLabel=make('summary',text('verify'))
-          describe(receiptLabel,text('verify')+' · '+name+' · '+job.destination)
-          receipt.append(receiptLabel,make('code'))
-          detail.append(receipt)
-          row.append(detail,button('pause',()=>job.paused?f.queue.resume(job):f.queue.pause(job),'toggleJob'),
-            button('cancel',()=>f.queue.cancel(job),'cancelJob'))
-          row.append(direction)
-          row.setAttribute('aria-label',name+' · '+job.destination)
-          queue.append(row)
-          appended=true
-          f.taskRows.set(job,row)
-        }
-        if(row.dataset.phase===job.state && row.received===job.received && row.paused===job.paused) continue
-        if(row.dataset.phase!==job.state) row.dataset.phase=job.state
-        row.received=job.received
-        row.paused=job.paused
-        const [detail,pause,cancel]=row.children
-        const [,progress,status,,receipt]=detail.children
-        if (job.state==='complete' && job.digest && receipt.hidden) {
-          receipt.lastChild.textContent=job.digest
-          receipt.hidden=false
-        }
-        progress.max=Math.max(1,job.size)
-        progress.value=job.state==='complete'?progress.max:job.received
-        const amount=size(job.received)+' / '+size(job.size)
-        const ratio=job.size>0 ? Math.floor(100*job.received/job.size) : job.state==='complete'?100:0
-        const statusText=ratio+'% · '+amount+' · '+text(job.state)+(job.state==='failed'?' · '+text(job.error):'')
-        if (status.textContent!==statusText) {
-          status.textContent=statusText
-          progress.setAttribute('aria-valuetext',statusText)
-        }
-        pause.hidden=!['running','paused','queued','starting'].includes(job.state)
-        update(pause,text(job.paused?'resume':'pause'))
-        cancel.hidden=pause.hidden
-        describe(pause,pause.textContent+' · '+row.getAttribute('aria-label'))
-        describe(cancel,text('cancel')+' · '+row.getAttribute('aria-label'))
-      }
-      if (appended && atEnd && !queue.contains(document.activeElement)) queue.scrollTop=queue.scrollHeight
-      $('queueTitle').hidden=!f.transfer
-      $('clearJobs').hidden=!(done||failed||canceled)
+      queueView.render(s)
     },70)
   }
   function pane(s,here) {
@@ -288,8 +233,26 @@ function createFileDesk(ui, api, actions) {
     search.type='submit'
     form.append(icon('search',16),input,search)
     const columns=make('div',undefined,'fileColumns')
-    columns.setAttribute('aria-hidden','true')
-    columns.append(make('span',text('fileName')),make('span',text('bytes')),make('span',text('operations')))
+    const selection=new Map()
+    const rich=f.transfer && f.extended
+    const sort=make('select',undefined,'fileSort')
+    const all=button('page',()=>markPage(),'markPage quiet')
+    const titleName=make('span',text('fileName'))
+    if(rich){
+      block.classList.add('rich')
+      all.setAttribute('role','checkbox')
+      all.setAttribute('aria-checked','false')
+      all.replaceChildren(icon('check',16))
+      all.disabled=true
+      describe(all,text('page')+' · '+title.textContent)
+      describe(sort,text('sort')+' · '+title.textContent)
+      for(const [key,word] of [['name','fileName'],['modified','modified'],['type','type'],['size','bytes']]){
+        for(const suffix of ['+','-'])sort.add(new Option(text(word)+(suffix==='+'?' ↑':' ↓'),key+suffix))
+      }
+      sort.onchange=()=>listing()
+      columns.append(all,sort)
+    }else columns.append(titleName)
+    columns.append(make('span',text('bytes')),make('span',text('operations')))
     const list=make('ul',undefined,'fileList')
     list.setAttribute('aria-label',title.textContent)
     const placeholder=make('div',undefined,'filePlaceholder')
@@ -307,12 +270,49 @@ function createFileDesk(ui, api, actions) {
     const next=tool('next',()=>load({op:'page',search:state.search,index:state.index+1}))
     const pages=make('small')
     footer.append(prev,pages,next)
-    const model={block,directory:()=>stack.at(-1)?.id || null,reset,
+    const model={block,selection,transferBatch,clearSelection,directory:()=>stack.at(-1)?.id || null,reset,
       path:()=>(here?f.localName:f.root)+(stack.length?' / '+stack.at(-1).relative:''),
       focus:()=>{ input.focus(); input.select() },ready:()=>!!state && !block.hasAttribute('aria-busy')}
     describe(search,text('search')+' · '+title.textContent)
     for(const el of [up,refresh,prev,next]) describe(el,el.title+' · '+title.textContent)
     let state, query=false, serial=0
+    function paintChecks(){
+      if(!rich)return
+      let n=0
+      const checks=list.querySelectorAll('.markItem')
+      for(const check of checks){
+        const on=selection.has(check.dataset.path)
+        check.setAttribute('aria-checked',String(on))
+        check.closest('li').classList.toggle('marked',on)
+        n+=Number(on)
+      }
+      all.disabled=!checks.length||!f.token
+      all.setAttribute('aria-checked',n && n!==checks.length?'mixed':String(!!n))
+      selected(f)
+    }
+    function clearSelection(){
+      if(!selection.size)return
+      selection.clear()
+      paintChecks()
+    }
+    function markPage(){
+      if(!state||!f.token||!model.ready())return
+      const remove=all.getAttribute('aria-checked')==='true'
+      for(const el of list.querySelectorAll('.markItem')){
+        if(remove)selection.delete(el.dataset.path)
+        else if(selection.size<100)selection.set(el.dataset.path,el.fileItem)
+      }
+      markSource(f,here)
+      paintChecks()
+    }
+    function mark(item){
+      if(!f.token||!model.ready())return
+      if(selection.has(item.relative))selection.delete(item.relative)
+      else if(selection.size>=100)return $('fileMessage').textContent=text('limit')
+      else selection.set(item.relative,item)
+      markSource(f,here)
+      paintChecks()
+    }
     function clear() {
       list.replaceChildren()
       footer.hidden=true
@@ -330,7 +330,9 @@ function createFileDesk(ui, api, actions) {
       $('fileDialog').close()
       ui.notice(text('revealRequested'))
     }
-    function transfer(item) {
+    function transfer(item){return transferBatch([item])}
+    function transferBatch(items=Array.from(selection.values())){
+      if(!items.length)return
       if (session!==s || !f.token || !f.transfer || f.ended || !block.isConnected || !$('fileDialog').open) return
       const dest = here?f.there:f.here
       if (!model.ready() || !dest.ready()) {
@@ -339,9 +341,13 @@ function createFileDesk(ui, api, actions) {
       }
       if(f.send!==here) markSource(f,here)
       const directory=dest.directory()
-      if (f.queue.pending(here,item,directory)) { $('fileMessage').textContent=text('duplicate'); return }
-      const ok=f.queue.enqueue(here,item,directory,dest.path())
-      $('fileMessage').textContent=ok ? flow(s,here)+' · '+item.relative+' → '+dest.path() : text('limit')
+      const unique=items.filter(item=>!f.queue.pending(here,item,directory))
+      if(!unique.length){$('fileMessage').textContent=text('duplicate');return}
+      const n=f.queue.batch(here,unique,directory,dest.path())
+      $('fileMessage').textContent=!n?text('limit'):n!==items.length?text('partial'):
+        flow(s,here)+' · '+(n===1?items[0].relative:n+tr(' items',' 项'))+' → '+dest.path()
+      if(n)for(const item of unique)selection.delete(item.relative)
+      paintChecks()
     }
     function display(data) {
       clear()
@@ -399,9 +405,30 @@ function createFileDesk(ui, api, actions) {
             buttons.append(direction)
           }
         }
+        if(rich){
+          const check=button('select',()=>mark(item),'markItem quiet')
+          check.setAttribute('role','checkbox')
+          check.disabled=!f.token
+          check.dataset.path=item.relative
+          check.fileItem=item
+          describe(check,text('select')+' · '+title.textContent+' · '+item.relative)
+          check.replaceChildren(icon('check',16))
+          li.append(check)
+          if(f.token){
+            li.draggable=true
+            li.ondragstart=e=>{
+              if(!model.ready()||!e.dataTransfer)return e.preventDefault()
+              drag={s,here,items:selection.has(item.relative)?[...selection.values()]:[item],model}
+              e.dataTransfer.effectAllowed='copy'
+              e.dataTransfer.setData('application/x-lumadesk-selection','1')
+            }
+            li.ondragend=()=>{drag=null;for(const pane of $('filePanes').children)pane.removeAttribute('data-drop')}
+          }
+        }
         li.append(icon(type,18),detail,amount,buttons)
         list.append(li)
       }
+      paintChecks()
       footer.hidden=data.pages<=1
       prev.disabled=data.index<=0
       next.disabled=data.index+1>=data.pages
@@ -413,13 +440,14 @@ function createFileDesk(ui, api, actions) {
       block.setAttribute('aria-busy','true')
       status.textContent=tr('Loading…','读取中…')
       search.disabled=true
-      const data=await call(request)
+      const data=await call({...request,...(rich?{sort:sort.value.slice(0,-1),descending:sort.value.endsWith('-')}:{})})
       if (turn!==serial || session!==s || !block.isConnected) return
       search.disabled=false
       block.removeAttribute('aria-busy')
       display(data)
     }
     function reset() {
+      clearSelection()
       input.value=''
       query=false
       clear()
@@ -428,13 +456,36 @@ function createFileDesk(ui, api, actions) {
       if (f.transfer && f.token && f.send!==here && f.send!==undefined) {
         $('fileMessage').textContent=flow(s,f.send)+' · '+tr('Save in ','保存到 ')+model.path()
       }
-      if (f.transfer) return load({op:'list',directory:model.directory()})
+      if(f.transfer)return listing()
     }
-    form.onsubmit=event=>{
-      event.preventDefault()
+    function listing(){
       query=!!input.value.trim()
-      if (query || !f.transfer) load({op:'find',query:input.value,directory:model.directory()})
-      else reset()
+      if(query||!f.transfer)return load({op:'find',query:input.value,directory:model.directory()})
+      return load({op:'list',directory:model.directory()})
+    }
+    form.onsubmit=event=>{event.preventDefault();clearSelection();listing()}
+    if(rich&&f.token){
+      block.ondragover=e=>{
+        e.preventDefault()
+        const allow=drag ? drag.s===s && drag.here!==here : !here && e.dataTransfer.types.includes('Files')
+        e.dataTransfer.dropEffect=allow?'copy':'none'
+        block.toggleAttribute('data-drop',allow)
+      }
+      block.ondragleave=e=>{if(!block.contains(e.relatedTarget))block.removeAttribute('data-drop')}
+      block.ondrop=async e=>{
+        e.preventDefault()
+        block.removeAttribute('data-drop')
+        const active=drag
+        drag=null
+        if(session!==s||!model.ready()||!block.isConnected||!$('fileDialog').open)return
+        if(active?.s===s && active.here!==here)return active.model.transferBatch(active.items)
+        if(here||!e.isTrusted||!api.dropFiles||!e.dataTransfer.files.length)return $('fileMessage').textContent=text('drop')
+        const target=model.directory()
+        const result=await api.dropFiles(f.token,f.session,Array.from(e.dataTransfer.files)).catch(()=>null)
+        if(session!==s || !block.isConnected || !$('fileDialog').open || target!==model.directory())return
+        if(!result?.rows?.length)return $('fileMessage').textContent=text('drop')
+        f.here.transferBatch(result.rows)
+      }
     }
     const label=make('div',undefined,'paneHeading')
     label.append(title)
@@ -445,7 +496,7 @@ function createFileDesk(ui, api, actions) {
     if (here && !f.token) {
       const pick=button('choose',async()=>{
         pick.disabled=true
-        const response=await api.request('choose-folder',{local:true}).catch(()=>({error:'access'}))
+        const response=await api.request('choose-folder',{local:true,session:f.session}).catch(()=>({error:'access'}))
         pick.disabled=false
         if (s!==session || s.closed || !block.isConnected || !$('fileDialog').open || f.ended) {
           if (response.token) api.request('close-folder',response.token)
@@ -467,6 +518,7 @@ function createFileDesk(ui, api, actions) {
   }
   function markSource(f,send) {
     f.send=send
+    if(f.extended)selected(f)
     $('sendFiles').setAttribute('aria-pressed',String(send))
     $('receiveFiles').setAttribute('aria-pressed',String(!send))
     for (const model of [f.here,f.there]) model.block.toggleAttribute('data-source',model===(send?f.here:f.there))
@@ -492,13 +544,15 @@ function createFileDesk(ui, api, actions) {
     $('fileMessage').textContent=''
     $('filePanes').classList.toggle('dual',!!f?.transfer)
     $('fileActions').hidden=!f?.transfer
+    $('transferSelected').hidden=!f?.extended
     describe($('jumpQueue'),tr('Transfer queue','传输队列'))
     $('fileDialog').querySelector('.fileBody').scrollTop=0
     $('queueDock').hidden=!f?.transfer
     $('queueTitle').hidden=!f?.transfer
     $('queueEmpty').hidden=!!f?.queue.jobs.length
     $('queueSummary').textContent=''
-    $('clearJobs').hidden=true
+    $('clearJobs').hidden=false
+    $('clearJobs').disabled=true
     $('fileTitle').textContent=text(f?.transfer?'authorized':f?'lookup':'locked')+' · '+s.label
     if (!f) {
       $('fileInfo').textContent=text('lockedHelp')
@@ -508,8 +562,8 @@ function createFileDesk(ui, api, actions) {
       return
     }
     $('fileInfo').textContent=f.transfer?
-      tr('No overwrites. Switching displays pauses transfers.',
-         '同名文件不覆盖，切屏时暂停传输。'):
+      tr('Existing files are kept. Switching displays pauses transfers.',
+         '保留同名原件，切屏时暂停传输。'):
       tr('Search only. Show in folder selects a result without opening it.',
          '仅限查找。定位时只选中文件，不打开。')
     $('filePanes').replaceChildren()
@@ -532,15 +586,17 @@ function createFileDesk(ui, api, actions) {
     else f.there.focus()
     schedule(s)
   }
+  for(const type of ['dragover','drop'])document.addEventListener(type,e=>{
+    if(e.dataTransfer?.types?.includes('Files'))e.preventDefault()
+  })
   $('filesButton').onclick=()=>show(session)
   $('sendFiles').onclick=()=>chooseDirection(true)
   $('receiveFiles').onclick=()=>chooseDirection(false)
-  $('jumpQueue').onclick=()=>{
-    const queue=$('fileQueue')
-    queue.focus()
-    const row=queue.querySelector('[data-phase=running],[data-phase=paused]') || queue.lastElementChild
-    row?.scrollIntoView({block:'nearest'})
+  $('transferSelected').onclick=()=>{
+    const f=session?.files
+    if(f?.extended&&f.transfer)(f.send?f.here:f.there)?.transferBatch()
   }
+  $('jumpQueue').onclick=()=>queueView.jump(session)
   document.addEventListener('keydown',event=>{
     if (event.code!=='KeyF' || event.repeat || event.ctrlKey || event.altKey || event.shiftKey ||
         event.metaKey || event.isComposing || event.defaultPrevented || $('filesButton').hidden ||
@@ -553,5 +609,5 @@ function createFileDesk(ui, api, actions) {
     session?.files?.queue.clear()
     $('fileMessage').textContent=''
   }
-  return {prepare,consume,attach,select,detach,dispose}
+  return {prepare,consume,attach,select,detach,dispose,interrupt}
 }

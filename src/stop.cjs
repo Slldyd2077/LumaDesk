@@ -54,7 +54,8 @@ window.addEventListener('DOMContentLoaded', () => {
     ask=state.ask?.id
     share.hidden=cancel.hidden=!ask
     share.disabled=true
-    off.hidden=!!ask||state.mode==='off'
+    off.hidden=state.mode==='off'
+    off.textContent=ask?(zh?'关闭':'Turn off'):off.title
     if(ask){
       const kind=state.ask.kind==='png'?(zh?'图片':'image'):(zh?'文字':'text')
       status.textContent=zh?'请求读取'+kind+' · 已停控':'Read '+kind+'? Input paused'

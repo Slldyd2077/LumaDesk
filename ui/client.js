@@ -101,9 +101,9 @@
     calls.delete(s)
     exchange.clear(s)
     cancelPair(s)
+    files.dispose(s,['timeout','network','interrupted'].includes(why))
     if(s.trusted)devices.release(s.trusted.id,why)
     if(!s.host && api.device)api.post('remote-active',[...calls].some(call=>!call.host&&call.online))
-    files.dispose(s)
     s.transition?.finish(false)
     clearTimeout(s.timer)
     clearTimeout(s.pictureTimer)
@@ -331,7 +331,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             if(!trusted && !s.pairOnly)ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true,clipVersion:1, recover:1, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1,
+            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true,clipVersion:1, recover:1, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,fileVersion:2,observe:1,
               ...(api.device?{devices:2,pair:s.pairOnly,trusted:trusted?.id}:{}) })
           }
           const msg = await s.cipher.unpack(event.data)
@@ -349,6 +349,7 @@
     }
     if(s.enrolling)throw Error('Unexpected pairing operation')
     if (s.host && !s.nonce && msg.kind === 'hello') {
+      s.fileVersion=msg.fileVersion===2?2:1
       s.measures=msg.measures===2
       s.recover=msg.recover===1
       s.hasExchange=msg.clipVersion===1 && msg.multi===1 && !!api.device
@@ -385,6 +386,7 @@
     if (!s.host && !s.pc && msg.kind === 'offer' && msg.nonce === s.nonce && msg.sdp.type === 'offer') {
       if(s.pairOnly)throw Error('Pairing cannot start a session')
       if(s.trusted)devices.validate(s.trusted,msg)
+      s.fileVersion=msg.fileVersion===2?2:1
       s.measures=msg.measures===2
       s.recover=msg.recover===1
       s.hasExchange=msg.clipVersion===1 && msg.multi===1 && !!api.device
@@ -435,7 +437,7 @@
     s.offered = true
     sendSignal(s, { kind, trusted:s.trusted?.id, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
       platform: api.platform, control: s.control, sourceStatus: s.sourceStatus,
-      clipVersion:s.hasExchange?1:0,clip:s.host?s.clip:undefined,recover:s.recover?1:0,measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
+      fileVersion:s.fileVersion,clipVersion:s.hasExchange?1:0,clip:s.host?s.clip:undefined,recover:s.recover?1:0,measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
       screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver,label,device,scale}) =>
         ({ slot,primary,width,height,label,device,scale,mid:transceiver.mid })) : undefined,
       turn: s.host ? s.turn : undefined })
@@ -521,7 +523,7 @@
         s.files?.queue?.pauseAll()
         // Old SCTP file data is not replayed into a resumed input route.
         // File recovery requires a freshly authorized transfer.
-        s.files?.pipe?.close()
+        files.interrupt(s)
         if(s.host){
           api.post('release',s.grant)
           if(!await api.request('freeze-route',{id:s.grant,next:s.generation+1}))throw Error('Expired')

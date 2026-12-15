@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      transfer_only:
+        description: Verify mixed-size transfers and resumption on disposable clients
+        type: boolean
+        default: false
       media_only:
         description: Compare video, GPU, encoding and display paths in a disposable runner
         type: boolean
@@ -38,10 +42,44 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}-${{ inputs.media_only && 'media' || inputs.cross_only && 'cross' || inputs.devices_only && 'devices' || 'build' }}
+  group: desktop-${{ github.ref }}-${{ inputs.transfer_only && 'files' || inputs.media_only && 'media' || inputs.cross_only && 'cross' || inputs.devices_only && 'devices' || 'build' }}
   cancel-in-progress: true
 
 jobs:
+  transfers:
+    name: Verified transfers · ${{ matrix.os }}
+    if: inputs.transfer_only == true
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 56
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:native
+      - run: npm test
+      - run: node test/clipboard-once.cjs
+      - run: node test/clipboard-flow.cjs
+      - run: node test/file-desktop.cjs
+      - name: Stream random files up to 5 GiB when space permits
+        if: success() || failure()
+        run: node test/file-throughput.cjs
+        env:
+          LUMA_INCLUDE_5G: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: file-receipts-${{ matrix.os }}-${{ github.run_attempt }}
+          path: dist/office/file-throughput.json
+          retention-days: 14
   media:
     name: Media engineering · ${{ matrix.os }}
     if: inputs.media_only == true
@@ -196,6 +234,7 @@ jobs:
       - run: node test/recovery.cjs
       - run: node test/clipboard-flow.cjs
       - run: node test/clipboard-once.cjs
+      - run: node test/file-desktop.cjs
       - run: npm run test:multi
       - run: npm run test:agent-files
       - run: node test/compat.cjs
@@ -362,7 +401,7 @@ jobs:
           retention-days: 14
 
   windows:
-    if: inputs.review_only != true && inputs.performance_only != true && inputs.design_only != true && inputs.devices_only != true && inputs.cross_only != true && inputs.media_only != true
+    if: inputs.review_only != true && inputs.performance_only != true && inputs.design_only != true && inputs.devices_only != true && inputs.cross_only != true && inputs.media_only != true && inputs.transfer_only != true
     name: Windows x64 · install and exercise
     runs-on: windows-2025
     timeout-minutes: 36

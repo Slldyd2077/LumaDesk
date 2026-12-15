@@ -4,14 +4,16 @@
 // result ID. It never supplies an operating-system path.
 const fs = require('node:fs/promises')
 const path = require('node:path')
-const {transfers} = require('./transfers.cjs')
+const {transfers,portable} = require('./transfers.cjs')
+const {tree} = require('./transfer-tree.cjs')
+const {sameFile,unchanged}=require('./transfer-checkpoints.cjs')
 const { randomUUID } = require('node:crypto')
 
 const pageSize = 6
 const limit = 120
 const disallowed = /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/
 const normalize = value => value.normalize('NFC').toLowerCase()
-const same = (a,b) => a.dev === b.dev && a.ino === b.ino
+const same = sameFile
 const stat = file => fs.lstat(file,{bigint:true})
 const denied = code => ({error:code})
 function term(value) {
@@ -25,7 +27,7 @@ function within(root, candidate) {
   return rel !== '..' && !rel.startsWith('..'+path.sep) && !path.isAbsolute(rel)
 }
 
-async function openFolder(chosen, {transfer=false} = {}) {
+async function openFolder(chosen,{transfer=false,space}={}) {
   if (typeof chosen !== 'string' || !path.isAbsolute(chosen)) throw Error('Choose a folder')
   const original = await stat(chosen)
   if (!original.isDirectory() || original.isSymbolicLink()) throw Error('Choose a real folder')
@@ -39,17 +41,27 @@ async function openFolder(chosen, {transfer=false} = {}) {
   const token = randomUUID()
   const published = new Map()
   function publish(item) {
-    if (published.size >= 2048) published.delete(published.keys().next().value)
+    if (published.size >= 4096) published.delete(published.keys().next().value)
     published.set(item.id,item)
     return item
   }
-  const io = transfer ? transfers({root, checked,lookup:id=>published.get(id),valid:rootIsValid}) : null
+  const context={root,checked,lookup:id=>published.get(id),valid:rootIsValid,publish,portable,space}
+  const plans=transfer?tree(context):null
+  const io=transfer?transfers({...context,receipt:(file,info)=>
+    publish({file,info,id:randomUUID(),saved:true}).id}):null
   async function rootIsValid() {
     const now = await stat(root)
     return now.isDirectory() && !now.isSymbolicLink() && same(identity,now) && await fs.realpath(root) === root
   }
   async function checked(file) {
-    if (!within(root,file)) return null
+    if (!within(root,file) || !await rootIsValid()) return null
+    const parts=path.relative(root,file).split(path.sep)
+    let parent=root
+    for(const part of parts.slice(0,-1)){
+      parent=path.join(parent,part)
+      const dir=await stat(parent)
+      if(!dir.isDirectory() || dir.isSymbolicLink() || dir.dev!==identity.dev)return null
+    }
     const info = await stat(file)
     if (info.isSymbolicLink() || info.dev !== identity.dev) return null
     // Reject junctions, remounted trees, and aliases anywhere along the path.
@@ -60,7 +72,7 @@ async function openFolder(chosen, {transfer=false} = {}) {
     generation++
     cache = null
   }
-  async function scan(query, current, browse = false, directory) {
+  async function scan(query,current,browse=false,directory,sort,descending=false) {
     const q = browse ? '' : term(query)
     if (!browse && !q) return denied('query')
     const parent = directory == null ? null : published.get(directory)
@@ -111,7 +123,15 @@ async function openFolder(chosen, {transfer=false} = {}) {
       }
     }
     if (!await rootIsValid() || !active()) return denied('expired')
-    matches.sort((a,b) => a.rank-b.rank || a.relative.localeCompare(b.relative))
+    const key=['modified','size','type','name'].includes(sort)?sort:null
+    const metric=m=>key==='size'?Number(m.info.size):key==='modified'?m.modified:
+      key==='type'?normalize(path.extname(m.file)):normalize(m.relative)
+    matches.sort((a,b)=>{
+      if(a.directory!==b.directory)return a.directory?-1:1
+      if(!key)return a.rank-b.rank || a.relative.localeCompare(b.relative)
+      const x=metric(a),y=metric(b)
+      return (descending===true?-1:1)*(typeof x==='number'?x-y:x.localeCompare(y)) || a.relative.localeCompare(b.relative)
+    })
     cache = { matches, partial, skipped, search:randomUUID() }
     return page(0,cache.search)
   }
@@ -128,7 +148,7 @@ async function openFolder(chosen, {transfer=false} = {}) {
   }
   async function query(message, current, reveal) {
     if (closed || !current()) return denied('expired')
-    if (['readStart','writeStart','read','write','abort','finish'].includes(message?.op)) {
+    if (['readStart','writeStart','readPrefix','read','write','abort','finish'].includes(message?.op)) {
       return io ? io.request(message,current) : denied('denied')
     }
     if (running) return denied('busy')
@@ -137,15 +157,27 @@ async function openFolder(chosen, {transfer=false} = {}) {
     try {
       if (!await rootIsValid()) return denied('changed')
       if (closed || !current() || round !== generation) return denied('expired')
+      const active=()=>!closed && current() && round===generation
+      if(['tree','treePage','mkdir','showSaved'].includes(message.op)&&!transfer)return denied('denied')
       switch (message.op) {
+        case 'tree':return await plans.snapshot(message.id,active)
+        case 'treePage':return plans.page(message.plan,message.offset)
+        case 'mkdir':return await plans.makeFolder(message,active)
+        case 'showSaved':{
+          const saved=published.get(message.id)
+          if(!saved?.saved)return denied('expired')
+          if(!unchanged(saved.info,await checked(saved.file))||!active())return denied('changed')
+          reveal(saved.file)
+          return {requested:true,id:message.id}
+        }
         case 'list':
           if (!transfer) return denied('denied')
-          return await scan('',current,true,message.directory)
+          return await scan('',current,true,message.directory,message.sort,message.descending)
         case 'find': {
           const now = performance.now()
           if (now - lastRequest < 300) return denied('busy')
           lastRequest = now
-          return await scan(message.query,current,false,message.directory)
+          return await scan(message.query,current,false,message.directory,message.sort,message.descending)
         }
         case 'page': return page(message.index,message.search)
         case 'reveal': {
@@ -168,6 +200,11 @@ async function openFolder(chosen, {transfer=false} = {}) {
   }
   return { name, token, transfer, query, reset, stillValid:rootIsValid,
     sameRoot:other => other.hasIdentity(identity), hasIdentity:other=>same(identity,other),
-    close() { closed = true; reset(); published.clear(); return io?.close() } }
+    configure(options){if(!closed)io?.configure(options)},
+    async drop(files,current){
+      if(!plans||closed||!current())return denied('denied')
+      try{return await plans.dropped(files,()=>!closed&&current())}catch{return denied('access')}
+    },
+    close(save=false){closed=true;reset();plans?.clear();published.clear();return io?.close(save)} }
 }
 module.exports = { openFolder, term, within }

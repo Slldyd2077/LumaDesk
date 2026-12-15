@@ -348,6 +348,7 @@
     <div id="fileActions" role="group" aria-labelledby="fileTitle" hidden>
       <button id="sendFiles" type="button" aria-pressed="false" aria-controls="filePanes"></button>
       <button id="receiveFiles" type="button" aria-pressed="false" aria-controls="filePanes"></button>
+      <button id="transferSelected" type="button" aria-controls="fileQueue" disabled></button>
       <button id="jumpQueue" type="button" aria-controls="fileQueue" disabled></button>
     </div>
     <div class="fileBody">
@@ -356,6 +357,12 @@
         <div class="queueHeading">
           <h3 id="queueTitle" data-t="queue"></h3>
           <span id="queueSummary" role="status"></span>
+          <div id="queuePages" class="filePages" hidden>
+            <button class="iconButton" id="queuePrev"><i data-icon="previous" data-size="16"></i></button>
+            <span id="queuePage"></span>
+            <button class="iconButton" id="queueNext"><i data-icon="next" data-size="16"></i></button>
+          </div>
+          <div id="batchTools" role="group" aria-labelledby="queueTitle"></div>
           <button id="clearJobs" class="quiet" hidden data-t="clearJobs"></button>
         </div>
         <ul id="fileQueue" aria-labelledby="queueTitle" tabindex="-1"></ul>
@@ -575,6 +582,7 @@
   <script src="diagnostics.js"></script>
   <script src="reconnect.js"></script>
   <script src="file-channel.js"></script>
+  <script src="transfer-view.js"></script>
   <script src="files.js"></script>
   <script src="device-view.js"></script>
   <script src="devices.js"></script>

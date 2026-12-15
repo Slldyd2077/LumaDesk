@@ -5,7 +5,7 @@ const {grant,permits,directions}=require('../ui/exchange-policy.js')
 
 // The guest may ask. Only the separate local sharing strip can resolve
 // a request. Destroy the input helper before enabling its approval action.
-function hostClipboard({owner,gate,route,valid,notify,disabled,now=Date.now,waitMs=14000}) {
+function hostClipboard({owner,gate,route,valid,notify,disabled,blocked,now=Date.now,waitMs=14000}) {
   let pending,closed=false,nextAsk=0,reads=0,writes=0,attempts=[]
   let peer=grant()
   function update(){
@@ -75,7 +75,11 @@ function hostClipboard({owner,gate,route,valid,notify,disabled,now=Date.now,wait
         let done
         const answer=new Promise(resolve=>{done=resolve})
         const p=pending={id:randomUUID(),kind:request.kind,until:now()+waitMs,done}
-        p.timer=setTimeout(()=>{if(pending===p)settle(false)},waitMs)
+        p.timer=setTimeout(()=>{
+          if(pending!==p)return
+          settle(false)
+          if(!p.ready)blocked?.()
+        },waitMs)
         try{resume=await route.hold(request.slot,request.generation)}
         catch{if(pending===p)settle(false);return {error:'expired'}}
         if(pending!==p||!current(request)||peer!==policy){

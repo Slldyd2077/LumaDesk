@@ -17,6 +17,43 @@ const { pathToFileURL } = require('node:url')
 const { listen } = require('../signaling/server.cjs')
 const { openFolder } = require('./folder.cjs')
 const localRoots = new Map()
+const checkpoints=require('./transfer-checkpoints.cjs').createCheckpoints()
+function checkpointBinding(call){
+  if(!call)return
+  const {row,origin,host}=call
+  const allowed=()=>{
+    try{
+      const d=devices.directory
+      return !devices.locked && !devices.sleep && !d.failed && !d.closed && d.rows.get(row.id)===row &&
+        grantPermission(row,origin,host).transfer
+    }catch{return false}
+  }
+  if(allowed())return checkpoints.bind({grantId:row.grantId,host,origin,allowed})
+}
+function viewerCall(id){
+  if(!id)return null
+  try{
+    const call=devices.directory.session(id)
+    if(!call.host && call.active && grantPermission(call.row,call.origin,false).transfer)return call
+  }catch{}
+}
+function localCurrent(root){
+  return !!root && !active && viewing && liveViewer && !devices.locked && !devices.sleep &&
+    localRoots.get(root.token)===root && (!root.call || viewerCall(root.call.id)===root.call)
+}
+async function confirmLocalReplace(root,{target,originalSize,size}){
+  if(rehearsal || root.call?.origin==='agent' || !localCurrent(root) || !win.isFocused() ||
+    !win.isVisible() || devices.io.locked())return false
+  const zh=language==='zh'
+  const note=zh?'旧文件将以新名称保留在原目录。仅替换这一个文件。':
+    'The previous file will stay in this folder under a new name. This applies to one file.'
+  const {response}=await dialog.showMessageBox(win,{type:'warning',title:'LumaDesk',
+    message:zh?'替换本机文件？':'Replace this local file?',
+    detail:target+'\n'+originalSize+' B → '+size+' B\n\n'+note,
+    buttons:zh?['取消','保留原件并替换']:['Cancel','Keep original and replace'],cancelId:0,defaultId:0,noLink:true})
+  return response===1 && localCurrent(root) && !devices.io.locked() && win.isFocused()
+}
+
 const { createInput } = require('../native/index.cjs')
 const { monitorRecords, inventory, describe, unchanged, authorize, matchSource, routeInputs } = require('./displays.cjs')
 const { randomUUID } = require('node:crypto')
@@ -179,17 +216,23 @@ function canControl() {
 }
 async function chooseFolder(request) {
   const offer = offeredDisplays
+  const call=viewerCall(request.session)
   const allowed = () => !active && (request.local ?
-    viewing && localRoots.size < 4 : offer && offer === offeredDisplays && !viewing && request.requestId === offer.id)
+    viewing && liveViewer && localRoots.size < 4 && (!request.session || call && viewerCall(request.session)===call) : offer && offer === offeredDisplays && !viewing && request.requestId === offer.id)
   if (!allowed()) return { error:'denied' }
   const response = rehearsal
     ? {filePaths:globalThis.lumaFolderChoice ? [globalThis.lumaFolderChoice] : []}
     : await dialog.showOpenDialog(win, { properties:['openDirectory', 'noResolveAliases', 'dontAddToRecent'] })
   if (!allowed() || response.canceled || !response.filePaths.length) return { canceled:true }
   try {
-    const root = await openFolder(response.filePaths[0],{transfer:request.local === true})
+    const selected=await require('./devices/policy.cjs').folderRecord(response.filePaths[0],app.getPath('userData'))
+    const root=await require('./devices/policy.cjs').restoreFolder(selected,{find:true,folder:selected.name,transfer:request.local===true})
     if (!allowed()) { root.close(); return {error:'expired'} }
-    if (request.local) localRoots.set(root.token,root)
+    if(request.local){
+      root.call=call
+      root.configure({binding:checkpointBinding(call),confirmReplace:info=>confirmLocalReplace(root,info)})
+      localRoots.set(root.token,root)
+    }
     else {
       offer.root?.close()
       offer.root = root
@@ -212,8 +255,8 @@ async function fileOperation(data) {
   const root = currentGrant(s) && s.id === data.id && s.control ? s.folder : !s && viewing ? localRoots.get(data.id) : null
   if (!root || !data.request || typeof data.request !== 'object') return {error:'denied'}
   const current = () => s ? currentGrant(s) && s.folder === root &&
-    (data.request.op !== 'reveal' || s.route.matches(data.slot,data.generation))
-    : viewing && localRoots.get(data.id) === root
+    (data.request.op==='abort' || s.route.matches(data.slot,data.generation))
+    : localCurrent(root) && root.call?.id===data.session
   return root.query(data.request,current, file => {
     if (rehearsal) globalThis.lumaRevealed = file
     else shell.showItemInFolder(file)
@@ -266,6 +309,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   if (offer !== offeredDisplays || active || viewing) { folder?.close(); throw Error('Expired') }
   offeredDisplays = null
   const s = { grants, control, folder, persistent, allowReturn:allowReturn === true, address:localServer?.address, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
+  if(persistent)folder?.configure({binding:checkpointBinding(persistent)})
   s.clip={token:s.id,slot:null,generation:0,policy:exchangePolicy.grant(persistent?.origin==='agent'?null:persistent?
     grantPermission(persistent.row,persistent.origin,true).clipboard:clipPolicy)}
   if (!rehearsal && !globalShortcut.register(stopKey, emergency)) {folder?.close();throw Error('Shortcut')}
@@ -284,6 +328,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
       s.clipAccess=hostClipboard({owner:s.clip,gate:clipGate,route:s.route,
         valid:()=>currentGrant(s) && !devices.locked && !devices.sleep && !devices.io.locked(),
         notify:status=>{if(active===s && s.bar && !s.bar.isDestroyed())s.bar.webContents.send('clipboard-state',status)},
+        blocked:()=>{if(active===s)stop()},
         disabled:()=>{if(active===s && !win.isDestroyed())win.webContents.send('clipboard-off',s.id)}})
     }
     s.watchdog = setInterval(() => {
@@ -415,11 +460,18 @@ function boot() {
       }
       case 'choose-folder': return chooseFolder(data)
       case 'file-operation': return fileOperation(data)
+      case 'file-drop': {
+        const root=localRoots.get(data?.token)
+        if(!localCurrent(root)||root.call?.id!==data.session)return {error:'denied'}
+        return root.drop(data.files,()=>localCurrent(root))
+      }
       case 'close-folder': {
+        const interrupted=data?.interrupted===true
+        if(interrupted)data=data.token
         if (active && active.id === data) {
           const root = active.folder
           active.folder = null
-          await root?.close()
+          await root?.close(interrupted)
         } else if (offeredDisplays?.root?.token === data) {
           offeredDisplays.root.close()
           offeredDisplays.root = null
@@ -427,7 +479,7 @@ function boot() {
         } else if (localRoots.has(data)) {
           const root = localRoots.get(data)
           localRoots.delete(data)
-          await root.close()
+          await root.close(interrupted)
         }
         return
       }
@@ -564,6 +616,7 @@ function boot() {
   for(const [event,kind,on] of [['suspend','sleep',true],['resume','sleep',false],
     ['lock-screen','locked',true],['unlock-screen','locked',false],['user-did-resign-active','locked',true],
     ['user-did-become-active','locked',false]])powerMonitor.on(event,()=>{
+    if(on)void checkpoints.clear()
     devices.transition(kind,on)
     if(on)stop()
   })
@@ -594,6 +647,7 @@ function boot() {
       win.hide()
       return
     }
+    void checkpoints.close()
     devices.close()
     stop(false)
     tray?.destroy()
@@ -663,7 +717,10 @@ function setupDevices(wc){
         return await approve({control:scope.control,requestId:offer.id,selection:scope.screens.map(d=>d.slot),lang},s)
       } finally {if(offeredDisplays===offer)offeredDisplays=null}
     },
-    send:message=>{if(!wc.isDestroyed())wc.send('devices',message)},
+    send:message=>{
+      if(message.type==='row' && checkpoints.size)void checkpoints.invalidate()
+      if(!wc.isDestroyed())wc.send('devices',message)
+    },
     cut:s=>{if(active?.persistent===s)stop(false)},
     supportsLogin:app.isPackaged && !rehearsal,
     login:()=>!rehearsal && app.isPackaged && app.getLoginItemSettings().openAtLogin,

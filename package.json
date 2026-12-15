@@ -27,6 +27,8 @@
     "test:ui-performance": "node test/ui-measure.cjs",
     "test:layout": "node test/layout.cjs",
     "review:devices": "electron review/devices/run.cjs",
+    "test:office": "node test/clipboard-flow.cjs && node test/clipboard-once.cjs && node test/file-desktop.cjs",
+    "test:transfer-load": "node test/file-throughput.cjs",
     "test:paired-rtc": "node test/paired-rtc.cjs",
     "test:paired-app": "node test/device-desktop.cjs && node test/device-actions.cjs",
     "test:device-network": "node test/device-network.cjs",
