@@ -76,7 +76,34 @@ dialog .choices button { min-width:76px; }
 .textFeedback { display:flex; align-items:flex-start; gap:var(--s3); margin-block-start:var(--s2); }
 #textError { max-height:4.8em; overflow-y:auto; }
 #textCount { font-size:var(--caption); font-variant-numeric:tabular-nums; white-space:nowrap; margin-left:auto; }
+/* One clipboard policy in local terms, shared by enrollment and temporary consent. */
+#clipConsent,#pairClipBox { margin-top:var(--s3); border-top:1px solid var(--line); padding-top:var(--s2); }
+.clipboardPolicy { display:grid; gap:var(--s1); align-items:start; }
+.clipboardPolicy label:first-child { display:flex; align-items:center; justify-content:space-between;
+  gap:var(--s2); margin-top:0; font-size:var(--small); }
+.clipboardPolicy select,#clipKind { font:var(--small) var(--ui); color:var(--ink);
+  background:var(--input); border:1px solid var(--edge); border-radius:var(--r-control);
+  max-width:100%; padding:4px 8px; min-height:var(--hit); }
+.clipboardPolicy label:has(input) { padding-block:6px; }
+.clipboardPolicy p,#clipFeedback { margin:0; font-size:var(--caption); }
+.clipboardTitle,.clipboardActions { display:flex; align-items:center; gap:var(--s2); margin-block:var(--s2); }
+.clipboardTitle h3 { flex:none; font-size:var(--body); }
+#clipboardPeer { text-overflow:ellipsis; overflow:hidden; white-space:nowrap; margin-left:auto; }
+#clipboardTools { padding:var(--s2) 0; }
+.compositionSwitch { display:grid; grid-template-columns:1fr 1fr; padding:3px; border-radius:var(--r-field);
+  background:var(--sidebar); border:1px solid var(--line); gap:3px; }
+.compositionSwitch .quiet[aria-pressed=true] { background:var(--panel); box-shadow:var(--soft-shadow); }
+.compositionSwitch button { min-height:var(--hit-sm); }
+#typing:has(.compositionSwitch:not([hidden])) :is(#clipboardTools,#composeBody) { min-height:min(224px,36vh); }
+#typing.clipMode #sendText { display:none; }
+#clipboardTools .clipboardActions { margin-top:var(--s4); }
+#clipboardTools #clipFeedback { color:var(--accent); }
+#clipboardTools button { flex:1; min-height:36px; }
+#clipFeedback { min-height:20px; color:var(--accent); }
 @media(max-width:520px) {
+  .clipboardActions,.clipboardPolicy label:first-child { flex-wrap:wrap; }
+  .clipboardPolicy select { min-width:100%; }
+  #clipKind { flex:1 0 100%; }
   dialog,#settings { --pad:var(--s4); width:calc(100% - 20px); max-height:calc(100dvh - 24px); }
   .account { grid-template-columns:1fr; }
   .dialogHeading { gap:var(--s2); margin-bottom:var(--s3); }

@@ -528,6 +528,8 @@
       $('invite').value = ''
       mode = data.mode || 'detail'
       updateMode()
+      update($('type').querySelector('span'),t('type'))
+      label('type',t('type'))
       for (const id of ['map', 'shortcuts', 'type']) $(id).hidden = !data.control
       $('windowsKeys').hidden = data.platform !== 'win32'
       if (data.platform && data.platform === data.local) $('map').hidden = true
@@ -814,7 +816,7 @@
   }
   $('typing').querySelector('form').onsubmit = async event => {
     event.preventDefault()
-    if (!validateText()) return
+    if ($('text').disabled || !validateText()) return
     const id = ++attempt
     const value = $('text').value
     sending = $('text').readOnly = $('sendText').disabled = true

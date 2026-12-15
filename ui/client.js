@@ -16,6 +16,7 @@
     if (!session) start(false,null,'',entry)
   }})
   const files = createFileDesk(ui,api,{local})
+  const exchange=createExchange(ui,api,()=>session)
   const viewport=createViewport(ui,{active:item=>item===session?.selected && !session?.closed})
   const diagnostics = createDiagnostics(ui, api, {local,display:applyDisplay})
   function applyDisplay(s,item,view,loupe,limitsOnly=false){
@@ -69,6 +70,7 @@
     s.pendingText?.finish('unconfirmed')
     s.stopWatching?.()
     s.stopWatching = null
+    exchange.clear(s)
     files.detach(s)
     diagnostics.end(s)
     s.controls?.dispose()
@@ -91,6 +93,7 @@
     if (s === session) detach(s)
     s.closed = true
     calls.delete(s)
+    exchange.clear(s)
     cancelPair(s)
     if(s.trusted)devices.release(s.trusted.id,why)
     if(!s.host && api.device)api.post('remote-active',[...calls].some(call=>!call.host&&call.online))
@@ -158,6 +161,7 @@
   }
   function local(enabled) {
     if (!session || session.host || session.recovering) return
+    if(enabled && session.exchange)exchange.suspend(session)
     session.localOnly = enabled
     session.controls?.local(enabled)
   }
@@ -230,6 +234,10 @@
           switching = false
           viewport.layout()
           s.pendingSelection?.(true)
+          if(s.exchange && !s.exchange.visible){
+            s.exchange.visible=true
+            exchange.show(s)
+          }
           if(s.trusted){
             if(!s.registered){
               s.registered=true
@@ -317,7 +325,7 @@
             const code = await Luma.verifyCode(secret, s.nonce)
             if (s !== session) return
             if(!trusted && !s.pairOnly)ui.set('waiting', { code })
-            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true, recover:1, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1,
+            return sendSignal(s, { kind: 'hello', views:trusted?.views?.map(({slot,profile})=>({slot,profile:DisplayProfile.policy(profile)})), nonce: s.nonce, sourceStatus:true,clipVersion:1, recover:1, measures:2, multi:1, diagnostics:1,returnRequest:1,folderScope:1,observe:1,
               ...(api.device?{devices:2,pair:s.pairOnly,trusted:trusted?.id}:{}) })
           }
           const msg = await s.cipher.unpack(event.data)
@@ -337,6 +345,7 @@
     if (s.host && !s.nonce && msg.kind === 'hello') {
       s.measures=msg.measures===2
       s.recover=msg.recover===1
+      s.hasExchange=msg.clipVersion===1 && msg.multi===1 && !!api.device
       s.nonce = msg.nonce
       s.sourceStatus = msg.sourceStatus === true
       const code = await Luma.verifyCode(s.secret, s.nonce)
@@ -364,7 +373,7 @@
       const defaultName = (api.platform === 'darwin' ? 'Mac' : 'Windows') + ' · ' + s.nonce.slice(0,4).toUpperCase()
       if (session === s) ui.set('approving', { code, canControl:options.canControl,
         screens:s.available, defaultName, single:!s.multi,canPair:s.canPair, supportsReturn:s.supportsReturn, returning:s.returning })
-      if (session === s) files.prepare(s)
+      if (session === s) {files.prepare(s);exchange.hostConsent(s.hasExchange)}
       return
     }
     if (!s.host && !s.pc && msg.kind === 'offer' && msg.nonce === s.nonce && msg.sdp.type === 'offer') {
@@ -372,6 +381,7 @@
       if(s.trusted)devices.validate(s.trusted,msg)
       s.measures=msg.measures===2
       s.recover=msg.recover===1
+      s.hasExchange=msg.clipVersion===1 && msg.multi===1 && !!api.device
       s.control = msg.control === true
       s.sourceStatus = msg.sourceStatus === true
       s.remote = msg.platform
@@ -382,6 +392,11 @@
       }
       s.observe = msg.observe === 1
       s.hostVersion = VideoStats.version(msg.build)
+      s.clip=s.hasExchange?Exchange.grant(msg.clip):Exchange.grant()
+      if(s.trusted){
+        const approved=Exchange.grant(s.trusted.scope.clipboard)
+        if(s.clip.mode!==approved.mode || s.clip.automatic!==approved.automatic)throw Error('Clipboard scope')
+      }
       s.diagnostics = s.multi && msg.diagnostics === 1
       if (!s.multi && calls.size > 1) return end(s, 'version')
       const platform = s.remote === 'darwin' ? 'Mac' : s.remote === 'win32' ? 'Windows' : 'Desktop'
@@ -414,7 +429,7 @@
     s.offered = true
     sendSignal(s, { kind, trusted:s.trusted?.id, sdp: s.pc.localDescription.toJSON(), nonce: s.nonce,
       platform: api.platform, control: s.control, sourceStatus: s.sourceStatus,
-      recover:s.recover?1:0,measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
+      clipVersion:s.hasExchange?1:0,clip:s.host?s.clip:undefined,recover:s.recover?1:0,measures:s.measures?2:0,multi:s.multi ? 1 : 0, diagnostics:s.diagnostics ? 1 : 0, build:s.version, observe:s.observe?1:0, name:s.host ? s.label : undefined, folder:s.host ? s.folder : undefined,
       screens:s.host && s.multi ? s.surfaces.map(({slot,primary,width,height,transceiver,label,device,scale}) =>
         ({ slot,primary,width,height,label,device,scale,mid:transceiver.mid })) : undefined,
       turn: s.host ? s.turn : undefined })
@@ -425,6 +440,7 @@
     const s = session
     if (!s?.host || !s.nonce || s.approved || s.expiresAt <= Date.now()) return
     const rights = s.trusted?{}:files.consume(s,control)
+    if(s.hasExchange&&!s.trusted)rights.clipPolicy=exchange.settings('host')
     s.approved = true
     s.control = control
     if (s.turn && !Luma.validTurn(s.turn)) return end(s, 'relay')
@@ -438,6 +454,7 @@
       if (s !== session) return
       stage = 'capture'
       s.folder = approval.folder
+      s.clip = s.hasExchange?Exchange.grant(approval.clip):Exchange.grant()
       s.grant = approval.id
       s.privateIP = approval.address
       for (const screen of approval.screens) {
@@ -494,6 +511,7 @@
         s.recovering=true
         s.pendingText?.finish('unconfirmed')
         s.pendingSelection?.(false)
+        exchange.clear(s)
         s.files?.queue?.pauseAll()
         // Old SCTP file data is not replayed into a resumed input route.
         // File recovery requires a freshly authorized transfer.
@@ -580,6 +598,7 @@
       negotiated: true, id: 1, ordered: false, maxRetransmits: 0
     })
     files.attach(s)
+    exchange.attach(s)
     ordered.onopen = () => {
       if (s !== session) return
       s.online = true
@@ -695,6 +714,7 @@
         return
       }
       if (!lossy && s.multi && event.type === 'select') {
+        exchange.clear(s)
         Surfaces.hostSelect(s, event, api).catch(() => end(s, 'verify'))
         return
       }
@@ -881,6 +901,7 @@
     return api.request('screen-status').catch(() => 'unknown')
   }
   if(api.device)devices=createDeviceUI(ui,api,{
+    exchange,
     current:()=>session, call:callById, select, end,
     host:()=>start(true,{...ui.network(),pair:true}),
     join:link=>start(false,link),
@@ -894,7 +915,11 @@
     }
   })
   ui.bind({
-    deviceScene:(scene,info)=>devices?.scene(scene,info),
+    deviceScene:(scene,info)=>{
+      devices?.scene(scene,info)
+      if(scene!=='approving')document.getElementById('clipConsent').hidden=true
+      exchange.translate()
+    },
     picture:()=>diagnostics.openPicture(),
     host: async data => {
       const status = await recordingStatus()

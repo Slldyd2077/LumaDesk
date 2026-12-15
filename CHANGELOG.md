@@ -1,5 +1,10 @@
 # Release history · 更新记录
 
+## 0.7.0 · Office workspace · 远程办公
+
+- Choose clipboard directions independently. Copy once, or opt in to sharing new text and images on the active display.
+- 双方分别选择剪贴板方向。按需收发一次，也可明确选择同步当前屏幕上的新内容。
+
 ## 0.6.0 · Interactive feedback · 操作反馈
 
 - Separate input dispatch, peer receipt, native handling and frame presentation in diagnostics. A delivered event does not establish an application result.

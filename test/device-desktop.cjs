@@ -39,7 +39,7 @@ function lab(){
     if(!item)return
     await item.app.close()
     apps.delete(id)
-    if(item.video)await item.video.saveAs(join(output,id+'-'+item.take+'.webm'))
+    if(item.video && output && item.take && process.env.LUMA_NO_RECORDER!=='1')await item.video.saveAs(join(output,id+'-'+item.take+'.webm'))
   }
   async function boot(id,options={}){
     await quit(id)
@@ -53,7 +53,7 @@ function lab(){
       args:['--user-data-dir='+profile,'--disable-background-timer-throttling','--disable-backgrounding-occluded-windows',
         '--disable-renderer-backgrounding',folder],
       env:{...process.env,LUMA_DRY_RUN:'1',LUMA_LAB_PORT:port,LUMA_ISOLATED_KEY:keys.get(id),LUMA_TEST_ROOT:base},
-      ...(output&&options.take?{recordVideo:{dir:output,size:{width:1000,height:648}}}:{})
+      ...(output&&options.take&&process.env.LUMA_NO_RECORDER!=='1'?{recordVideo:{dir:output,size:{width:1000,height:648}}}:{})
     })
     const item={app,id,profile,take:options.take}
     apps.set(id,item)
@@ -177,6 +177,10 @@ async function pair(a,b,opts={}){
     await h.waitForSelector('#pairFolderPath:not(:empty)')
     if(opts.transfer)await h.check('#pairTransfer')
   }
+  if(opts.clip){
+    await h.selectOption('#pairClip',opts.clip)
+    if(opts.sync)await h.check('#pairAutoClip')
+  }
   if(opts.reverse)await v.check('#pairIncoming')
   await a.shot('01-consent')
   await h.click('#pairNext');await v.click('#pairNext')
@@ -199,10 +203,12 @@ async function pair(a,b,opts={}){
 }
 async function dump(items){
   for(const {id,page,errors,app} of items) {
+    if(!page){console.error(id,'No renderer was created');continue}
     const summary=await page.evaluate(()=>({state:document.body.dataset.state,dialogs:Array.from(document.querySelectorAll('dialog[open]'),d=>d.id),
       visible:['pairError','pairNotice','libraryState','notice','guide','deviceInfoNote'].map(name=>[name,document.getElementById(name)?.textContent?.slice(0,90)]),
+      pc:window.peerForTest?.connectionState,ice:window.peerForTest?.iceConnectionState,captures:window.captureCount,
       rows:Array.from(document.querySelectorAll('.deviceRow'),r=>r.dataset.status),feed:document.getElementById('viewer').dataset.feed})).catch(()=>null)
-    const stage=await app.evaluate(()=>globalThis.labTestError||'none').catch(()=>'ended')
+    const stage=await app.evaluate(()=>[globalThis.labTestError||'none',globalThis.labDirectory?.directory?.list()?.map(x=>[x.status,x.error])]).catch(()=>'ended')
     console.error(id,summary,errors,stage)
   }
 }

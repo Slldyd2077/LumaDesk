@@ -52,6 +52,8 @@ function scopeText(scope,zh){
   return [scope.control?(zh?'键鼠控制':'Keyboard & mouse'):(zh?'仅查看':'View only'),
     (zh?'屏幕 ':'Displays ')+scope.screens.map(d=>d.slot+' '+d.label).join(', '),
     scope.agent?(zh?'独立智能体':'Independent agents'):'',
+    scope.clipboard?(zh?'该机剪贴板 · ':'Clipboard on this computer · ')+require('../../ui/exchange-policy.js').label(scope.clipboard.mode,zh)+
+      (scope.clipboard.automatic?(zh?'（允许持续同步）':' (automatic sync allowed)'):''):'',
     scope.find?(scope.transfer?(zh?'查找及收发':'Search & transfer'):(zh?'查找':'Search'))+' · '+scope.folder:''
   ].filter(Boolean).join('  /  ')
 }

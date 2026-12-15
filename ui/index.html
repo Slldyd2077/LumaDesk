@@ -112,6 +112,7 @@
             <label><input type="checkbox" id="pairControl"><span data-d="keyboard"></span></label>
             <p id="globalFocus" data-d="keyboardHint"></p>
             <label><input type="checkbox" id="pairAgent"><span data-d="agent"></span></label>
+            <div id="pairClipBox" class="clipboardPolicy" hidden></div>
             <label><input type="checkbox" id="pairFind"><span data-d="find"></span></label>
             <div id="pairStorage" hidden>
               <button type="button" id="pairFolder"><i data-icon="folder"></i><span data-d="choose"></span></button>
@@ -168,6 +169,10 @@
               <p id="displayHelp" role="status"></p>
             </fieldset>
           </div>
+          <details id="clipConsent" hidden>
+            <summary data-c="clipboard"></summary>
+            <div id="hostClipBox" class="clipboardPolicy"></div>
+          </details>
           <details id="folderConsent" hidden>
             <summary data-t="chooseFiles"></summary>
             <p data-t="chooseHelp"></p>
@@ -526,11 +531,27 @@
   <dialog id="typing" aria-labelledby="typeHeading">
     <form>
       <div class="dialogHeading"><i data-icon="text" data-size="20"></i><h2 id="typeHeading" data-t="type"></h2></div>
-      <label for="text" data-t="text"></label>
+      <div class="compositionSwitch" id="compositionSwitch" role="group" aria-labelledby="typeHeading" hidden>
+        <button type="button" class="quiet" id="showCompose" aria-pressed="true" aria-controls="composeBody" data-c="text"></button>
+        <button type="button" class="quiet" id="showClipboard" aria-pressed="false" aria-controls="clipboardTools" data-c="clipboard"></button>
+      </div>
+      <section id="clipboardTools" hidden>
+        <div class="clipboardTitle"><h3 data-c="clipboard"></h3><small id="clipboardPeer"></small></div>
+        <div class="clipboardPolicy" id="viewerClipBox"></div>
+        <div class="clipboardActions">
+          <button type="button" id="clipSend" disabled><i data-icon="arrow" data-size="16"></i><span data-c="send"></span></button>
+          <button type="button" id="clipGet" disabled><i data-icon="back" data-size="16"></i><span data-c="get"></span></button>
+          <select id="clipKind"><option value="text" data-c="text"></option><option value="png" data-c="image"></option></select>
+        </div>
+        <p id="clipFeedback" role="status"></p>
+      </section>
+      <div id="composeBody">
+        <label for="text" data-t="text"></label>
       <textarea id="text" rows="4" spellcheck="false" required autofocus aria-describedby="textCount textError pathHelp lineHelp"></textarea>
       <p id="pathHelp" hidden data-t="pathHelp"></p>
       <p id="lineHelp" hidden data-t="lineHelp"></p>
       <div class="textFeedback"><p id="textError" role="alert"></p><p id="textCount" dir="auto"></p></div>
+      </div>
       <div class="choices">
         <button type="button" data-close data-t="cancel"></button>
         <button id="resumeText" type="button" data-t="resume" hidden></button>
@@ -557,6 +578,8 @@
   <script src="files.js"></script>
   <script src="device-view.js"></script>
   <script src="devices.js"></script>
+  <script src="exchange-policy.js"></script>
+  <script src="clipboard.js"></script>
   <script src="client.js"></script>
 </body>
 </html>

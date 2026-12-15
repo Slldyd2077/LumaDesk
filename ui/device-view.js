@@ -4,6 +4,7 @@
 // never inferred from a name, resolution, or network identifier.
 const DeviceView=(()=>{
   const strings={
+    clipboardGrant:['Clipboard','剪贴板'],clipboardAutomatic:[' · sync allowed',' · 允许持续同步'],
     mine:['My devices','我的设备'],computers:['Computers','已配对电脑'],favorites:['Pinned','已置顶'],
     add:['Add device','添加设备'],pair:['Pair a computer','配对新电脑'],temporary:['Temporary assistance','临时远程协助'],
     connectionPath:['Signaling','配对网络'],permissions:['Permissions','当前权限'],connectionState:['Availability','设备状态'],

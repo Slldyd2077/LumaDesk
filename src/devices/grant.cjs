@@ -22,7 +22,13 @@ function display(item){
 }
 function scope(v) {
   if(v===null)return null
-  exact(v,['screens','control','agent','find','transfer','folder'])
+  const fields=['screens','control','agent','find','transfer','folder']
+  if(Object.hasOwn(v,'clipboard')){
+    fields.push('clipboard')
+    const clip=require('../../ui/exchange-policy.js').grant(v.clipboard)
+    check(clip.mode!=='off' && clip.mode===v.clipboard.mode && clip.automatic===v.clipboard.automatic,'scope')
+  }
+  exact(v,fields)
   check(Array.isArray(v.screens) && v.screens.length>=1 && v.screens.length<=4,'scope')
   v.screens.forEach(display)
   check(new Set(v.screens.map(s=>s.key)).size===v.screens.length &&

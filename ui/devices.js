@@ -253,7 +253,9 @@ function createDeviceUI(ui,api,actions) {
     container.append(body)
   }
   function scopeText(rights){
-    return [scope(rights),rights.screens.map(x=>t('display')+' '+x.slot+(x.label?' · '+x.label:'')+
+    const clip=rights.clipboard ? t('clipboardGrant')+' · '+Exchange.label(rights.clipboard.mode,ui.lang==='zh')+
+      (rights.clipboard.automatic?t('clipboardAutomatic'):'')+'\n':''
+    return [clip+scope(rights),rights.screens.map(x=>t('display')+' '+x.slot+(x.label?' · '+x.label:'')+
       ' · '+x.width+'×'+x.height+' · '+x.scale+'%').join('\n')].join('\n')
   }
   function inspectStatus(r){
@@ -392,6 +394,7 @@ function createDeviceUI(ui,api,actions) {
     s.enrolling=true
     ui.set('enrolling')
     context={s,server:service(s.server)}
+    actions.exchange.pairConsent(s.hasExchange)
     update($('pairCode'),'')
     $('pairCodePanel').hidden=true
     $('pairSetup').hidden=true
@@ -494,6 +497,7 @@ function createDeviceUI(ui,api,actions) {
     const data={name:$('pairMyName').value.trim(),type:'computer',incoming,slots:incoming?checked():[],
       control:incoming&&$('pairControl').checked,agent:incoming&&$('pairAgent').checked,
       find:incoming&&$('pairFind').checked,transfer:incoming&&$('pairTransfer').checked}
+    if(incoming && c.s.hasExchange)data.clipboard=actions.exchange.settings('pair')
     const result=await call('proposal',data)
     if(c!==context)return
     c.proposed=true

@@ -1,10 +1,12 @@
 'use strict'
 
 const { app, BrowserWindow, ipcMain, clipboard, screen, globalShortcut, desktopCapturer, dialog, shell,
-  session, systemPreferences, Menu, powerMonitor, safeStorage, net, Tray } = require('electron')
+  session, systemPreferences, Menu, powerMonitor, safeStorage, net, Tray, nativeImage } = require('electron')
+const {clipboardIO,createClipboard}=require('./clipboard.cjs')
+const exchangePolicy=require('../ui/exchange-policy.js')
 const {DesktopDevices}=require('./devices/runtime.cjs')
 const {descriptor}=require('./devices/policy.cjs')
-const {permission}=require('./devices/grant.cjs')
+const {permission:grantPermission}=require('./devices/grant.cjs')
 const {reason}=require('./devices/directory.cjs')
 const { networkInterfaces } = require('node:os')
 const { join } = require('node:path')
@@ -30,6 +32,7 @@ if (fastPlayout) {
   app.commandLine.appendSwitch('force-fieldtrials', 'WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:50/')
 }
 const rehearsal = process.env.LUMA_DRY_RUN === '1'
+const clipGate=createClipboard(()=>rehearsal?globalThis.lumaTestClipboard:clipboardIO(clipboard,nativeImage))
 const mac = process.platform === 'darwin'
 if(app.isPackaged){
   for(const name of ['remote-debugging-port','remote-debugging-pipe','remote-debugging-address','inspect','inspect-brk'])
@@ -82,6 +85,7 @@ function trust(event) {
 function stop(notify = true, requestId) {
   generation++
   viewing = liveViewer = agentFocus = false
+  clipGate.setViewer(null)
   keyboard = false
   localServer?.close()
   localServer = null
@@ -196,7 +200,7 @@ function currentGrant(s,allowFrozen=false) {
   try{
     const owner=devices.directory.session(s.persistent.id)
     return !devices.locked && !devices.sleep && owner===s.persistent && owner.host &&
-      permission(owner.row,owner.origin,true).control===s.control
+      grantPermission(owner.row,owner.origin,true).control===s.control
   }catch{return false}
 }
 async function fileOperation(data) {
@@ -229,7 +233,7 @@ async function displayOptions() {
   offeredDisplays = { id: randomUUID(), snapshot }
   return { id: offeredDisplays.id, screens: snapshot.map(describe), canControl: canControl() }
 }
-async function approve({ control, lang, selection, requestId, folderToken, allowTransfer, allowReturn },persistent) {
+async function approve({ control, lang, selection, requestId, folderToken, allowTransfer, allowReturn,clipPolicy },persistent) {
   if (active || viewing || !offeredDisplays || offeredDisplays.persistent!==persistent || requestId !== offeredDisplays.id ||
       typeof control !== 'boolean' || (control && !canControl())) throw Error('Permission')
   const permission = capturePermission()
@@ -258,6 +262,8 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
   if (offer !== offeredDisplays || active || viewing) { folder?.close(); throw Error('Expired') }
   offeredDisplays = null
   const s = { grants, control, folder, persistent, allowReturn:allowReturn === true, address:localServer?.address, id: randomUUID(), started: Date.now(), last: Date.now(), beat: Date.now() }
+  s.clip={token:s.id,slot:null,generation:0,policy:exchangePolicy.grant(persistent?
+    grantPermission(persistent.row,persistent.origin,true).clipboard:clipPolicy)}
   if (!rehearsal && !globalShortcut.register(stopKey, emergency)) {folder?.close();throw Error('Shortcut')}
   active = s
   try {
@@ -289,7 +295,7 @@ async function approve({ control, lang, selection, requestId, folderToken, allow
     s.capture = [...grants]
     // Disclose a single private route only to the approved guest, inside
     // authenticated signaling. Local DNS discovery may be unavailable.
-    return { id:s.id, address:privateAddress(), screens:grants.map(describe), fastPlayout,
+    return { id:s.id,clip:s.clip.policy,address:privateAddress(), screens:grants.map(describe), fastPlayout,
       folder:folder ? {name:folder.name,transfer:folder.transfer} : null }
   } catch (error) {
     if (active === s) stop(false)
@@ -383,6 +389,20 @@ function boot() {
     if (!trust(event)) throw Error('Sender')
     switch (action) {
       case 'version': return app.getVersion()
+      case 'clipboard-guest':{
+        if(data===null){clipGate.setViewer(null);return true}
+        if(active || !viewing || !liveViewer || !data || typeof data.token!=='string' ||
+           !/^[A-Za-z0-9_-]{22}$/.test(data.token) || !Number.isSafeInteger(data.slot) ||
+           !Number.isSafeInteger(data.generation) || devices.locked || devices.sleep)return false
+        clipGate.setViewer({token:data.token,slot:data.slot,generation:data.generation,policy:exchangePolicy.grant(data.policy)})
+        return true
+      }
+      case 'clipboard':{
+        if(devices.locked||devices.sleep||devices.io.locked())return {error:'locked'}
+        const s=active
+        return clipGate.perform({owner:s?.clip,viewerRoute:!s && viewing && liveViewer,
+          online:s?currentGrant(s)&&Number.isSafeInteger(s.clip.slot):viewing && liveViewer},data)
+      }
       case 'choose-folder': return chooseFolder(data)
       case 'file-operation': return fileOperation(data)
       case 'close-folder': {
@@ -438,6 +458,7 @@ function boot() {
         const s=active
         if(!currentGrant(s)||s.id!==data.id||!Number.isSafeInteger(data.next))return false
         s.frozen=true
+        s.clip.slot=null
         s.route.release()
         await s.route.select(null,data.next)
         return active===s
@@ -466,8 +487,10 @@ function boot() {
         const s = active
         if (!currentGrant(s) || s.id !== data.id || (!rehearsal && s.capture.length) ||
             !unchanged(s.grants, displays)) throw Error('Invalid session')
+        s.clip.slot=null
         const route = await s.route.select(data.slot, data.generation)
         if (!currentGrant(s)) throw Error('Session ended')
+        s.clip.slot=data.slot;s.clip.generation=data.generation
         if (s.bar) s.bar.webContents.send('display', {slot: data.slot, control: s.control})
         return route
       }
@@ -615,7 +638,7 @@ function setupDevices(wc){
     address:()=>localServer?.address,
     activate:async({s,lang,scope,screens,folder})=>{
       if(active || viewing || locked() || !allowed(scope.control) ||
-        permission(s.row,s.origin,true)!==scope)throw Error('permission')
+        grantPermission(s.row,s.origin,true)!==scope)throw Error('permission')
       offeredDisplays?.root?.close()
       const offer=offeredDisplays={id:randomUUID(),snapshot:screens,root:folder,persistent:s}
       try {

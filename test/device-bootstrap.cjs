@@ -84,6 +84,18 @@ input.createInput=(...args)=>{stats.inputStarts++;return openInput(...args)}
 const scope=require(join(root,'folder.cjs'))
 const openFolder=scope.openFolder
 scope.openFolder=(...args)=>{stats.folderQueries++;return openFolder(...args)}
+// Per-process data only. Even simulated failures never consult or alter
+// the test operator's system clipboard.
+const clip={text:'',image:null,formats:['text/plain'],reads:0,writes:0}
+globalThis.clipForTest=clip
+const nativeImage=require('electron').nativeImage
+globalThis.lumaTestClipboard=require(join(root,'clipboard.cjs')).clipboardIO({
+  availableFormats:()=>clip.formats,
+  readText(){clip.reads++;return clip.text},
+  writeText(value){clip.writes++;clip.text=value;clip.image=null;clip.formats=['text/plain']},
+  readImage(){clip.reads++;return clip.image?nativeImage.createFromBuffer(Buffer.from(clip.image)):nativeImage.createEmpty()},
+  writeImage(img){clip.writes++;clip.image=img.toPNG();clip.text='';clip.formats=['image/png']}
+},nativeImage)
 const {DesktopDevices}=require(join(root,'devices/runtime.cjs'))
 require(join(root,'devices/runtime.cjs')).DesktopDevices=class IsolatedDesktop extends DesktopDevices{
   constructor(io){
