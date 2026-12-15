@@ -43,6 +43,20 @@
 #releaseDetails summary { font-size:var(--small); color:var(--accent); width:fit-content; }
 #releaseNotes { white-space:pre-wrap; user-select:text; }
 #restoreRow p { flex:1 1 200px; font-size:var(--caption); }
+#devicePreferences[data-mcp] { position:relative; }
+#devicePreferences[data-mcp]::after { content:""; width:7px; height:7px; border-radius:50%; position:absolute;
+  inset:3px 3px auto auto; background:var(--warning); }
+#devicePreferences[data-mcp=active]::after { background:var(--success); }
+#mcpDevice { margin-block:var(--s1); width:100%; min-width:0; padding:var(--s2); }
+#mcpScopes { margin-block:var(--s4); display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  border-block:1px solid var(--line); padding-block:var(--s2); gap:var(--s1) var(--s2); }
+#mcpScopes label { min-height:var(--hit-sm); }
+#mcpStatus { font-size:var(--small); color:var(--accent); margin-top:var(--s2); }
+#mcpClient,#mcpSource { overflow-wrap:anywhere; }
+@media(max-width:465px) {
+  #preferences:has(#mcpTab:not([hidden])) .preferenceTabs { gap:var(--s1); justify-content:space-between; }
+  #mcpScopes { grid-template-columns:1fr; }
+}
 @media(max-width:550px),(max-height:560px) {
   #preferences { --pad:var(--s3); width:min(100% - 16px,560px); height:min(580px,100dvh - 20px); }
   #preferences .dialogHeading { padding-top:var(--s3); margin-bottom:var(--s2); }

@@ -27,6 +27,7 @@
     "test:ui-performance": "node test/ui-measure.cjs",
     "test:layout": "node test/layout.cjs",
     "review:devices": "electron review/devices/run.cjs",
+    "test:agent-mcp": "node test/agent-mcp.cjs",
     "test:agent-operations": "node test/agent-operations.cjs",
     "test:office": "node test/clipboard-flow.cjs && node test/clipboard-once.cjs && node test/file-desktop.cjs",
     "test:long-transfer": "node test/continuous-transfer.cjs local",

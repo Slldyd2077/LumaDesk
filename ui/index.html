@@ -334,6 +334,7 @@
     <div class="preferenceTabs" role="tablist" aria-labelledby="deviceSettingsHeading">
       <button id="generalTab" role="tab" aria-selected="true" aria-controls="generalSection" data-local="general"></button>
       <button id="permissionTab" role="tab" aria-selected="false" aria-controls="permissionSection" data-local="permissions" tabindex="-1"></button>
+      <button id="mcpTab" role="tab" aria-selected="false" aria-controls="mcpSection" tabindex="-1" hidden>MCP</button>
       <button id="updateTab" role="tab" aria-selected="false" aria-controls="updateSection" data-local="updates" tabindex="-1"></button>
     </div>
     <div class="settingsBody">
@@ -356,6 +357,27 @@
           <button id="openLocalScreen" data-local="screenSettings"></button>
           <button id="openAccessibility" data-local="accessSettings"></button>
         </div>
+      </section>
+      <section role="tabpanel" id="mcpSection" aria-labelledby="mcpTab" hidden>
+        <h3 id="mcpClient"></h3><p id="mcpSource"></p>
+        <label for="mcpDevice" data-local="target"></label>
+        <select id="mcpDevice" dir="auto"></select>
+        <p data-local="single"></p>
+        <fieldset id="mcpScopes">
+          <legend data-local="more"></legend>
+          <label><input type="checkbox" id="mcpInspect"><span data-local="focus"></span></label>
+          <label><input type="checkbox" id="mcpInput"><span data-local="typing"></span></label>
+          <label><input type="checkbox" id="mcpFind"><span data-local="find"></span></label>
+          <label><input type="checkbox" id="mcpFiles"><span data-local="files"></span></label>
+        </fieldset>
+        <div class="settingsHeading">
+          <select id="mcpMinutes">
+            <option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option>
+          </select>
+          <button id="mcpConsent" class="primary" data-local="consent"></button>
+          <button id="mcpRevoke" class="danger" data-local="revoke" hidden></button>
+        </div>
+        <p id="mcpStatus" role="status"></p>
       </section>
       <section role="tabpanel" id="updateSection" aria-labelledby="updateTab" hidden>
         <div class="settingsHeading">

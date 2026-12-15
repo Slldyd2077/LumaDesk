@@ -84,7 +84,7 @@ const preferences = {
   sandbox: true, contextIsolation: true, nodeIntegration: false,
   webSecurity: true, backgroundThrottling: false, devTools: !app.isPackaged
 }
-let win, localServer, active, keyboard, pending, offeredDisplays, devices, tray, serviceDesk
+let win, localServer, active, keyboard, pending, offeredDisplays, devices, tray, serviceDesk, agentPipe
 let liveViewer=false, ownerPanel=false, leaving=false, background=false, language='en', scene='home'
 let generation = 0, viewing = false, agentFocus = false, reservation
 const displays = {
@@ -110,7 +110,7 @@ function links(args) {
   }
 }
 app.on('open-url', (e, url) => { e.preventDefault(); links([url]) })
-app.on('second-instance', (_e, args) => { links(args); if (!active && !viewing) win?.show() })
+app.on('second-instance', (_e, args) => { if(args.includes('--mcp-stdio'))return; links(args); if (!active && !viewing) win?.show() })
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   links(process.argv)
@@ -621,6 +621,7 @@ function boot() {
       ownerPanel=data===true
       if(scene==='home')devices.directory.bus?.announce()
     }
+    if(action==='mcp-takeover')agentPipe?.local(data)
     if (action === 'remote-active') liveViewer=data===true
     if (action === 'disarm') stop(false, data?.prior)
     if (action === 'paired' && active) { localServer?.close(); localServer = null }
@@ -649,7 +650,7 @@ function boot() {
   for(const [event,kind,on] of [['suspend','sleep',true],['resume','sleep',false],
     ['lock-screen','locked',true],['unlock-screen','locked',false],['user-did-resign-active','locked',true],
     ['user-did-become-active','locked',false]])powerMonitor.on(event,()=>{
-    if(on)void checkpoints.clear()
+    if(on){agentPipe?.revoke();void checkpoints.clear()}
     devices.transition(kind,on)
     if(on)stop()
   })
@@ -680,6 +681,7 @@ function boot() {
       win.hide()
       return
     }
+    agentPipe?.close()
     serviceDesk?.stop()
     void checkpoints.close()
     devices.close()
@@ -741,6 +743,7 @@ function setupDevices(wc){
         detail,buttons:[lang==='zh'?'取消':'Cancel',action],cancelId:0,defaultId:0,noLink:true})
       return response===1 && !active && (restricting || !liveViewer) && !locked()
     },
+    bound:session=>agentPipe?.bind(session),released:session=>agentPipe?.release(session),
     address:()=>localServer?.address,
     activate:async({s,lang,scope,screens,folder})=>{
       if(active || viewing || locked() || !allowed(scope.control) ||
@@ -773,6 +776,28 @@ function setupDevices(wc){
   ipcMain.handle('device-agent',(event,op,id,slot)=>invoke(event,()=>devices.agent(op,id,slot)))
   const tools=require('./agent/tools.cjs').api(devices,{available:()=>!leaving && !active &&
     !serviceDesk?.busy && !devices.io.locked() && !devices.locked && !devices.sleep})
+  if(process.argv.includes('--mcp-stdio') && app.commandLine.hasSwitch('mcp-stdio') && !selfCheck){
+    const {connector,parent}=require('./agent/local.cjs')
+    const notify=value=>{if(!wc.isDestroyed())wc.send('mcp-state',value)}
+    agentPipe=connector({devices,tools,notify,version:app.getVersion(),identity:parent,
+      alive:p=>{
+        try{if(!p || p.pid!==process.ppid)return false;process.kill(p.pid,0);return true}catch{return false}
+      },
+      foreground:()=>!win.isDestroyed()&&win.isFocused()&&!win.isMinimized(),
+      visible:()=>!win.isDestroyed()&&win.isVisible()&&!win.isMinimized(),
+      locked:()=>leaving||devices.locked||devices.sleep||locked(),
+      idle:()=>!leaving&&!serviceDesk?.busy&&!active&&!viewing&&!localServer&&!offeredDisplays&&
+        !devices.pair&&!devices.confirming&&devices.idle()&&scene==='home',
+      canDial:()=>!ownerPanel,confirm:info=>devices.io.confirm(info)})
+    agentPipe.start(process.stdin,process.stdout)
+  }
+  ipcMain.handle('mcp-owner',(event,op,data)=>invoke(event,async()=>{
+    if(op==='status')return agentPipe?.state()||{available:false}
+    if(!agentPipe)throw Error('permission')
+    if(op==='approve')return agentPipe.approve(data)
+    if(op==='revoke'){agentPipe.revoke();return agentPipe.state()}
+    throw Error('invalid')
+  }))
   ipcMain.handle('agent-v1',(event,name,args)=>{
     if(!trust(event))return {version:1,ok:false,error:'NOT_ALLOWED'}
     return tools.run(name,args)

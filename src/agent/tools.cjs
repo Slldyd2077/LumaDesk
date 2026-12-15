@@ -79,6 +79,7 @@ function status(r){
   const {id,name,platform,version,fingerprint,online,paused,canConnect,status,session}=r
   return {deviceId:id,name,platform,version,fingerprint,online,paused,canConnect,status,sessionId:session||null}
 }
+const permitted=c=>!!c?.active && (!c.permitted||c.permitted())
 const screens=access=>access.screens.map(({slot,label,width,height,scale})=>({display:slot,label,width,height,scale}))
 const list=()=>Object.entries(operations).map(([name,{description,inputSchema}])=>({name,description,inputSchema}))
 function failure(code,requestId){
@@ -94,11 +95,11 @@ function api(devices,{available=()=>true}={}){
     check(++total<=48,'busy')
     check(available() && !devices.closed,'locked')
     if(caller){
-      check(caller.active && caller.scopes.has(policy),'agent')
+      check(permitted(caller) && caller.scopes.has(policy),'agent')
       if(args.deviceId)check(caller.deviceId===args.deviceId,'agent')
     }
-    const rows=await devices.agent('list')
-    check(!caller || (caller.active && caller.scopes.has(policy)),'agent')
+    const rows=await devices.agent('list',null,null,caller)
+    check(!caller || (permitted(caller) && caller.scopes.has(policy)),'agent')
     check(available()&&!devices.closed,'locked')
     const visible=rows.filter(r=>!caller||r.id===caller.deviceId)
     if(name==='list_devices')return {devices:visible.map(status)}
@@ -112,21 +113,21 @@ function api(devices,{available=()=>true}={}){
     check(!row.paused,'paused')
     check(!row.revoked,'revoked')
     if(name==='connect_device'){
-      check(!caller||caller.active&&!caller.sessionId,'agent')
+      check(!caller||permitted(caller)&&!caller.sessionId,'agent')
       check(row.canConnect||!!row.session,row.online?'busy':'offline')
       if(caller)check(!row.session,'busy')
-      const result=await devices.agent('connect',row.id)
+      const result=await devices.agent('connect',row.id,null,caller)
       if(caller){
-        check(caller.active,'agent')
+        check(permitted(caller),'agent')
         caller.dialed=true
       }
       return {pending:!!result.connecting,sessionId:result.focus||null,verifyWith:'get_device_status'}
     }
     const d=devices.directory
     const call=d.sessions.get(row.id)
-    const current=()=>!!call&&available()&&(!caller || caller.active && caller.sessionId===call.id) &&
+    const current=()=>!!call&&available()&&(!caller || permitted(caller) && caller.sessionId===call.id) &&
       !devices.closed&&!devices.sleep&&!devices.locked&&call===d.sessions.get(row.id) &&
-      call.active && call.origin==='agent'&&!call.host&&call.id===args.sessionId&&
+      call.active && call.origin==='agent'&&!call.host&&(call.clientKey||null)===(caller?.key||null)&&call.id===args.sessionId&&
       !call.row.revoked&&!call.row.paused&&!call.row.keyError
     check(current(),'expired')
     const scope=permission(call.row,'agent',false)
@@ -135,7 +136,7 @@ function api(devices,{available=()=>true}={}){
     if(policy==='transfer'||args.side==='local')check(scope.transfer,'denied')
     if(policy==='input'||policy==='inspect')check(scope.control&&scope.inspection,'denied')
     if(name==='disconnect_device'){
-      const value=await devices.agent('disconnect',row.id)
+      const value=await devices.agent('disconnect',row.id,null,caller)
       check(value?.disconnected,value?.error||'unconfirmed')
       return value
     }
@@ -158,7 +159,7 @@ function api(devices,{available=()=>true}={}){
       const requestId=randomUUID()
       try{
         const value=await execute(name,args,caller)
-        check(!caller || caller.active || name==='disconnect_device','agent')
+        check(!caller || permitted(caller) || name==='disconnect_device','agent')
         return {version,requestId,ok:true,value}
       }catch(e){return failure(e?.message,requestId)}
     }

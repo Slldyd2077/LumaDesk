@@ -47,7 +47,7 @@
   const files = createFileDesk(ui,api,{local})
   const exchange=createExchange(ui,api,()=>session)
   const windows=windowNavigator({ui,current:()=>session,select})
-  const operator=agentControl({ui,current:()=>session,select,switching:()=>switching,files,refresh,
+  const operator=agentControl({ui,api,current:()=>session,select,switching:()=>switching,files,refresh,
     focus:(s,data,valid)=>s.focusBridge?.perform(data,valid)||{error:'denied'}})
   api.on('clipboard-off',id=>{
     const s=session
@@ -339,7 +339,7 @@
   async function start(host, data, task = '', returning, trusted,hold=false) {
     if (session) return
     const s = session = {
-      host, task, trusted, localOnly:hold, returning:!!returning, surfaces:[], generation:0, gate: Luma.gate(), out: Promise.resolve(), inbox: Promise.resolve(),
+      host, task, trusted,authorizedClient:trusted?.clientKey,localOnly:hold, returning:!!returning, surfaces:[], generation:0, gate: Luma.gate(), out: Promise.resolve(), inbox: Promise.resolve(),
       seq: 0, fence: 0, pendingIce: [], mode: 'detail'
     }
     calls.add(s)
@@ -958,6 +958,10 @@
     } else s.ordered.send(JSON.stringify(event))
   })
   api.on('toolbar',()=>{
+    if(session?.authorizedClient){
+      api.post('mcp-takeover',session.trusted.id)
+      session.authorizedClient=null
+    }
     if(document.body.dataset.state==='viewing')ui.releaseFocus()
     else local(true)
   })

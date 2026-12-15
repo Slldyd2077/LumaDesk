@@ -2,7 +2,7 @@
 
 // Owner changes always go through a release and a fresh visual selection.
 // A remote peer cannot request the viewer to enable the structured tools.
-function agentControl({ui,current,select,refresh,switching,files,focus}){
+function agentControl({ui,api,current,select,refresh,switching,files,focus}){
   const $=id=>document.getElementById(id)
   const tr=(en,zh)=>ui.lang==='zh'?zh:en
   const viewer=$('viewer')
@@ -48,13 +48,14 @@ function agentControl({ui,current,select,refresh,switching,files,focus}){
     const live=viewer.dataset.feed==='live'
     const tool=$('useTools'),watch=$('onlyObserve')
     tool.hidden=watch.hidden=!independent(s)||!s.control
-    LumaUI.update(tool,tr('Hand over to tools','交给结构化工具'))
+    if(s?.trusted?.clientKey && !s.authorizedClient)tool.hidden=true
+    LumaUI.update(tool,s?.authorizedClient?tr('Hand over to MCP','交给 MCP 工具'):tr('Hand over to tools','交给结构化工具'))
     LumaUI.update(watch,tr('Agent observation only','智能体仅观察'))
     const role=independent(s)?owner(s):(s?.localOnly?'paused':s?.agent?'visual':s?.control?'human':'observe')
     viewer.dataset.inputOwner=role
     if(s && !s.host && s.files && !s.files.ended)$('filesButton').disabled=!!exclusive
     if(!exclusive||!live)return
-    const name=exclusive==='tools'?tr('Agent tools','工具控制'):tr('Observing','仅观察')
+    const name=exclusive==='tools'?(s.authorizedClient?tr('MCP tools','MCP 控制'):tr('Agent tools','工具控制')):tr('Observing','仅观察')
     LumaUI.update($('accessText'),name)
     $('access').setAttribute('aria-label',name+tr(' · Diagnostics',' · 诊断'))
     $('resume').hidden=false
@@ -65,6 +66,10 @@ function agentControl({ui,current,select,refresh,switching,files,focus}){
   }
   function suspend(s){
     if(!s)return
+    if(s.authorizedClient && s.exclusive){
+      api.post('mcp-takeover',s.trusted.id)
+      s.authorizedClient=null
+    }
     if(s.exclusive || s.inTransfer){
       s.toolsSuspended=true
       s.files?.queue?.pauseAll()
@@ -85,7 +90,7 @@ function agentControl({ui,current,select,refresh,switching,files,focus}){
     suspend(s)
     s.inTransfer=value
     s.exclusive=value==='human'?null:value
-    s.toolsSuspended=false
+    s.toolsSuspended=value==='human'
     s.toolClient=value==='tools'?s.authorizedClient||'window':null
     item.agent=value!=='human'
     s.agent=item.agent

@@ -36,6 +36,14 @@ function localSettings(action,channel){
 }
 contextBridge.exposeInMainWorld('desk', {
   settings:localSettings,
+  mcp:(op,data)=>{
+    if(op==='approve'){
+      const mark=click
+      click=null
+      if(mark?.button!=='mcpConsent')return Promise.resolve({error:'permission'})
+    }
+    return ipcRenderer.invoke('mcp-owner',op,data)
+  },
   platform: process.platform, arch:process.arch,
   device: owner,
   dropFiles:(token,session,files)=>{
@@ -47,7 +55,7 @@ contextBridge.exposeInMainWorld('desk', {
   request: (action, data) => ipcRenderer.invoke('desk', action, data),
   post: (action, data) => ipcRenderer.send('session', action, data),
   on: (action, fn) => {
-    if (['end', 'key', 'link', 'toolbar', 'input-status', 'devices', 'clipboard-off','update-state','time-remaining'].includes(action)) ipcRenderer.on(action, (_event, data) => fn(data))
+    if (['end', 'key', 'link', 'toolbar', 'input-status', 'devices', 'clipboard-off','update-state','time-remaining','mcp-state'].includes(action)) ipcRenderer.on(action, (_event, data) => fn(data))
   }
 })
 

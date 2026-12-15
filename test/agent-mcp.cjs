@@ -1,0 +1,165 @@
+'use strict'
+// Playwright normally closes fd 0. Retain an ordinary inherited pipe for
+// the isolated Electron instance. No test transport or TCP control port.
+const cp=require('node:child_process'),spawn=cp.spawn
+const assert=require('node:assert/strict')
+const {createInterface}=require('node:readline')
+const {randomBytes}=require('node:crypto')
+const {setTimeout:wait}=require('node:timers/promises')
+cp.spawn=function(command,args,options){
+  if(command===require('electron')&&args.includes('--mcp-stdio')){
+    assert.ok(options.env.LUMA_DRY_RUN==='1'&&options.env.LUMA_TEST_ROOT)
+    options.stdio[0]='pipe'
+  }
+  return spawn(command,args,options)
+}
+const {lab,pair,dump}=require('./device-desktop.cjs')
+const {until}=require('./trust-fixtures.cjs')
+process.env.LUMA_FOCUS_FIXTURE='1'
+function pipe(child){
+  const answers=new Map(),input=child.stdin,lines=createInterface({input:child.stdout})
+  const faults=[]
+  lines.on('line',line=>{
+    try{
+      const reply=JSON.parse(line)
+      const accept=answers.get(reply.id)
+      assert.equal(reply.jsonrpc,'2.0')
+      answers.delete(reply.id)
+      accept(reply)
+    }catch{faults.push('unexpected stdout')}
+  })
+  let serial=0
+  function send(method,params={},notice=false){
+    const id=++serial
+    const msg=JSON.stringify({jsonrpc:'2.0',method,params,...notice?{}:{id}})+'\n'
+    if(notice){input.write(msg);return}
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{answers.delete(id);reject(Error('No reply to '+method))},23000)
+      answers.set(id,r=>{clearTimeout(timer);resolve(r)})
+      input.write(msg)
+    })
+  }
+  async function call(name,args={}){
+    const {result,error}=await send('tools/call',{name,arguments:args})
+    assert.ok(result,error?.message)
+    const api=JSON.parse(result.content[0].text)
+    assert.equal(result.isError,!api.ok)
+    assert.equal(api.version,1)
+    return api.ok?api.value:{error:api.error}
+  }
+  return {send,call,faults,finish:()=>input.end()}
+}
+async function run(){
+  const env=lab()
+  const app=process.platform==='darwin'?'textedit':'notepad'
+  try{
+    const h=await env.boot('Studio',{lang:'en'})
+    const v=await env.boot('Pilot',{lang:'zh',dark:true,focus:true,mcp:true,take:'pipe'})
+    const p=v.page
+    const status=()=>p.evaluate(async()=>(await desk.mcp('status')).value)
+    assert.equal((await status()).available,false)
+    assert.equal((await h.page.evaluate(()=>desk.mcp('status'))).value.available,false)
+    const {send,call,faults,finish}=pipe(v.app.process())
+    assert.equal((await send('tools/list')).error.code,-32002)
+    const init=await send('initialize',{protocolVersion:'2025-11-25',capabilities:{},
+      clientInfo:{name:'Editor 助手',version:'1'}})
+    assert.equal(init.result.protocolVersion,'2025-11-25')
+    send('notifications/initialized',{},true)
+    await until(async()=>(await status()).available,9000)
+    assert.equal((await status()).pid,process.pid)
+    assert.equal((await send('tools/list')).result.tools.length,22)
+    assert.equal((await call('list_devices')).error,'NOT_ALLOWED')
+    const deviceId=await pair(h,v,{inspection:{apps:[app],activate:true,verify:true}})
+    const device={deviceId}
+    const inspect=()=>call('get_device_status',device)
+    const toggle=async on=>v.app.evaluate((_e,on)=>globalThis.labState.allow=on,on)
+    assert.ok((await p.evaluate(id=>desk.mcp('approve',{id,minutes:15,scopes:['read','connect']}),deviceId)).error)
+    await p.click('#devicePreferences')
+    await p.click('#mcpTab')
+    await p.selectOption('#mcpDevice',deviceId)
+    assert.equal(await p.isEnabled('#mcpInput'),false)
+    assert.equal(await p.isEnabled('#mcpFiles'),false)
+    await p.check('#mcpInspect');await p.check('#mcpInput')
+    await p.selectOption('#mcpMinutes','30')
+    await v.shot('10-request')
+    await toggle(false)
+    const notices=(await v.meta()).notices
+    await p.click('#mcpConsent')
+    await until(async()=>(await v.meta()).notices>notices)
+    assert.equal((await call('list_devices')).error,'NOT_ALLOWED')
+    await toggle(true)
+    await p.click('#mcpConsent')
+    await p.waitForSelector('#mcpRevoke:visible')
+    const granted=await status()
+    assert.ok(granted.authorized&&granted.seconds<=1800&&granted.seconds>1750)
+    assert.deepEqual(granted.scopes,['read','connect','inspect','input'])
+    assert.equal((await call('connect_device',device)).error,'BUSY')
+    await v.shot('11-granted')
+    await p.click('#mcpRevoke')
+    await until(async()=>!(await status()).authorized)
+    assert.equal((await call('list_devices')).error,'NOT_ALLOWED')
+    await p.check('#mcpInspect');await p.check('#mcpInput')
+    await p.click('#mcpConsent')
+    await p.waitForSelector('#mcpRevoke:visible')
+    await p.click('#exitPreferences')
+    assert.equal((await call('list_devices')).devices.length,1)
+    assert.equal((await call('get_device_status',{deviceId:randomBytes(32).toString('base64url')})).error,'NOT_ALLOWED')
+    assert.equal((await call('connect_device',device)).pending,true)
+    await v.live()
+    await until(async()=>(await inspect()).sessionId)
+    const session={...device,sessionId:(await inspect()).sessionId}
+    const view=()=>call('get_session_status',session)
+    const target=async()=>{const {display,generation}=await view();return {...session,display,generation}}
+    assert.equal((await call('connect_device',device)).error,'BUSY')
+    assert.equal((await p.evaluate(id=>LumaDeskAgent.get_device_status({deviceId:id}),deviceId)).value.sessionId,null)
+    assert.equal((await p.evaluate(s=>LumaDeskAgent.disconnect_device(s),session)).error,'SESSION_CHANGED')
+    assert.ok((await p.evaluate(id=>LumaDeskAgent.select(id,2),deviceId)).error)
+    assert.equal((await call('get_focused_control',await target())).error,'LOCAL_HANDOFF_REQUIRED')
+    assert.equal((await call('select_display',{...session,display:2})).error,'LOCAL_HANDOFF_REQUIRED')
+    assert.equal((await view()).display,1)
+    assert.equal((await call('find_file',{...await target(),query:'Report',side:'remote'})).error,'NOT_ALLOWED')
+    await p.click('#shortcuts')
+    await p.click('#useTools')
+    await p.waitForSelector('#viewer[data-input-owner=tools][data-feed=live]')
+    const selected=await call('select_display',{...session,display:2})
+    assert.ok(selected.presented&&selected.display===2,JSON.stringify(selected))
+    const bound=await target()
+    assert.equal(bound.display,2)
+    const checked=await call('get_focused_control',bound)
+    assert.ok(checked.focusId,JSON.stringify(checked))
+    const result=await call('send_text',{...bound,text:'LumaDesk test  确认',focusId:checked.focusId})
+    assert.ok(result.verified&&result.newFrame,JSON.stringify(result))
+    await v.shot('12-tools')
+    await v.app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.emit(
+      'before-input-event',{preventDefault(){}},{type:'keyDown',code:'F6'}))
+    await p.waitForSelector('#viewer[data-feed=local]')
+    await until(async()=>!(await status()).authorized)
+    assert.equal((await inspect()).error,'NOT_ALLOWED')
+    assert.equal((await call('send_text',{...bound,text:'ignored',focusId:checked.focusId})).error,'NOT_ALLOWED')
+    assert.equal((await h.meta()).actions,1)
+    await p.click('#resume');await v.live()
+    assert.equal((await inspect()).error,'NOT_ALLOWED')
+    await p.click('#stop')
+    await v.home();await h.home();await v.waitOnline()
+    await p.click('#language');await p.emulateMedia({colorScheme:'light'})
+    await p.click('#devicePreferences')
+    await p.click('#mcpTab')
+    await p.selectOption('#mcpDevice',deviceId)
+    await v.shot('13-en')
+    assert.equal(await p.isChecked('#mcpInput'),false)
+    await p.click('#mcpConsent')
+    await p.waitForSelector('#mcpRevoke:visible')
+    await p.click('#exitPreferences')
+    assert.ok((await call('connect_device',device)).pending)
+    await v.live()
+    assert.equal((await call('get_focused_control',await target())).error,'NOT_ALLOWED')
+    finish()
+    await until(async()=>!(await status()).available)
+    await h.home()
+    await wait(100)
+    assert.deepEqual(h.errors.concat(v.errors,faults),[])
+    console.log('MCP stdio checked: inherited streams, identity, native denial, scopes, one call, origin isolation, guarded text, F6 and EOF')
+  }catch(e){await dump(env.apps.values());throw e}
+  finally{await env.cleanup();cp.spawn=spawn}
+}
+run().catch(e=>{console.error(e.stack?.slice(0,950));process.exitCode=1})

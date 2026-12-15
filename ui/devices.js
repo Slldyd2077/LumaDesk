@@ -628,6 +628,8 @@ function createDeviceUI(ui,api,actions) {
       if(data.name!=='select_display')return actions.tool(s,data)
       if(s.toolClient && s.toolClient!==data.client)return {error:'owner'}
       if(s.localOnly||s.toolsSuspended)return {error:'paused'}
+      if(s.trusted.clientKey && (s.authorizedClient!==data.client ||
+         (s.control && (s.exclusive!=='tools'||s.toolClient!==data.client))))return {error:'owner'}
       data={...data,op:'select',slot:data.args.display,structured:true}
     }
     if(data.op==='diagnostics')return s.history?.samples?.at(-1)||{pending:true}

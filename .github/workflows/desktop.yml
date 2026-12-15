@@ -235,6 +235,7 @@ jobs:
       - run: node test/maintenance-ui.cjs
       - run: npm run test:agent-operations
       - run: node test/agent-focus.cjs
+      - run: npm run test:agent-mcp
       - run: node test/viewport.cjs
       - run: node test/recovery.cjs
       - run: node test/clipboard-flow.cjs
@@ -423,6 +424,14 @@ jobs:
       - run: npm run build:native
       - run: npm test
       - run: node test/update-native.cjs
+      - name: Verify isolated agent access, guarded input and stdio
+        run: |
+          node test/agent-operations.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node test/agent-focus.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node test/agent-mcp.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify native case, spaces and Unicode in a dedicated field
         run: ./scripts/windows-text.ps1
       - name: Check literal text and shortcuts in an isolated Chromium search field
@@ -478,6 +487,9 @@ jobs:
           npm run build:native
           npm test
           node test/update-native.cjs
+          node test/agent-operations.cjs
+          node test/agent-focus.cjs
+          node test/agent-mcp.cjs
           npm run package
           node test/package-health.cjs
           version=$(node -p 'require("./package.json").version')

@@ -51,7 +51,7 @@ function lab(){
     const app=await _electron.launch({
       executablePath:require('electron'),timeout:30000,
       args:['--user-data-dir='+profile,'--disable-background-timer-throttling','--disable-backgrounding-occluded-windows',
-        '--disable-renderer-backgrounding',folder],
+        '--disable-renderer-backgrounding',...options.mcp?['--mcp-stdio']:[],folder],
       env:{...process.env,LUMA_DRY_RUN:'1',LUMA_LAB_PORT:port,LUMA_ISOLATED_KEY:keys.get(id),LUMA_TEST_ROOT:base},
       ...(output&&options.take&&process.env.LUMA_NO_RECORDER!=='1'?{recordVideo:{dir:output,size:{width:1000,height:648}}}:{})
     })

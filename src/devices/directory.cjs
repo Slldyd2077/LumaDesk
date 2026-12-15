@@ -66,12 +66,12 @@ class Directory {
     check(r,'revoked')
     return r
   }
-  snapshot(r,agent=false){
+  snapshot(r,agent=false,clientKey=null){
     const peer=G.remote(r),self=G.local(r)
     if(agent && (!peer.scope?.agent || r.revoked))return null
     const instance=this.sessions.get(r.id)
     const dial=this.pending.get(r.id)
-    const visible=!agent || (instance?.origin==='agent' && !instance.host)
+    const visible=!agent || (instance?.origin==='agent' && !instance.host && (instance.clientKey||null)===clientKey)
     const {phase='unknown',detail=null,last:seen}=this.bus?.state(r.grantId)||{}
     const here=this.hostState(r)
     const online=!!instance?.active || (phase==='online' && detail!=='asleep')
@@ -88,8 +88,8 @@ class Directory {
       error:r.keyError?'vault':this.failures.get(r.id)||'',hosting:!!instance?.host,origin:visible?instance?.origin:null,
       session:visible && instance?.active?instance.id:null}
   }
-  list(agent=false){
-    return [...this.rows.values()].map(r=>this.snapshot(r,agent)).filter(Boolean)
+  list(agent=false,clientKey=null){
+    return [...this.rows.values()].map(r=>this.snapshot(r,agent,clientKey)).filter(Boolean)
   }
   async commit(pair,guard,awaitReceipt=false){
     const row=pair.record()
@@ -324,14 +324,14 @@ class Directory {
     p.retry=this.now()+1600
     this.changed(p.row.id)
   }
-  connect(id,origin) {
+  connect(id,origin,clientKey=null) {
     const r=this.record(id)
     check(!this.failed && !this.closed,'storage')
     G.permission(r,origin,false)
     check(!r.awaiting,'consent')
     const existing=this.sessions.get(id)
     if(existing){
-      check(!existing.host && existing.origin===origin && existing.active,'busy')
+      check(!existing.host && existing.origin===origin && (existing.clientKey||null)===clientKey && existing.active,'busy')
       return {focus:existing.id}
     }
     check(!this.pending.size && this.sessions.size<4 && ![...this.sessions.values()].some(s=>s.host),'busy')
@@ -340,6 +340,7 @@ class Directory {
     check(detail==='available',detail)
     this.failures.delete(id)
     const p=H.outgoing(this.store.keys(r),r,origin,this.now())
+    if(clientKey)p.clientKey=clientKey
     this.sendPending(p)
     return {connecting:true}
   }
@@ -349,10 +350,11 @@ class Directory {
     const scope=G.permission(row,origin,host)
     const secret=H.ticket(p,this.now())
     const session={id,row,origin,host,active:false,started:this.now()}
+    if(!host && p.clientKey)session.clientKey=p.clientKey
     this.sessions.set(row.id,session)
     const lastScreen=scope.screens.find(x=>x.key===row.lastScreen)?.slot
     const views=host?[]:scope.screens.filter(x=>row.views?.[x.key]).map(x=>({slot:x.slot,profile:Profile.parse(row.views[x.key])}))
-    this.start({id,origin,host,device:row.id,secret,server:server||peer.server,lan:peer.server==='lan',
+    this.start({id,origin,host,device:row.id,...(session.clientKey?{clientKey:session.clientKey}:{}),secret,server:server||peer.server,lan:peer.server==='lan',
       name:row.alias||peer.name,localName:G.local(row).name,platform:peer.platform,scope,
       expiresAt:this.now()+30000,lastScreen,quality:row.quality,views})
     this.changed(row.id)

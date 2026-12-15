@@ -23,7 +23,7 @@ class DesktopDevices {
     const store=new DeviceStore(join(io.profile,'device-library'),systemVault(io.safeStorage))
     this.directory=new Directory({store,network:()=>io.network(),status:r=>this.status(r),
       changed:id=>this.publish(id),start:ticket=>io.send({type:'start',ticket}),
-      end:(session,why)=>{io.cut(session);io.send({type:'close',id:session.id,why})}})
+      end:(session,why)=>{io.released?.(session);io.cut(session);io.send({type:'close',id:session.id,why})}})
     this.loaded=this.directory.load().then(()=>{
       if(this.closed)return this.directory.close()
       io.background(this.directory.prefs.background)
@@ -183,10 +183,10 @@ class DesktopDevices {
       return approval
     }catch(e){await folder?.close();throw e}
   }
-  connect(id,origin){
+  connect(id,origin,clientKey=null){
     this.available()
     check(!this.pair && !this.confirming && !this.io.sharing() && this.io.canDial(),'busy')
-    const result=this.directory.connect(id,origin)
+    const result=this.directory.connect(id,origin,clientKey)
     if(result.focus)this.io.send({type:'focus',id:result.focus,origin})
     return result
   }
@@ -197,6 +197,7 @@ class DesktopDevices {
     if(op==='disconnect'){
       const s=[...this.directory.sessions.values()].find(x=>x.id===data.id)
       this.directory.disconnected(data.id,data.why)
+      if(s)this.io.released?.(s)
       if(s?.host)this.io.cut(s)
       return true
     }
@@ -231,7 +232,7 @@ class DesktopDevices {
         d.ready(data.id,data.server);return true
       }
       case 'activate':return this.activate(data)
-      case 'active':d.active(data.id);return true
+      case 'active':d.active(data.id);this.io.bound?.(d.session(data.id));return true
       case 'preference':d.preference(data.id,data.slot,data.quality,data.profile);this.selected=data.id;return true
       case 'check':{
         const r=d.record(data.id)
@@ -291,21 +292,23 @@ class DesktopDevices {
       default:throw Error('invalid')
     }
   }
-  async agent(op,id,slot){
+  async agent(op,id,slot,caller){
     await this.loaded
     this.available()
+    if(caller)check(caller.active && (!caller.permitted||caller.permitted()),'agent')
+    const clientKey=caller?.key||null
     const d=this.directory
-    if(op==='list')return d.list(true)
+    if(op==='list')return d.list(true,clientKey)
     const r=d.record(id)
     check(G.remote(r).scope?.agent && !r.revoked,'agent')
-    const info=d.snapshot(r,true)
+    const info=d.snapshot(r,true,clientKey)
     if(op==='status')return info
     if(op==='capabilities')return {access:info.remote,status:info.status,canConnect:info.canConnect}
     if(op==='screens')return info.remote.screens
-    if(op==='connect')return this.connect(id,'agent')
+    if(op==='connect')return this.connect(id,'agent',clientKey)
     check(['disconnect','diagnostics','select'].includes(op),'agent')
     const s=d.sessions.get(id)
-    check(s?.active && s.origin==='agent' && !s.host && !r.paused,'agent')
+    check(s?.active && s.origin==='agent' && (s.clientKey||null)===clientKey && !s.host && !r.paused,'agent')
     if(op==='select')check(info.remote.screens.some(d=>d.slot===slot),'display')
     return this.forward(s,op,{slot})
   }

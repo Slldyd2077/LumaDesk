@@ -4,6 +4,14 @@ function maintenancePanel(ui,api){
   const $=id=>document.getElementById(id)
   const {element:make,describe,update}=LumaUI
   const labels={
+    target:['Approved device','选择已授权的设备'],single:['One agent connection. Includes status, display selection and disconnect. F6 takes control back.','仅限一次智能体连接，可查看状态、选屏和断开。F6 可在本机接管。'],
+    more:['Additional actions','额外允许的操作'],focus:['Inspect approved focus','核对获准应用焦点'],
+    typing:['Guarded text and shortcuts','向已核对的控件发送文字和快捷键'],find:['Find files in approved folders','在授权目录中查找文件'],
+    files:['Transfer selected files','收发已选文件'],consent:['Review access…','核对授权…'],revoke:['Revoke now','立即撤销'],
+    ttl:['Authorization duration','本次授权时长'],noAgent:['No devices with an independent agent grant.','没有已允许独立智能体连接的设备。'],
+    pending:['Review a local MCP request in Settings.','请在设置核对本地 MCP 请求。'],active:['Local MCP access is active','本机 MCP 已获授权'],
+    client:['Client-supplied name','客户端自报名称'],owner:['Parent process','父进程'],unused:['Not authorized','未授权'],
+    remaining:['min left','分钟后失效'],reviewing:['Waiting for your decision…','等待本机确认…'],pick:['Choose one device…','选择一台设备…'],
     general:['General','通用'],permissions:['Permissions','权限与连接'],updates:['Updates','版本更新'],
     checks:['This computer','本机环境'],refresh:['Check again','重新检查'],probe:['Test capture','检测采集'],
     screenSettings:['Screen Recording settings','录屏设置'],accessSettings:['Accessibility settings','辅助功能设置'],
@@ -68,7 +76,78 @@ function maintenancePanel(ui,api){
   const t=k=>(labels[k]||labels.unknown)[ui.lang==='zh'?1:0]
   const issue=k=>(errors[k]||errors.unavailable)[ui.lang==='zh'?1:0]
   const tablist=[...$('preferences').querySelectorAll('[role=tab]')]
-  let state,busy=false,turn=0
+  let state,busy=false,turn=0,profile,connection
+  const options={inspect:$('mcpInspect'),input:$('mcpInput'),find:$('mcpFind'),transfer:$('mcpFiles')}
+  function scoped(){
+    const row=profile?.rows?.find(r=>r.id===$('mcpDevice').value)
+    const rights=row?.remote
+    const locked=connection?.authorized
+    $('mcpConsent').disabled=!row||row.revoked||row.paused||!rights?.agent||!connection?.available||locked
+    $('mcpConsent').hidden=!!locked
+    $('mcpRevoke').hidden=!locked
+    $('mcpDevice').disabled=$('mcpMinutes').disabled=!!locked
+    const flags={inspect:!!rights?.inspection,input:!!rights?.inspection&&options.inspect.checked,
+      find:!!rights?.find,transfer:!!rights?.transfer&&options.find.checked}
+    for(const [name,box] of Object.entries(options)){
+      box.disabled=!!locked||!flags[name]
+      if(!flags[name])box.checked=false
+      if(locked)box.checked=connection.scopes.includes(name)
+    }
+  }
+  function paintConnection(value,announce=false){
+    const prev=connection
+    connection=value
+    const tab=$('mcpTab'),settings=$('devicePreferences')
+    tab.hidden=!value?.available
+    if(!value?.available){
+      delete settings.dataset.mcp
+      if(tab.getAttribute('aria-selected')==='true')choose($('generalTab'),true)
+      return
+    }
+    settings.dataset.mcp=value.authorized?'active':'pending'
+    if(announce&&!prev?.available)ui.notice(t('pending'))
+    if(!profile)return
+    if(prev?.authorized && !value.authorized){
+      for(const box of Object.values(options))box.checked=false
+    }
+    update($('mcpClient'),t('owner')+' · '+value.source+' · PID '+value.pid)
+    update($('mcpSource'),t('client')+' · '+(value.claimed||'—'))
+    const eligible=profile.rows.filter(r=>r.remote?.agent&&!r.revoked)
+    const selector=$('mcpDevice'),prior=selector.value
+    selector.replaceChildren(new Option(t('pick'),''),
+      ...eligible.map(r=>new Option(r.name+' · '+r.fingerprint,r.id)))
+    selector.value=value.deviceId||prior||''
+    const minutes=$('mcpMinutes')
+    describe(minutes,t('ttl'))
+    for(const option of minutes.options)update(option,option.value+(ui.lang==='zh'?' 分钟':' min'))
+    if(value.authorized)minutes.value=String(value.minutes)
+    update($('mcpStatus'),value.authorized?t('active')+' · '+Math.ceil(value.seconds/60)+' '+t('remaining'):
+      eligible.length?t('unused'):t('noAgent'))
+    scoped()
+  }
+  async function clientCommand(name,data){
+    if(!api.mcp)return
+    if(name==='approve'){
+      $('mcpConsent').disabled=true
+      update($('mcpStatus'),t('reviewing'))
+    }
+    const result=await api.mcp(name,data).catch(()=>({error:'unavailable'}))
+    if(result.error){scoped();update($('mcpStatus'),issue(result.error));return}
+    paintConnection(result.value)
+  }
+  api.on('mcp-state',v=>paintConnection(v,true))
+  clientCommand('status')
+  $('mcpScopes').onchange=scoped
+  $('mcpDevice').onchange=()=>{
+    for(const box of Object.values(options))box.checked=false
+    scoped()
+  }
+  $('mcpConsent').onclick=()=>{
+    const scopes=['read','connect',...Object.keys(options).filter(k=>options[k].checked&&!options[k].disabled)]
+    return clientCommand('approve',{id:$('mcpDevice').value,lang:ui.lang,minutes:Number($('mcpMinutes').value),scopes})
+  }
+  $('mcpRevoke').onclick=()=>clientCommand('revoke')
+
   const invoke=(op,value)=>api.settings?.(op,value)?.catch(()=>({error:'unavailable'}))||Promise.resolve({error:'unsupported'})
   function render(s){
     state=s
@@ -186,9 +265,10 @@ function maintenancePanel(ui,api){
     tab.onkeydown=event=>{
       if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return
       event.preventDefault()
-      const i=tablist.indexOf(tab),n=tablist.length
+      const visible=tablist.filter(t=>!t.hidden)
+      const i=visible.indexOf(tab),n=visible.length
       const next=event.key==='Home'?0:event.key==='End'?n-1:(i+(event.key==='ArrowRight'?1:n-1))%n
-      choose(tablist[next],true)
+      choose(visible[next],true)
     }
   }
   $('releaseChannel').onchange=()=>{if(state)render(state)}
@@ -200,8 +280,14 @@ function maintenancePanel(ui,api){
   $('openAccessibility').onclick=()=>invoke('accessibility')
   $('openLocalScreen').onclick=()=>api.request('screen-settings')
   api.on('update-state',render)
-  return {open(profile){
+  return {open(nextProfile){
+    profile=nextProfile
     turn++
+    $('mcpDevice').value=''
+    for(const box of Object.values(options))box.checked=false
+    $('mcpMinutes').value='15'
+    paintConnection(connection)
+    clientCommand('status')
     for(const item of $('preferences').querySelectorAll('[data-local]'))update(item,t(item.dataset.local))
     update($('localVersion'),'LumaDesk '+profile.version)
     describe($('releaseChannel'),t('channel'))
