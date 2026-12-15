@@ -125,9 +125,7 @@ async function trial(){
       const Native=window.RTCPeerConnection
       window.RTCPeerConnection=class extends Native{
         constructor(...args){
-          // Trial: warm an ICE socket at PC creation on the two authorized
-          // peers. Before connection, no media, capture or input is reused.
-          super({...args[0],iceCandidatePoolSize:1})
+          super(...args)
           for(const name of ['connectionState','iceConnectionState','iceGatheringState','signalingState']){
             this.addEventListener(name.toLowerCase()+'change',()=>put(name,this[name]))
           }
@@ -155,28 +153,33 @@ async function trial(){
       new MutationObserver(()=>put('availability',row())).observe(document.getElementById('deviceHome'),{
         subtree:true,attributeFilter:['data-status']})
     })
-    result.icePoolExperiment=1
     p=app.page
     await app.waitOnline()
     check((await app.snap()).rows[0].id===id)
     result.checks.restartedMs=Math.round(performance.now()-boot)
     await bus.sync('again')
-    for (const round of [1,2]){
-      const viewer=round===1?first:!first
+    result.routes=[]
+    for (const round of [1,2,3]){
+      const viewer=round===1?!first:first
       stage=viewer?'dial-'+round:'host-'+round
       await app.waitOnline()
+      await p.evaluate(()=>{window.connectionLog.splice(0);window.captureCount=0;window.peerForTest=null})
+      await app.app.evaluate(()=>{globalThis.lumaTraces.length=0})
       await bus.sync('start'+round)
       const t=performance.now()
       if(viewer){
         await app.row(other).locator('.deviceConnect').click()
         stage='await-viewer-'+round
-        await app.live()
+        await app.wait(()=>document.querySelector('#viewer[data-feed=live]') ||
+          document.body.dataset.state==='home'&&window.connectionLog?.some(item=>item.kind==='connectionState'&&item.value==='failed'),30000)
+        if(await p.getAttribute('body','data-state')==='home')throw Error('ice')
         const startMs=Math.round(performance.now()-t)
         const box=await p.locator('#video').boundingBox()
         await p.mouse.click(box.x+box.width/2,box.y+box.height/2)
         await delay(2600)
         const route=await p.evaluate(()=>document.getElementById('stats').textContent.match(/P2P|TURN/)?.[0]||'unknown')
         result.checks.viewer={startMs,route}
+        result.routes.push({round,viewer:true,startMs,route})
       }else{
         await p.waitForSelector('body[data-state=sharing]',{timeout:34000})
         stage='await-capture-'+round
@@ -188,7 +191,10 @@ async function trial(){
           await delay(80)
         }
         result.checks.host={approvedScreens:1,trace:true}
+        result.routes.push({round,viewer:false})
       }
+      const telemetry=await p.evaluate(()=>window.connectionLog.slice())
+      result.routes.at(-1).trace=telemetry
       await bus.sync('live'+round)
       if(viewer)await p.click('#stop')
       await app.home()
@@ -207,7 +213,7 @@ async function trial(){
     result.passed=true
   }catch(err){
     result.failedAt=stage
-    result.error=['sync','trace','bootstrap'].includes(err.message)?err.message:err.name
+    result.error=['sync','trace','bootstrap','ice'].includes(err.message)?err.message:err.name
     try{bus?.failed()}catch{}
     process.exitCode=1
   }finally{
