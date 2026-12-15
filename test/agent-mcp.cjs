@@ -2,14 +2,23 @@
 // Playwright normally closes fd 0. Retain an ordinary inherited pipe for
 // the isolated Electron instance. No test transport or TCP control port.
 const cp=require('node:child_process'),spawn=cp.spawn
+const {join}=require('node:path')
+const win=process.platform==='win32'
+const fixture=join(__dirname,'..','dist','mcp-test.exe')
+if(win){
+  require('node:fs').mkdirSync(join(__dirname,'..','dist'),{recursive:true})
+  cp.execFileSync(join(process.env.SystemRoot,'Microsoft.NET','Framework64','v4.0.30319','csc.exe'),
+    ['/nologo','/main:PipeFixture','/platform:x64','/target:exe','/r:System.Core.dll','/out:'+fixture,
+      join(__dirname,'mcp-runner.cs'),join(__dirname,'..','native','Mcp.cs')],{stdio:'inherit',windowsHide:true})
+}
 const assert=require('node:assert/strict')
 const {createInterface}=require('node:readline')
 const {randomBytes}=require('node:crypto')
 const {setTimeout:wait}=require('node:timers/promises')
 cp.spawn=function(command,args,options){
   // On Windows Playwright normally adds cmd.exe as an intermediate
-  // parent. Run this specific, fully quoted fixture as a direct child, just
-  // as an MCP client would, so its process identity remains unambiguous.
+  // parent. Use the Windows console adapter as the direct child of the
+  // client. Only the development fixture accepts Playwright's arguments.
   const electron=require('electron')
   if(process.platform==='win32' && options?.shell && command.startsWith('"'+electron+'" ') &&
      command.includes('"--mcp-stdio"') && options.env?.LUMA_DRY_RUN==='1'){
@@ -23,6 +32,7 @@ cp.spawn=function(command,args,options){
   if(command===electron&&args.includes('--mcp-stdio')){
     assert.ok(options.env.LUMA_DRY_RUN==='1'&&options.env.LUMA_TEST_ROOT)
     options.stdio[0]='pipe'
+    if(win)return spawn(fixture,[electron,...args],options)
   }
   return spawn(command,args,options)
 }
@@ -79,19 +89,8 @@ async function run(){
     assert.equal((await status()).available,false)
     assert.equal((await h.page.evaluate(()=>desk.mcp('status'))).value.available,false)
     assert.ok(v.app.process().stdin,'No standard input for the isolated Electron child')
-    const io=await v.app.evaluate(({app})=>{
-      const kind=(s,fd)=>{
-        const raw={type:s.constructor.name,handle:s._handle?.constructor?.name,fd:s.fd,tty:!!s.isTTY,
-          read:s.readable,write:s.writable,ended:s.readableEnded,closed:s.closed}
-        try{
-          const stat=process.getBuiltinModule('node:fs').fstatSync(fd)
-          return {...raw,socket:stat.isSocket(),fifo:stat.isFIFO(),file:stat.isFile(),char:stat.isCharacterDevice()}
-        }catch(e){return {...raw,error:e.code||e.name}}
-      }
-      return [process.ppid,app.commandLine.hasSwitch('mcp-stdio'),kind(process.stdin,0),kind(process.stdout,1)]
-    })
-    assert.equal(io[0],process.pid)
-    console.log('Direct child, MCP switch and standard streams',JSON.stringify(io.slice(1)))
+    const parent=await v.app.evaluate(()=>process.ppid)
+    assert.equal(parent,win?v.app.process().pid:process.pid)
     const {send,call,cancelable,faults,finish}=pipe(v.app.process())
     assert.equal((await send('tools/list')).error.code,-32002)
     const init=await send('initialize',{protocolVersion:'2025-11-25',capabilities:{},

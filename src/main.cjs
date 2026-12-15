@@ -777,19 +777,18 @@ function setupDevices(wc){
   const tools=require('./agent/tools.cjs').api(devices,{available:()=>!leaving && !active &&
     !serviceDesk?.busy && !devices.io.locked() && !devices.locked && !devices.sleep})
   if(process.argv.includes('--mcp-stdio') && app.commandLine.hasSwitch('mcp-stdio') && !selfCheck){
-    const {connector,parent}=require('./agent/local.cjs')
+    const {connector,channel,alive}=require('./agent/local.cjs')
+    const pipe=channel(app)
     const notify=value=>{if(!wc.isDestroyed())wc.send('mcp-state',value)}
-    agentPipe=connector({devices,tools,notify,version:app.getVersion(),identity:parent,
-      alive:p=>{
-        try{if(!p || p.pid!==process.ppid)return false;process.kill(p.pid,0);return true}catch{return false}
-      },
+    if(pipe)agentPipe=connector({devices,tools,notify,version:app.getVersion(),identity:pipe.identity,
+      alive,inherited:pipe.inherited,closeChannel:pipe.close,
       foreground:()=>!win.isDestroyed()&&win.isFocused()&&!win.isMinimized(),
       visible:()=>!win.isDestroyed()&&win.isVisible()&&!win.isMinimized(),
       locked:()=>leaving||devices.locked||devices.sleep||locked(),
       idle:()=>!leaving&&!serviceDesk?.busy&&!active&&!viewing&&!localServer&&!offeredDisplays&&
         !devices.pair&&!devices.confirming&&devices.idle()&&scene==='home',
       canDial:()=>!ownerPanel,confirm:info=>devices.io.confirm(info)})
-    agentPipe.start(process.stdin,process.stdout)
+    if(pipe)void pipe.start(agentPipe)
   }
   ipcMain.handle('mcp-owner',(event,op,data)=>invoke(event,async()=>{
     if(op==='status')return agentPipe?.state()||{available:false}

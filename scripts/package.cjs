@@ -46,6 +46,10 @@ function stage(dir) {
     fs.mkdirSync(dirname(to), { recursive: true })
     fs.copyFileSync(from, to)
   }
+  if(windows){
+    const proof=require('node:crypto').createHash('sha256').update(fs.readFileSync(join(root,'native/bin/mcp.exe'))).digest('hex')
+    fs.writeFileSync(join(dir,'src/agent/mcp.sha256'),proof)
+  }
   return files
 }
 
@@ -146,6 +150,12 @@ async function main() {
       [F.OnlyLoadAppFromAsar]:true
     })
     if (windows) {
+      const consoleEntry=join(folder,'LumaDesk-MCP.exe')
+      const bridge=join(root,'native','bin','mcp.exe')
+      fs.copyFileSync(bridge,consoleEntry,fs.constants.COPYFILE_EXCL)
+      if(!fs.readFileSync(consoleEntry).equals(fs.readFileSync(bridge)))throw Error('Mismatched Windows MCP launcher')
+      if(require('node:crypto').createHash('sha256').update(fs.readFileSync(consoleEntry)).digest('hex')!==
+        extractFile(archive,join('src','agent','mcp.sha256')).toString())throw Error('Mismatched launcher fingerprint')
       makeInstaller(folder, icon)
     } else {
       // Local development signature. Distribution requires a separate Developer ID and notarization.

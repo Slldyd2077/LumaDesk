@@ -36,6 +36,7 @@ if (process.platform === 'darwin') {
     ...['UIAutomationClient.dll','UIAutomationTypes.dll','WindowsBase.dll'].map(dll=>'/r:'+join(dirname(compiler),'WPF',dll)),
     '/out:bin/input.exe','Input.cs','Focus.cs'])
   build(compiler, ['/nologo','/optimize+','/platform:anycpu','/out:bin/trust.exe','Trust.cs'])
+  build(compiler, ['/nologo','/optimize+','/platform:x64','/target:exe','/r:System.Core.dll','/out:bin/mcp.exe','Mcp.cs'])
   build(compiler, ['/nologo','/optimize+','/platform:anycpu','/r:System.Core.dll','/out:bin/update.exe','Update.cs','UpdateTransaction.cs','UpdateGuard.cs'])
 } else {
   throw new Error('Input is supported on macOS and Windows')

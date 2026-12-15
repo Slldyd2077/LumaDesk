@@ -2,8 +2,8 @@
 const {execFile}=require('node:child_process')
 const {promisify}=require('node:util')
 const {fstatSync}=require('node:fs')
-const {Socket}=require('node:net')
-const {basename,join}=require('node:path')
+const {createConnection}=require('node:net')
+const {basename,dirname,join,relative}=require('node:path')
 const {randomUUID}=require('node:crypto')
 const {serve}=require('./stdio.cjs')
 const {permission}=require('../devices/grant.cjs')
@@ -12,7 +12,7 @@ const {operations}=require('./tools.cjs')
 const fail=error=>({ok:false,version:1,error})
 const safe=s=>typeof s==='string'?s.replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().slice(0,100):''
 const execute=promisify(execFile)
-async function parent(){
+async function parent(bridge){
   const pid=process.ppid
   if(!Number.isSafeInteger(pid)||pid<=1)throw Error('identity')
   const options={windowsHide:true,timeout:3500,maxBuffer:4096}
@@ -22,25 +22,80 @@ async function parent(){
     start=(await execute('/bin/ps',['-p',String(pid),'-o','lstart='],options)).stdout.trim()
   }else if(process.platform==='win32'){
     const ps=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
-    const inspect='$p=Get-Process -Id '+pid+' -ErrorAction Stop;[ordered]@{path=$p.Path;start=$p.StartTime.ToFileTimeUtc().ToString()} | ConvertTo-Json -Compress'
-    const result=await execute(ps,['-NoProfile','-NonInteractive','-Command',inspect],options)
-    ;({path,start}=JSON.parse(result.stdout))
+    if(!bridge)throw Error('identity')
+    const inspect=[
+      "$ErrorActionPreference='Stop'",
+      "[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false)",
+      "$broker=Get-Process -Id "+pid,
+      "$caller=(Get-CimInstance Win32_Process -Filter 'ProcessId="+pid+"').ParentProcessId",
+      "$app=Get-Process -Id $caller",
+      "if($app.StartTime -gt $broker.StartTime){throw 'identity'}",
+      "[ordered]@{broker=$broker.Path;created=$broker.StartTime.ToFileTimeUtc().ToString();pid=$app.Id;path=$app.Path;start=$app.StartTime.ToFileTimeUtc().ToString()} | ConvertTo-Json -Compress"
+    ].join(';')
+    const result=await execute(ps,['-NoProfile','-NonInteractive','-Command',inspect],{...options,timeout:8000})
+    const info=JSON.parse(result.stdout.replace(/^\ufeff/,''))
+    if(pid!==process.ppid||!info.broker||relative(bridge,info.broker)||!info.created||
+      !Number.isSafeInteger(info.pid)||info.pid<=1||!info.start||!info.path||/[\p{Cc}\p{Cf}]/u.test(info.path))
+      throw Error('identity')
+    return {pid:info.pid,path:info.path,start:info.start,display:safe(basename(info.path)),broker:pid,created:info.created}
   }
   if(!path||!start||pid!==process.ppid||/[\p{Cc}\p{Cf}]/u.test(path))throw Error('identity')
   return {pid,path,start,display:safe(basename(path))}
 }
-const same=(a,b)=>!!a&&!!b&&a.pid===b.pid&&a.path===b.path&&a.start===b.start
+const same=(a,b)=>!!a&&!!b&&a.pid===b.pid&&a.path===b.path&&a.start===b.start&&a.broker===b.broker&&a.created===b.created
 // Redirected scripts and log files are not MCP clients.
 function inherited(stream){
   if(!stream || stream.isTTY)return false
-  // Win32 pipe sockets may not provide a POSIX fd. Only accept the
-  // actual inherited libuv pipe streams, never TCP connections or files.
-  if(process.platform==='win32' && stream instanceof Socket && stream._handle?.constructor?.name==='Pipe' &&
-    (stream===process.stdin||stream===process.stdout))return true
   if(typeof stream.fd!=='number')return false
   try{
     const stat=fstatSync(stream.fd)
     return stat.isFIFO()||stat.isSocket()
+  }catch{return false}
+}
+function channel(app,developmentEntry){
+  if(process.platform!=='win32')return {identity:parent,start:client=>client.start(process.stdin,process.stdout)}
+  const route=app.commandLine.getSwitchValue('mcp-local')
+  if(!/^[a-f0-9]{32}$/.test(route))return null
+  const helper=app.isPackaged?join(dirname(process.execPath),'LumaDesk-MCP.exe'):developmentEntry
+  if(!helper)return null
+  const identity=async()=>{
+    const result=await parent(helper)
+    if(app.isPackaged){
+      const fs=require('node:fs/promises')
+      const info=await fs.lstat(helper)
+      if(!info.isFile()||info.isSymbolicLink()||info.size>1024*1024)throw Error('identity')
+      const bytes=await fs.readFile(helper)
+      const hash=require('node:crypto').createHash('sha256').update(bytes).digest('hex')
+      if(hash!==await fs.readFile(join(__dirname,'mcp.sha256'),'utf8'))throw Error('identity')
+    }
+    return result
+  }
+  let pipe
+  return {
+    identity,inherited:stream=>!!pipe && stream===pipe,
+    async start(client){
+      try{
+        const caller=await identity()
+        const link=createConnection('\\\\.\\pipe\\lumadesk-mcp-'+route)
+        pipe=link
+        link.on('error',()=>client.close())
+        link.once('connect',async()=>{
+          try{
+            if(!same(caller,await identity()))throw Error('identity')
+            client.start(link,link)
+          }catch{link.destroy();client.close()}
+        })
+      }catch{client.close()}
+    },
+    close:()=>pipe?.destroy()
+  }
+}
+function alive(p){
+  try{
+    if(!p || (p.broker||p.pid)!==process.ppid)return false
+    process.kill(p.pid,0)
+    if(p.broker)process.kill(p.broker,0)
+    return true
   }catch{return false}
 }
 const scopesFor=({control,inspection,find,transfer})=>[
@@ -187,6 +242,7 @@ function connector(io){
     revoke()
     clearInterval(ticker)
     transport?.close()
+    io.closeChannel?.()
     source=null
     publish()
   }
@@ -200,4 +256,4 @@ function connector(io){
   }
   return {start,approve,revoke,release,local,bind,state,close,call}
 }
-module.exports={connector,parent,credential,scopesFor,inherited}
+module.exports={connector,parent,credential,scopesFor,inherited,channel,alive}

@@ -133,6 +133,8 @@ if(process.env.LUMA_PACED_FILES!=='1' && fs.existsSync(join(root,'session-limit.
 }
 if(process.argv.includes('--mcp-stdio') && fs.existsSync(join(root,'agent/local.cjs'))){
   const mod=require(join(root,'agent/local.cjs'))
+  const channel=mod.channel
+  mod.channel=app=>channel(app,join(__dirname,"..","dist","mcp-test.exe"))
   const original=mod.connector
   mod.connector=io=>original({...io,foreground:()=>true,visible:()=>true})
 }

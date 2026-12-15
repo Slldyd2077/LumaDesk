@@ -31,6 +31,10 @@ async function main(){
     const p=join(archive+'.unpacked','native','bin',file+(windows?'.exe':''))
     assert.ok(fs.statSync(p).isFile())
   }
+  if(windows){
+    const digest=require('node:crypto').createHash('sha256').update(fs.readFileSync(join(dirname(executable),'LumaDesk-MCP.exe'))).digest('hex')
+    assert.equal(digest,extractFile(archive,join('src','agent','mcp.sha256')).toString(),'MCP launcher digest')
+  }
   const root=fs.mkdtempSync(join(tmpdir(),'lumadesk-package-'))
   try{
     const processState=await new Promise((resolve,reject)=>{
