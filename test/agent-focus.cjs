@@ -33,7 +33,7 @@ async function run(){
     await p.click('#shortcuts')
     await p.click('#useTools')
     await p.waitForSelector('#viewer[data-input-owner=tools][data-feed=live]')
-    const current=await command('get_session_status',session)
+    const current=await require('./agent-target.cjs').ready(()=>command('get_session_status',session),session)
     const args={...session,generation:current.generation,display:current.display}
     assert.equal(args.display,2)
     const check=async()=>{await delay(140);return command('get_focused_control',args)}

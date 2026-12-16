@@ -82,6 +82,7 @@ async function run(){
       await p.waitForFunction(role=>document.getElementById('viewer').dataset.inputOwner===role&&
         document.getElementById('viewer').dataset.feed==='live',role)
       await until(async()=>(await status()).owner===role,10000)
+      if(role==='tools')await require('./agent-target.cjs').ready(status,session)
     }
     await switchMode('#onlyObserve','observe')
     await v.shot('10-observe')

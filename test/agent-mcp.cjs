@@ -153,8 +153,11 @@ async function run(){
     await p.click('#shortcuts')
     await p.click('#useTools')
     await p.waitForSelector('#viewer[data-input-owner=tools][data-feed=live]')
+    await require('./agent-target.cjs').ready(view,session)
     const selected=await call('select_display',{...session,display:2})
     assert.ok(selected.presented&&selected.display===2,JSON.stringify(selected))
+    const confirmed=await require('./agent-target.cjs').ready(view,session)
+    assert.equal(confirmed.generation,selected.generation)
     const bound=await target()
     assert.equal(bound.display,2)
     const checked=await call('get_focused_control',bound)
@@ -208,7 +211,7 @@ async function run(){
       const current={...device,sessionId:(await inspect()).sessionId}
       await p.click('#shortcuts');await p.click('#useTools')
       await p.waitForSelector('#viewer[data-input-owner=tools][data-feed=live]')
-      const active=await call('get_session_status',current)
+      const active=await require('./agent-target.cjs').ready(()=>call('get_session_status',current),current)
       const other=active.display===1?2:1
       await p.evaluate(stop=>{
         const original=Surfaces.request
