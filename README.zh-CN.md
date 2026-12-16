@@ -29,13 +29,13 @@ github.com/Slldyd2077/LumaDesk
 ```
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.7.1-preview.1/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" alt="下载 Windows x64 安装程序" width="236"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.8.0-preview.1/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" alt="下载 Windows x64 安装程序" width="236"></a>
   &nbsp;
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.7.1-preview.1/LumaDesk-macOS-arm64-0.7.1.zip"><img src="docs/brand/macos.svg" alt="下载 Apple 芯片 Mac 压缩包" width="236"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.8.0-preview.1/LumaDesk-macOS-arm64-0.8.0.zip"><img src="docs/brand/macos.svg" alt="下载 Apple 芯片 Mac 压缩包" width="236"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.1-preview.1"><strong>预览版 0.7.1</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.8.0-preview.1"><strong>预览版 0.8.0</strong></a> &nbsp;·&nbsp;
   <a href="install.json">SHA-256 校验值</a> &nbsp;·&nbsp;
   <a href="docs/retest.zh-CN.md">更新与回退</a>
 </p>
@@ -114,7 +114,7 @@ bash scripts/install.sh
 
 「智能体专注」会收起次要控件，保持画面位置不变。<kbd>Esc</kbd> 和 Mac 的 <kbd>⌘</kbd> + <kbd>D</kbd> 留在本机。要向远端发送 Esc，点「Esc ↗」。
 
-想用 [Mac 版 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) 试一试？请在被控端打开[离线测试页](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.7.1-preview.1/probe.html)，保持远程窗口完整可见，再把这段话交给它。
+想用 [Mac 版 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac) 试一试？请在被控端打开[离线测试页](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.8.0-preview.1/probe.html)，保持远程窗口完整可见，再把这段话交给它。
 
 > 只在远程测试页内操作。依次点击 A、E、I 各一次，把「读数」旁的六个字符填入「答案」。填完就停。
 

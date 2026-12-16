@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
   "repository": "Slldyd2077/LumaDesk",
-  "release": "v0.7.1-preview.1",
-  "version": "0.7.1",
+  "release": "v0.8.0-preview.1",
+  "version": "0.8.0",
   "channel": "preview",
   "platforms": {
     "windows_x64": {
       "file": "LumaDesk-Setup-x64.exe",
-      "size": 142634633,
-      "sha256": "84f417dfa93001bd66a854df8d9b3ca8f0a2409733c013a5a7b719c50aae1e14",
+      "size": 142695564,
+      "sha256": "3550583cf6be32b658d40524ea28f43b5722e348c85fb216df16d942b9055789",
       "signature": "unsigned",
       "installer": "scripts/install.ps1"
     },
     "macos_arm64": {
-      "file": "LumaDesk-macOS-arm64-0.7.1.zip",
-      "size": 120435299,
-      "sha256": "165adad80f2c2378c181905ffb36e747bf8df26d62a0d99266b4f8ce3d3d1e22",
+      "file": "LumaDesk-macOS-arm64-0.8.0.zip",
+      "size": 120532409,
+      "sha256": "c01d3589e413061b787512acd97474575bb823dc1e8051162c750b364a1c60a2",
       "signature": "ad-hoc",
       "notarized": false,
       "installer": "scripts/install.sh"

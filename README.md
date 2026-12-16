@@ -30,13 +30,13 @@ Do not start sharing.
 ```
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.7.1-preview.1/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" alt="Download Windows x64 installer" width="236"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.8.0-preview.1/LumaDesk-Setup-x64.exe"><img src="docs/brand/windows.svg" alt="Download Windows x64 installer" width="236"></a>
   &nbsp;
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.7.1-preview.1/LumaDesk-macOS-arm64-0.7.1.zip"><img src="docs/brand/macos.svg" alt="Download macOS archive for Apple silicon" width="236"></a>
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/download/v0.8.0-preview.1/LumaDesk-macOS-arm64-0.8.0.zip"><img src="docs/brand/macos.svg" alt="Download macOS archive for Apple silicon" width="236"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.7.1-preview.1"><strong>Preview 0.7.1</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Slldyd2077/LumaDesk/releases/tag/v0.8.0-preview.1"><strong>Preview 0.8.0</strong></a> &nbsp;·&nbsp;
   <a href="install.json">SHA-256</a> &nbsp;·&nbsp;
   <a href="docs/retest.md">Rollback guide</a>
 </p>
@@ -115,7 +115,7 @@ The host can also disconnect from the floating strip. After switching, check the
 
 **Agent focus** hides secondary controls without moving the picture. Escape and Mac <kbd>⌘</kbd> + <kbd>D</kbd> stay local. Use **Esc ↗** to send Escape to the host.
 
-For [Skydive on Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), keep the viewer visible. Open the [offline test page](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.7.1-preview.1/probe.html) on the host and try this prompt.
+For [Skydive on Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), keep the viewer visible. Open the [offline test page](https://github.com/Slldyd2077/LumaDesk/releases/download/v0.8.0-preview.1/probe.html) on the host and try this prompt.
 
 > Stay inside the remote test page. Click A, E and I once each, in order. Read the six characters beside Code and type them into Answer. Stop there.
 
